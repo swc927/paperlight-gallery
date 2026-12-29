@@ -4,6 +4,7 @@ import {makeWall} from './print-wall.js';
 
 const payload=JSON.parse(document.getElementById('prints').textContent);
 export const personal=!!payload;
+export const printNumbers=payload?.items.length===90?payload.items.map(item=>item.number):[];
 const collection=payload??{
   label:'Paperlight',series:'Artist selection',
   items:works.map((w,i)=>({image:w.url,number:String(i+1),title:w.title,traits:{Style:w.caption}}))
@@ -92,7 +93,7 @@ export function showPrint(i,open,close,fromWall=false){
     <button class="plaqueImage" data-cmd="magnify" title="Enlarge"><img alt="${title}" src="${item.image}"></button>
     <div class="labelText"><div class="caps">${owner} &nbsp; · &nbsp; ${order.indexOf(i)+1} of ${order.length}</div>
     <h2>${title}</h2><dl>${details}</dl>
-    <div class="printActions"><button class="primary" data-cmd="locate">See in room</button>
+    <div class="printActions">${printNumbers.length?'<button class="primary" data-cmd="buddy">Play companion</button>':''}<button data-cmd="locate">See in room</button>
     <button data-cmd="magnify">Enlarge</button></div>
     <div class="pager"><button data-cmd="older" aria-label="Previous print">${chevron}</button>
     <button data-cmd="shelves">Collection</button>

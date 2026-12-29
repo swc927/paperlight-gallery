@@ -1,6 +1,6 @@
 # Paperlight · Marina Bay Gallery
 
-Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as Rin, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
+Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of 90 original bear companions, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
 ## Play
 
@@ -10,7 +10,8 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | --- | --- | --- |
 | Walk | W A S D, arrows, or click the floor. Hold Shift to run | Drag the left stick or tap the floor |
 | Look around | Drag to orbit, scroll to zoom, Q and R to rotate | Drag the scene |
-| Switch artist | 1–6 or select a face | Tap a face |
+| Choose a bear | K for the album, N for the next bear | Bears · 90, then Play or Talk |
+| Switch active character | 1–6 or select a face | Tap a face |
 | Talk or inspect | Click a person, speech bubble or drawing. E interacts nearby | Tap the subject or nearby prompt |
 | Switch camera | V | Camera |
 | Studio portrait | P, then 1–6, drag and scroll. L changes lighting, R recentres | Portrait icon, then arrows, drag and Zoom |
@@ -24,6 +25,16 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | Fullscreen | F | Browser dependent |
 
 Choose **Pencil study** to see the graphite portrait. Select **Bring … to life** to take control of the artist as they step into the room. Find all six portraits and open **Sketchbook → Group photo** to download a PNG of the cast.
+
+## Bear companions
+
+Open **Bears · 90** or press **K**. Search by name, outfit or number. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. You can also tap a bear in the gallery or walk close and press E.
+
+Six bears share the floor at once. Select **Here now** to find them in the album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
+
+Each bear has an original appearance. A personal exhibit with 90 items links each still print to a companion by number. Choose **Play companion** on its details panel to switch. The images remain on the walls and the designs of the 3D characters are independent of the prints. A standard build numbers the companions from 1 through 90.
+
+The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its speaking rate slightly. A guest may occupy a different speaking role when invited to a new group. The bears move their mouths to the speech, glance at one another, blink, gesture and react. Their outfits, ears and accessories move as they walk.
 
 ## Collector’s theatre
 
@@ -72,9 +83,10 @@ npm run living
 npm run replay
 npm run collection
 npm run salon
+npm run bears
 ```
 
-The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`. That command reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon` and `npm run bears`. That command reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
 
 Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 

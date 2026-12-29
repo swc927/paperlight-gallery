@@ -1,7 +1,7 @@
 // One gapless voice track per performer. Timing indices are shared by
 // ambient conversations, the cinematic camera and the dialogue panels.
 const {tracks,cues}=JSON.parse(document.getElementById('cast-voice').textContent);
-const rate=[1.05,1.01,.995,1.06,1.08,.965];
+const baseRate=[1.05,1.01,.995,1.06,1.08,.965];
 function emotion(text,k){
   if(text.endsWith('!'))return 'surprise';
   if(text.endsWith('?'))return k===2?'surprise':'ponder';
@@ -12,6 +12,11 @@ function emotion(text,k){
 export function voices(button,notify){
   let context,enabled=false,chosen=false,current,source;
   const cache=[];
+  let rate=baseRate;
+  function tune(pitches){
+    stop();
+    rate=pitches?baseRate.map((value,i)=>value*pitches[i]):baseRate;
+  }
   function decode(i){
     if(!cache[i]){
       const encoded=atob(tracks[i]),bytes=Uint8Array.from(encoded,x=>x.charCodeAt(0));
@@ -110,5 +115,5 @@ export function voices(button,notify){
   }
   button.addEventListener('click',()=>toggle());
   update();
-  return {say,stop,toggle,acting,update,get enabled(){return enabled},get over(){return !current||clock()>current.duration+.56}};
+  return {say,stop,toggle,acting,update,tune,get enabled(){return enabled},get over(){return !current||clock()>current.duration+.56}};
 }

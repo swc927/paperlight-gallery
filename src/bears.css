@@ -1,0 +1,89 @@
+#special{position:absolute;left:var(--space);top:calc(var(--space)*.8 + 70px + env(safe-area-inset-top));display:grid;gap:7px;justify-items:start}
+#salonBar{position:static}
+#company{display:flex;align-items:center;border-radius:24px;background:#321e31e8;overflow:hidden;box-shadow:var(--shadow);pointer-events:auto;border:1px solid #ffdfa685}
+#company button{box-shadow:none;border:0;border-radius:0;background:none;color:#fff1d8;font-size:13px;min-height:37px;padding:0 13px}
+#company button:first-child{background:linear-gradient(130deg,#fff3d0,#ffc675);color:#3e2130}
+#company button:last-child:not(:first-child){border-left:1px solid #ffdfa644}
+#company button:hover{transform:none;background:#6e3843;color:white}
+#company button:focus-visible{outline-offset:-3px}
+#company svg{width:16px;height:16px}
+#overlay.bears{background:linear-gradient(#2215298a,#161326d6)}
+.bearBook{padding:23px 25px 0;display:flex;flex-direction:column;max-height:92dvh;width:min(980px,95vw);background:linear-gradient(145deg,#fff6df 15%,#f7e1d3);overflow:hidden}
+.bearTitle,.bearFilter{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bearTitle{padding-right:48px}
+.bearTitle h2{margin:3px 0 6px;line-height:1.08}
+.bearTitle .caps{display:flex;align-items:center;gap:7px;color:#a53d42}
+.bearTitle .caps svg{width:17px;height:17px}
+.bearTitle button{background:#43263a;color:#ffdfab;border:0;box-shadow:none}
+.bearFilter{margin:8px 0 17px}
+.bearFilter input,.bearFilter select{border:1px solid #bc8c7480;background:#fffbf2;color:#44273a;border-radius:13px;font:750 16px Nunito;min-height:43px;padding:6px 12px;min-width:0;user-select:text}
+.bearFilter input{flex:1}
+.bearFilter select{cursor:pointer}
+.bearFilter output{min-width:67px;text-align:right;font-size:14px;color:#994049}
+.bearCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:max-content;gap:15px;overflow:auto;overscroll-behavior:contain;margin:0 -5px;padding:5px 5px 20px;align-content:start;scrollbar-color:#b76351 transparent}
+.bearCards p{grid-column:1/-1}
+.bearCard{border-radius:18px;background:#fffaf0;overflow:hidden;box-shadow:0 3px 8px #510c1517;border:1px solid #fff;min-width:0}
+.bearCard button{padding:0;box-shadow:none;border:0}
+.bearCard button:focus-visible{outline-offset:-3px}
+.bearCard .bearPic{display:block;position:relative;width:100%;border-radius:0;background:transparent}
+.bearCard .bearPic:hover{transform:none}
+.bearPic img{aspect-ratio:1.12;width:100%;display:block;object-fit:cover;background:linear-gradient(130deg,var(--felt),#fff4e6);object-position:50% 40%}
+.bearPic small{position:absolute;top:6px;left:6px;color:#ffdfae;font:850 11px Nunito;letter-spacing:.02em;padding:3px 8px;background:#3e2234e8;border-radius:12px}
+.bearPic span{display:flex;align-items:center;gap:4px;justify-content:space-between;padding:8px 9px 4px}
+.bearPic b{font-size:17px;font-weight:950}
+.bearPic strong{font-size:12px;color:#a05446}
+.accessory{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:11px;color:#7d5a5e;margin:0 8px}
+.bearCard>div{display:flex;padding:8px;gap:6px}
+.bearCard>div button{flex:1;min-height:35px;background:#f5ded1;color:#732f3c;font-size:13px}
+.bearCard>div button:first-child{background:#ab3c4c;color:#fff}
+.bearCard>div button:hover{background:#592937;color:#fff}
+#cast[data-crew] button{min-width:0}
+[data-cast=bears] #cast .face{box-shadow:0 0 0 2px #ffe4ac85,0 2px 15px #281526bb}
+[data-cast=bears] #cast [aria-pressed=true] .face{box-shadow:0 0 0 3px #d95c51,0 0 0 5px #fff1cc,0 2px 18px #60261c}
+@media(max-width:1000px){.bearCards{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
+@media(max-width:810px){
+ #special{top:calc(81px + env(safe-area-inset-top))}
+ .bearCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:670px),(max-height:600px){
+ #special{top:calc(60px + env(safe-area-inset-top));left:12px;gap:5px}
+ #company button{min-height:32px;padding:0 10px;font-size:11px}
+ .bearBook{padding:13px 13px 0;max-height:95dvh}
+ .bearTitle h2{font-size:26px}.bearTitle .caps{font-size:8px;letter-spacing:.12em}
+ .bearTitle .caps svg{width:12px;height:12px}
+ .bearTitle button{font-size:12px;padding:0 11px;min-height:34px}
+ .bearFilter{margin:4px 0 8px;gap:6px}
+ .bearFilter input,.bearFilter select{padding-inline:7px;min-height:37px}
+ .bearFilter select{max-width:98px;font-size:13px}.bearFilter output{min-width:42px;font-size:12px}
+ .bearCard>div button{min-height:33px}
+ .bearPic b{font-size:15px}
+ .bearPic strong{font-size:11px}
+ .bearCards{gap:9px}
+ .bearBook .x{right:10px;top:12px}
+}
+@media(max-width:540px){
+ .bearCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bearTitle{padding-right:37px}
+ [data-cast=bears] #cast{gap:min(3vw,11px)}
+ [data-cast=bears] #cast button{font-size:min(2.65vw,12px);width:min(12vw,48px)}
+}
+@media(max-width:360px){
+ .bearTitle h2{font-size:21px}
+ .bearTitle button{padding-inline:7px}
+ .bearTitle .caps{font-size:7px}
+ .bearPic span{padding-inline:6px}
+ .bearPic b{font-size:14px}
+ .bearCard>div{padding:7px 4px;gap:4px}
+ .bearCard>div button{font-size:12px}
+}
+@media(max-height:520px) and (min-aspect-ratio:5/4){
+ .bearTitle h2{font-size:23px;margin:0}.bearTitle .caps,.accessory{display:none}
+ .bearFilter{margin:5px 0}
+ .bearCards{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .bearPic img{aspect-ratio:1.24}
+ #special{top:57px}
+}
+
+#joinChat{position:absolute;left:var(--space);top:calc(var(--space) + env(safe-area-inset-top));background:#371c36dc;color:#fff2d8;border:1px solid #ffcf8b88;min-height:40px;font-size:14px}
+#joinChat:hover{background:#7c3844}
+@media(max-height:600px),(max-width:520px){#joinChat{font-size:12px;top:12px;min-height:35px}}

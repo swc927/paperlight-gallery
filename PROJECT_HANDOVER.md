@@ -1,13 +1,13 @@
 # Paperlight handover
 
-Version 1.4.0 on the private [feature/collector-salon branch](https://github.com/swc927/paperlight-gallery/tree/feature/collector-salon). Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.5.0 on the private [feature/bear-company branch](https://github.com/swc927/paperlight-gallery/tree/feature/bear-company). Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
-1. Clone this repository, run `git switch feature/collector-salon` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection` and `npm run salon`. The last five checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+1. Clone this repository, run `git switch feature/bear-company` and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon` and `npm run bears`. The last six checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
-4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` and `npm run salon`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
+4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon` and `npm run bears`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
 
 ## Architecture
 
@@ -17,6 +17,10 @@ Version 1.4.0 on the private [feature/collector-salon branch](https://github.com
 | src/salon.js and src/recital-piano.js | Procedural tribute theatre, lacquered grand, 12 changeable frames, floor reflector, brass fittings, spotlights, blossoms and clock |
 | src/print-wall.js and src/print-plan.js | Contact sheet, merged rear planes, wall geometry, bounds, frame layouts and trait matching |
 | src/collection-view.js and src/salon.css | Theatre controls, print search, local details, enlargement and side-wall placement |
+| src/companions.js | Original identities and palettes, group assignments, filtering and invitation rules |
+| src/bear-rig.js and src/bear-clothes.js | Jointed plush character, eye reflections, animated face, clothing, props and disposal |
+| src/bear-album.js and src/bears.css | Search, group controls and visible card previews rendered to a shared offscreen target |
+| src/bear-story.js | Shared voice cue mapping for pair scenes and player choices |
 | src/world.js | Metres with Y up and Z south. Eight wall planes, circular planters, clipped camera boom and a rotating cast schedule |
 | src/plan.js and src/promenade.js | Six connected 16 m bays, geometry, reflections, local obstacles, frame positions and camera clipping. The second scene loads on the first map selection |
 | src/catalog.js and src/exhibition.js | 48 captions and images, gallery directory, inspection and separate collection progress |
@@ -37,6 +41,14 @@ Version 1.4.0 on the private [feature/collector-salon branch](https://github.com
 | art and build.mjs | Eight original lobby textures including the graphite atlas, 48 wing works, six MP3 tracks, esbuild bundling, embedded fonts, licences and data |
 
 Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1` and the wing collection under `paperlight-wings`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. C starts a two-shot and enables playback on that gesture unless M or the speaker control was already used. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+
+## Bear mode
+
+The six speaker slots stay constant. `members` maps them to roster indices. Reuse the rig if that index stays in its slot. Otherwise copy the world transform, speech bubble and shadow to a new rig and dispose of the departing bear. Artist rigs stay available. Swap the player with any present friend, or replace only the player for a new selection. Invitations retain the player and prefer the new guest’s usual voice. Voice conflicts use another slot. The album captures portraits as rows enter view and caches only the encoded pictures. New group advances by six and wraps at 90.
+
+A 90-item personal build starts with bears in the theatre. Each print number links to one original companion in input order. Preserve that order to keep the same assignments. The models use no print appearance, texture, image or trait data. A standard build starts with artists and local serial numbers for the bear album. The original print designs remain static. Keep the original art separate from the procedural models.
+
+`K` opens the album and `N` advances through all companions. The scene selector provides 25 duets. The six performers cover 100 turns and 42 direct conversation lines. The two speaking roles and four voice cue offsets travel with each conversation. The Talk button starts the selected pair. Talk to opens replies. Early user mute choices are respected. Direct bear chat and scenes can enable voices on first interaction. The audio envelope drives the jaw and the text estimates the vowel shape.
 
 ## Private exhibition
 
@@ -76,10 +88,12 @@ The shading, pigment and finish runs taper their bend at shared boundaries. A se
 
 Version 1.4 added seven unit checks for room space, the rear grid, page coverage, search and the data reader. The salon test clicks each rear position in desktop Chrome and verifies the title and trait values against the packed order. It also checks the desktop and touch catalogue, search, wrapping, focused placement, all side sets, portraits, dialogue and travel across scenes without external requests. The older browser suites explicitly enter at `#lobby`. The personal build was checked separately from a plain checkout. Touch runs use browser emulation. Scene picking changes panels on the native click so the same tap cannot activate a newly opened zoom control.
 
+The bear checks cover the full roster, all 8,010 ordered invitations, exact number matching, distinct outfit combinations, reply branches and audio cues. `npm run bears` exercises the offline menu, all 90 keyboard switches, active speaker changes with non-silent Web Audio, player responses, portrait controls, walking between halls, switching back to artists and print links. The phone checks emulate touch in portrait and landscape. A plain build exercises the album with default serial numbers.
+
 ## Constraints and next steps
 
 The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, six synthesized English voices with some changes of timbre between takes and approximate lip sync. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check would be useful before expanding the cast or adding more rooms.
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue the theatre on feature/collector-salon. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the gallery on feature/bear-company. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.

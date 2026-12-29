@@ -9,6 +9,8 @@ export function makeStudio(scene,room,renderer){
   const cube=new T.WebGLCubeRenderTarget(256);
   const probe=new T.CubeCamera(.04,85,cube);
   const stage=new T.Scene(), back=new T.WebGLRenderTarget(512,320);
+  const key=new T.DirectionalLight(0xfff1de,1.58);
+  key.position.set(-3,5,4);stage.add(key,new T.HemisphereLight(0xf9f9ff,0xd9b7be,1.7));
   const size=new T.Vector2();
   const blur=new T.ShaderMaterial({
     depthWrite:false,depthTest:false,
@@ -60,7 +62,7 @@ export function makeStudio(scene,room,renderer){
       blur.uniforms.radius.value.set(radius/camera.aspect,radius);
       room.setReflections(false);
       renderer.setRenderTarget(back);renderer.render(scene,camera);
-      if(!partner)shadows.cast(subject,eye);
+      if(!partner&&!subject.userData.bear)shadows.cast(subject,eye);
       renderer.setRenderTarget(at);renderer.render(stage,camera);
     }finally{
       renderer.setRenderTarget(at);room.setReflections(true);
@@ -92,6 +94,13 @@ export function compose(camera,actor,pose){
   const lens=pose.zoom/100;
   const a=lit?Math.PI-.55:.38;
   actor.root.position.set(-.39,0,z);actor.root.rotation.y=a;
+  if(pose.bears){
+    const center=new T.Vector3(-.39,.823+.437*lens,z);
+    const radius=2.65,span=Math.max(2.69-1.85*lens,(1.53-.64*lens)/camera.aspect);
+    camera.position.set(Math.sin(a+theta)*radius*Math.cos(tilt),radius*Math.sin(tilt),Math.cos(a+theta)*radius*Math.cos(tilt)).add(center);
+    camera.lookAt(center);
+    return 360/Math.PI*Math.atan(span/(radius*2));
+  }
   const scale=actor.height/1.735;
   // Keep the focal point on the face as the lens moves closer.
   const target=actor.headPoint();
@@ -106,11 +115,15 @@ export function compose(camera,actor,pose){
 }
 
 export function syncStudio(overlay,pose,spring){
-  document.getElementById('modelName').textContent=names[pose.id];
+  document.getElementById('modelName').textContent=pose.bears?.[pose.id]??names[pose.id];
   const light=overlay.querySelector('[data-cmd="light"]'), outfit=overlay.querySelector('[data-cmd="outfit"]');
   light.textContent=pose.lit?'Backlight':'Face window';
   light.setAttribute('aria-pressed',String(!pose.lit));
-  outfit.hidden=pose.id!==4;
+  if(pose.bears){
+    document.getElementById('lens').value=String(pose.zoom);
+    light.textContent=pose.lit?'Turn around':'Face camera';
+  }
+  outfit.hidden=!!pose.bears||pose.id!==4;
   outfit.textContent=spring?'Original look':'Spring look';
   outfit.setAttribute('aria-pressed',String(spring));
 }

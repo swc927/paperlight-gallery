@@ -1,0 +1,194 @@
+// Offline integration test for the companion roster, voices and movement.
+// Run after npm run build. CHROME can point to a local Chromium executable.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {halls} from '../src/plan.js';
+
+const game=new URL('../dist/Paperlight.html',import.meta.url).href+'#salon';
+const browser=await chromium.launch({
+  headless:true,
+  ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})
+});
+
+// Observe actual Web Audio sources without replacing the output, clock or
+// decoded audio. Silent buffers and one-shot UI clicks do not count as lines.
+function observeAudio(){
+  const start=AudioBufferSourceNode.prototype.start;
+  window.audioStarts=[];
+  AudioBufferSourceNode.prototype.start=function(...args){
+    const result=start.apply(this,args);
+    const buffer=this.buffer;
+    // Each speaker has one long track. Only sample the part scheduled by
+    // start(when, offset, duration), otherwise another line could mask silence.
+    const offset=args[1]??0;
+    const duration=Math.min(args[2]??Infinity,(buffer?.duration??0)-offset);
+    if(duration>.25){
+      const samples=buffer.getChannelData(0);
+      let peak=0;
+      const from=Math.floor(offset*buffer.sampleRate);
+      const end=Math.min(samples.length,Math.floor((offset+duration)*buffer.sampleRate));
+      for(let j=from;j<end;j+=32)peak=Math.max(peak,Math.abs(samples[j]));
+      if(peak>.001)window.audioStarts.push({duration,peak,context:this.context,at:this.context.currentTime,buffer});
+    }
+    return result;
+  };
+}
+
+async function tour(touch){
+  const label=touch?'touch':'desktop';
+  const viewport=touch?{width:390,height:844}:{width:1366,height:820};
+  const page=await browser.newPage({offline:true,viewport,isMobile:touch,hasTouch:touch});
+  page.setDefaultTimeout(18000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))});
+  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected external request')});
+  await page.addInitScript(observeAudio);
+  const el=s=>page.locator(s);
+  const key=k=>page.keyboard.press(k);
+  const click=s=>touch?el(s).first().tap():el(s).first().click();
+  const cmd=id=>click('[data-cmd="'+id+'"]');
+  const team=id=>click('[data-team="'+id+'"]');
+  const close=()=>cmd('close');
+  const album=async()=>{
+    if(touch)await team('choose');else await key('k');
+    await el('#overlay.bears').waitFor();
+  };
+  const check=what=>{
+    assert.deepEqual(errors,[]);
+    console.log('PASS '+label+' '+what);
+  };
+  const cards=el('.bearCard'), search=el('.bearFilter input'),filter=el('.bearFilter select');
+  const active=el('#cast button[aria-pressed=true]');
+  const waitHall=i=>el('#location').filter({hasText:halls[i]}).waitFor({timeout:35000});
+  const badge=b=>b.name+' '+b.number;
+  const playing=async b=>{
+    assert.equal(await active.getAttribute('aria-label'),'Play as '+badge(b));
+    assert.equal(await active.textContent(),b.name);
+  };
+  const audioCount=()=>page.evaluate(()=>window.audioStarts.length);
+  const heard=before=>page.waitForFunction(n=>window.audioStarts.slice(n).some(v=>v.context.state==='running'),before);
+  async function chat(){
+    await el('#overlay.chat').waitFor();
+    assert.equal(await el('.choice').count(),3);
+    assert.equal(await el('#chatVoice').getAttribute('aria-pressed'),'true');
+    const text=el('#overlay.chat p'),opening=await text.textContent();
+    let before=await audioCount();
+    await cmd('pick0');await heard(before);
+    const reply=await text.textContent();
+    assert.notEqual(reply,opening);
+    before=await audioCount();
+    await cmd('end0');await heard(before);
+    assert.notEqual(await text.textContent(),reply);
+    await cmd('again');
+    assert.equal(await text.textContent(),opening);
+    await close();
+  }
+  try{
+    await page.goto(game,{timeout:90000});
+    await el('body[data-ready]').waitFor({state:'attached',timeout:90000});
+    await album();
+    const roster=await cards.evaluateAll(nodes=>nodes.map(card=>({
+      name:card.querySelector('b').textContent,
+      number:card.querySelector('strong').textContent,
+      outfit:card.querySelector('.accessory').textContent.split(' · ')[1]
+    })));
+    assert.equal(roster.length,90);
+    assert.equal(new Set(roster.map(b=>b.name)).size,90);
+    assert.equal(new Set(roster.map(b=>b.number)).size,90);
+    const last=roster.at(-1);
+    await el('.bearCard img[src]').first().evaluate(img=>img.decode());
+    // Close while thumbnails are in flight. The reopened album must keep
+    // rendering unseen entries, even when the old frame job was cancelled.
+    await close();await album();await search.fill(last.number);
+    await el('.bearCard img[src]').first().evaluate(img=>img.decode());
+    await search.fill('');
+    await filter.selectOption('here');
+    assert.deepEqual(await cards.locator('b').allTextContents(),roster.slice(0,6).map(b=>b.name));
+    await filter.selectOption('all');
+    await search.fill(last.outfit.toLowerCase());
+    assert.deepEqual(await cards.locator('b').allTextContents(),roster.filter(b=>b.outfit===last.outfit).map(b=>b.name));
+    await search.fill(last.number);
+    assert.equal(await cards.count(),1);
+    assert.equal(await cards.locator('b').textContent(),last.name);
+    await click('.bearCard div [data-cmd^=wear-]');
+    await playing(last);
+    check('90 distinct album entries, Here now, outfit, exact number and Play');
+    if(!touch){
+      for(const b of roster){await key('n');await playing(b)}
+      check('N selects all 90 companions in album order and wraps');
+    }else{
+      await team('next');await playing(roster[0]);
+      await page.setViewportSize({width:844,height:390});
+    }
+    await album();await cmd('newTeam');
+    await playing(roster[6]);
+    assert.deepEqual(await el('#cast button').allTextContents(),roster.slice(6,12).map(b=>b.name));
+    await album();await search.fill(last.number);
+    const before=await audioCount();
+    await cmd('meet-89');
+    await el('#overlay.duet').waitFor();
+    const episode=el('#episode'),playlist=el('#chooseScene');
+    const first=await episode.textContent();
+    assert.ok(first.includes(badge(roster[6]))&&first.includes(badge(last)));
+    assert.equal(await playlist.locator('option').count(),25);
+    const speaker=await el('#quote b').textContent();
+    await page.waitForFunction(({before,speaker})=>{
+      const next=document.querySelector('#quote b')?.textContent;
+      const lines=window.audioStarts.slice(before).filter(v=>v.context.state==='running');
+      return next&&next!==speaker&&new Set(lines.map(v=>v.buffer)).size>=2;
+    },{before,speaker});
+    assert.deepEqual(new Set([speaker,await el('#quote b').textContent()]),new Set([last.name,roster[6].name]));
+    await cmd('replay');
+    assert.equal(await el('#quote b').textContent(),speaker);
+    await cmd('nextScene');assert.notEqual(await episode.textContent(),first);
+    await cmd('prevScene');assert.equal(await episode.textContent(),first);
+    await playlist.selectOption('24');assert.ok((await episode.textContent()).includes('25 / 25'));
+    await playlist.selectOption('0');assert.ok((await episode.textContent()).includes('1 / 25'));
+    await close();await playing(roster[6]);
+    check('New group, invited partner, alternating audible voice tracks, replay and playlist');
+    await click('#stories');await cmd('joinChat');await chat();
+    await click('#portrait');
+    assert.equal(await el('#modelName').textContent(),badge(roster[6]));
+    assert.ok(await el('[data-cmd=outfit]').isHidden());
+    await cmd('next');
+    assert.equal(await el('#modelName').textContent(),badge(roster[7]));
+    await close();await playing(roster[6]);
+    check('joining a conversation, voiced choices and portrait browsing');
+    if(touch)await page.setViewportSize(viewport);
+    await click('#galleries');await cmd('warp0');await waitHall(0);
+    await playing(roster[6]);
+    if(!touch){
+      await click('.bubble:visible');await chat();
+      await page.keyboard.down('Shift');await page.keyboard.down('w');
+      try{await waitHall(1)}
+      finally{await page.keyboard.up('w');await page.keyboard.up('Shift')}
+      await playing(roster[6]);
+      check('speech bubble, voiced replies and crossing the arch with Shift+W');
+    }
+    await team('artists');
+    assert.equal(await el('body').getAttribute('data-cast'),'artists');
+    assert.equal(await el('#cast button').count(),6);
+    assert.notEqual(await active.textContent(),roster[6].name);
+    await album();await cmd('wear-6');await playing(roster[6]);
+    await click('#galleries');await cmd('salon');
+    await el('[data-trip="wall"]').waitFor();
+    await playing(roster[6]);
+    check('switching to artists and back in the gallery, returning to the salon');
+    await click('[data-trip="list"]');
+    const n=await el('.mini').count();
+    assert.ok(n===90||n===48);
+    if(n===90){
+      const labels=await el('.mini span').allTextContents();
+      assert.ok(labels.every((label,i)=>label===roster[i].number),'Companion order differs from print order');
+    }
+    await cmd('collect-'+(n-1));
+    if(n===90){await cmd('buddy');await playing(last)}
+    else{assert.equal(await el('[data-cmd=buddy]').count(),0);await close()}
+    check(n===90?'catalogue order and Play companion':'standard catalogue with no companion links');
+  }finally{await page.close()}
+}
+try{
+  await tour(false);
+  await tour(true);
+}finally{await browser.close()}

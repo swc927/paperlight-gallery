@@ -2,7 +2,11 @@ import * as T from 'three';
 import {makeStudio,compose,portraitControls,syncStudio,orbit} from './portrait.js';
 import {makeActor} from './actors.js';
 import {art,makeRoom} from './gallery.js';
-import {chats,reactions,scenes} from './script.js';
+import {bearChats,bearTalk} from './bear-story.js';
+import {makeBear} from './bear-rig.js';
+import {companions,party,assign} from './companions.js';
+import {makeAlbum,paw} from './bear-album.js';
+import {chats as artistChats,reactions,scenes} from './script.js';
 import {clamp,boom as lobbyBoom,start,constrain as lobbyConstrain,stations,socialPlan,names,titles,colours,roles} from './world.js';
 import {releasePortrait} from './reveal.js';
 import {voices} from './voice.js';
@@ -14,10 +18,16 @@ import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
 import {makeSalon} from './salon.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
-import {personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
+import {printNumbers,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
 const SALON=halls.length;
+const bears=companions(printNumbers);
+let artists,album,members=party(bears.length),bearMode=false,chats=artistChats,groupStart=0;
+const bearAt=i=>bears[members[i]];
+const actorName=i=>bearMode?bearAt(i).name:names[i];
+const badgeName=i=>bearMode?actorName(i)+' #'+bearAt(i).number:names[i];
+const role=i=>bearMode?'Companion #'+bearAt(i).number:roles[i];
 let studyView=null,salon,lobby,promenade,wing=-1,episode=0,turnIndex=0;
 const constrain=(p,r)=>(wing<0?lobbyConstrain:wing===SALON?salonConstrain:hallConstrain)(p,r);
 const boom=(...args)=>(wing<0?lobbyBoom:wing===SALON?salonBoom:hallBoom)(...args);
@@ -55,6 +65,11 @@ const sound=voices($('voice'),notify);
 function fillFaces(base){
   base.querySelectorAll('[data-face]').forEach(el=>{
     const i=Number(el.dataset.face);
+    if(bearMode){
+      el.style.backgroundImage='url('+album.take(members[i],actors[i])+')';
+      el.style.backgroundSize='cover';el.style.backgroundPosition='center';
+      return;
+    }
     el.style.backgroundImage='url('+art[i]+')';
     el.style.backgroundPosition=positions[i];
   });
@@ -62,7 +77,63 @@ function fillFaces(base){
 function refreshCast(){
   for(const [i,b] of [...$('cast').children].entries())b.setAttribute('aria-pressed',String(i===player));
 }
+function castButtons(){
+  document.body.dataset.cast=bearMode?'bears':'artists';
+  $('cast').innerHTML=actors.map((a,i)=>{
+    a.bubble.hidden=true;a.bubble.setAttribute('aria-label','Talk to '+badgeName(i));a.text='';
+    return '<button data-i="'+i+'" aria-label="Play as '+badgeName(i)+'" title="'+badgeName(i)+' ('+(i+1)+')">'+face(i)+actorName(i)+'</button>';
+  }).join('');
+  fillFaces($('cast'));refreshCast();
+  $('company').innerHTML='<button data-team="choose" title="Choose a bear (K)">'+paw+'Bears · '+bears.length+'</button>'+
+    (bearMode?'<button data-team="artists">Artists</button><button data-team="next" aria-label="Next bear" title="Next bear (N)">'+svg('arrow')+'</button>':'');
+}
+function changeCompany(indices){
+  const old=actors,asBears=!!indices;
+  if(asBears===bearMode&&(!asBears||indices.every((id,i)=>id===members[i])))return;
+  const next=asBears?indices.map((id,i)=>bearMode&&id===members[i]?old[i]:makeBear(bears[id],studio)):artists;
+  for(const [i,a] of next.entries()){
+    const prior=old[i];
+    if(prior===a)continue;
+    a.root.position.copy(prior.root.position);a.root.rotation.copy(prior.root.rotation);
+    Object.assign(a,{speed:0,shadow:prior.shadow,bubble:prior.bubble});
+    scene.remove(prior.root);scene.add(a.root);
+    if(bearMode)prior.dispose();
+  }
+  actors=next;bearMode=asBears;
+  if(asBears)members=indices;
+  chats=bearMode?bearChats:artistChats;episode=0;
+  sound.tune(bearMode?members.map(id=>bears[id].pitch):null);
+  room.setCasters(actors);castButtons();
+}
+function bearBook(){
+  if(emerge)return;
+  $('toast').style.display='none';
+  openPanel('bears',album.markup(closeButton));
+  album.show(overlay.firstElementChild,members,bearMode?player:-1);
+}
+function playBear(id,meet=false){
+  if(!bears[id]||emerge)return;
+  exit();studyView=null;
+  if(meet&&!bearMode&&members[player]===id)player=(player+1)%6;
+  const choice=assign(members,player,id,meet);
+  changeCompany(choice.members);
+  switchTo(choice.player);
+  first=false;updateView();
+  const root=actors[player].root;
+  root.rotation.y=yaw-.27;
+  if(meet&&choice.slot!==player){
+    episode=chats.findIndex(([a,b])=>[a,b].includes(player)&&[a,b].includes(choice.slot));
+    flash=0;world.style.filter='';stories();
+  }
+}
+function nextTeam(){
+  exit();studyView=null;
+  groupStart=(groupStart+6)%bears.length;
+  changeCompany(party(bears.length,groupStart));switchTo(0);
+  first=false;updateView();actors[player].root.rotation.y=yaw-.25;
+}
 function disposeDrawing(){
+  album?.close();
   replay?.dispose();replay=null;storedPanel=null;
 }
 function openPanel(type,html){
@@ -84,11 +155,12 @@ function exit(){
 }
 function help(){
   openPanel('help','<section class="panel">'+closeButton+'<div class="caps">Marina Bay Gallery</div><h2>How to play</h2>'+
-    '<p>Find all six portraits to unlock a group photo. You can explore as any of the artists.</p>'+
+    '<p>Explore as a bear or an artist. Find all six portraits to unlock a group photo.</p>'+
     '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
     '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
     '<b>Explore</b><span>Click a picture or artist, or move close and press E. Each drawing starts on blank paper. Choose a numbered step to watch just that part.</span>'+
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
+    '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
@@ -187,8 +259,9 @@ async function travel(to){
 }
 function stories(){
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
-  const playlist=chats.map(([a,b],k)=>'<option value="'+k+'">'+(k+1)+' · '+names[a]+' &amp; '+names[b]+'</option>').join('');
-  openPanel('duet',closeButton+'<section class="cinema"><label class="playlist"><span class="caps" id="episode"></span>'+
+  const playlist=chats.map(([a,b],k)=>'<option value="'+k+'">'+(k+1)+' · '+actorName(a)+' &amp; '+actorName(b)+'</option>').join('');
+  const join=bearMode?'<button id="joinChat" data-cmd="joinChat"></button>':'';
+  openPanel('duet',closeButton+join+'<section class="cinema"><label class="playlist"><span class="caps" id="episode"></span>'+
     '<select id="chooseScene" aria-label="Choose a conversation">'+playlist+'</select></label>'+
     '<div id="quote" aria-live="polite"></div><div class="sceneActions">'+
     action('prevScene','Previous','secondary')+action('replay','Replay','secondary')+
@@ -201,23 +274,34 @@ function beginScene(delta){
   episode=(episode+delta+chats.length)%chats.length;
   const [left,right]=chats[episode];
   $('chooseScene').value=episode;
-  $('episode').textContent='Scene '+(episode+1)+' / '+chats.length+'   ·   '+names[left]+' & '+names[right];
+  if(bearMode){
+    const guest=left===player?right:left;
+    $('joinChat').textContent='Talk to '+actorName(guest);
+    $('joinChat').dataset.guest=guest;
+  }
+  $('episode').textContent='Scene '+(episode+1)+' / '+chats.length+'   ·   '+badgeName(left)+' & '+badgeName(right);
   for(const [k,id] of [left,right].entries()){
     const root=actors[id].root;
-    root.position.set(k?.46:-.46,0,stageZ());
-    root.rotation.y=k?-1.007:1.007;
+    const distance=bearMode?.59:.46;
+    root.position.set(k?distance:-distance,0,stageZ());
+    root.rotation.y=(k?-1:1)*(bearMode?.73:1.007);
   }
   speakTurn(0);
 }
 function speakTurn(index){
   turnIndex=index;
   const row=chats[episode],speaker=row[index%2],line=row[index+2];
-  $('quote').innerHTML='<b>'+names[speaker]+'</b> '+line;
-  sound.say(speaker,line,4*episode+index,row[1-index%2]);
+  $('quote').innerHTML='<b>'+actorName(speaker)+'</b> '+line;
+  sound.say(speaker,line,bearMode?row[6+index]:4*episode+index,row[1-index%2]);
 }
 function duetCamera(){
   const [a,b]=chats[episode];
   actors.forEach((actor,i)=>actor.root.visible=i===a||i===b);
+  if(bearMode){
+    const d=Math.max(2.17,3.23/camera.aspect);
+    camera.position.set(.08*Math.sin(elapsed*.64),1.32,stageZ()+d);
+    camera.lookAt(0,1.29-.047*d,stageZ());return 42;
+  }
   const height=(actors[a].height+actors[b].height)*.5-.19;
   const distance=Math.max(1.47,2.06/camera.aspect);
   camera.position.set(.095*Math.sin(elapsed*.58),height-.013,stageZ()+distance);
@@ -251,7 +335,7 @@ function showArt(i,sketch=false){
   record(i);
   openPanel('art','<section class="panel artpanel">'+closeButton+'<button class="print" title="Enlarge artwork" data-cmd="zoom">'+print(i,sketch)+'</button><div class="arttext">'+
     '<div class="caps">No. 0'+(i+1)+' &nbsp; / &nbsp; '+(sketch?'Graphite study':'Watercolour')+'</div><h2>'+titles[i]+'</h2><p>'+names[i]+' &nbsp;·&nbsp; '+roles[i]+'</p>'+
-    '<div class="quote"><b>'+names[player]+'</b>“'+reactions[player][i]+'”</div><div class="actionbar">'+action('emerge','Bring '+names[i]+' to life '+svg('arrow'))+
+    '<div class="quote"><b>'+actorName(player)+'</b>“'+reactions[player][i]+'”</div><div class="actionbar">'+action('emerge','Bring '+names[i]+' to life '+svg('arrow'))+
     action('flip',sketch?'See in colour':'Pencil study','secondary')+action('zoom','Enlarge','secondary')+'</div></div></section>');
   replay=mountDrawing(overlay.firstElementChild,(sketch?6:0)+i,sketch?art[7]:art[i]);
   sound.say(player,reactions[player][i],127+player*13+i);
@@ -279,13 +363,15 @@ function visit(i){
 }
 function switchTo(i,fromArt=false){
   if(emerge)return;
-  exit();
+  exit();studyView=null;
+  if(fromArt&&bearMode)changeCompany(null);
+  if(bearMode&&first){first=false;pitch=.065;range=targetDistance=3.75;updateView()}
   const old=actors[player].root, next=actors[i].root;
   const p=old.position.clone(),angle=old.rotation.y;
   old.position.copy(next.position);old.rotation.y=next.rotation.y;
   next.position.copy(p);next.rotation.y=angle;
   for(const a of actors)a.root.visible=true;
-  player=i;refreshCast();flash=.47;autowalk=null;
+  player=i;refreshCast();flash=bearMode?.16:.47;autowalk=null;
   if(fromArt){
     const f=room.frames.find(f=>f.i===i&&!f.sketch);
     const dest=f.point.clone().addScaledVector(f.normal,1.25);dest.y=0;
@@ -297,30 +383,30 @@ function switchTo(i,fromArt=false){
     updateView();
   }
   schedule(false);
-  notify('Playing as '+names[i]+'  ·  '+roles[i]);
+  notify('Playing as '+badgeName(i)+'  ·  '+(bearMode?bearAt(i).style[1]:roles[i]));
 }
 function talk(i,branch=-1,stage=0){
   if(i===player)return;
-  const data=scenes[i],pick=data.choices[branch];
-  let line=data.open.replace('{name}, ','').replace(', {name}','').replace(/^\w/,c=>c.toUpperCase());
-  if(stage===1)line=pick.reply;
-  if(stage===2)line=pick.end;
+  if(bearMode&&stage===0)sound.toggle(true);
+  const data=bearMode?bearTalk(i):scenes[i],pick=data.choices[branch];
+  const entry=stage===1?pick.reply:stage===2?pick.end:data.open;
+  const [line,cue]=bearMode?entry:[entry.replace('{name}, ','').replace(', {name}','').replace(/^\w/,c=>c.toUpperCase()),120+i*13+(stage===0?0:branch*2+stage)];
   focusId=i;
   const actions=stage===0?'<div class="choices">'+data.choices.map((c,k)=>action('pick'+k,c.label+svg('arrow'),'choice')).join('')+'</div>':
     '<div class="actionbar">'+(stage===1?action('end'+branch,'Continue '+svg('arrow')):action('close','See you around')+action('again','Ask something else','secondary'))+'</div>';
-  openPanel('chat','<section class="panel">'+closeButton+'<div class="dialogrow">'+face(i)+'<div><div class="caps">'+roles[i]+' &nbsp; · &nbsp; Talking to '+names[player]+'</div><h2>'+names[i]+'<button id="chatVoice" class="round" data-cmd="volume">'+svg('speak')+'</button></h2></div></div><p>'+line+'</p>'+actions+'</section>');
+  openPanel('chat','<section class="panel">'+closeButton+'<div class="dialogrow">'+face(i)+'<div><div class="caps">'+role(i)+' &nbsp; · &nbsp; Talking to '+actorName(player)+'</div><h2>'+actorName(i)+'<button id="chatVoice" class="round" data-cmd="volume">'+svg('speak')+'</button></h2></div></div><p>'+line+'</p>'+actions+'</section>');
   sound.update();
-  sound.say(i,line,120+i*13+(stage===0?0:branch*2+stage));
+  sound.say(i,line,cue);
   const a=actors[i],p=a.root.position;
   if(!observer){
     const towards=actors[player].root.position.clone().sub(p);
     towards.y=0;
     if(towards.length()<.1)towards.z=1;
     towards.normalize();
-    const cam=p.clone().addScaledVector(towards,1.19);
+    const cam=p.clone().addScaledVector(towards,bearMode?Math.max(1.82,1.2/camera.aspect):1.19);
     constrain(cam,.22);
-    cam.y=a.height-.149;
-    observer={cam,at:new V(p.x,a.height-.392,p.z)};
+    cam.y=bearMode?1.35:a.height-.149;
+    observer={cam,at:new V(p.x,bearMode?1.31:a.height-.392,p.z)};
     frameDialogue();
     a.root.rotation.y=Math.atan2(cam.x-p.x,cam.z-p.z);
   }
@@ -329,12 +415,14 @@ function frameDialogue(){
   // On landscape phones the conversation sits beside the speaker.
   const split=innerHeight<=600 && innerWidth/innerHeight>=1.25;
   const x=split ? .223:0;
-  const y=split ? -.125 : innerWidth<520 ? .088:clamp((880-innerHeight)*.00039,0,.083);
+  const y=split ? (bearMode?0:-.125) : bearMode?
+    .5-clamp(overlay.querySelector('.panel').getBoundingClientRect().top/innerHeight,.25,.96)/2:
+    innerWidth<520 ? .088:clamp((880-innerHeight)*.00039,0,.083);
   camera.setViewOffset(innerWidth,innerHeight,x*innerWidth,y*innerHeight,innerWidth,innerHeight);
 }
 function portrait(){
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
-  pose={id:player,z:stageZ(),theta:-.15,tilt:.025,lit:true,zoom:22};
+  pose={id:player,z:stageZ(),theta:-.15,tilt:.025,lit:true,zoom:bearMode?12:22,bears:bearMode?members.map((_,i)=>badgeName(i)):null};
   openPanel('portrait',portraitControls(closeButton,svg));
   syncStudio(overlay,pose,spring);
   $('lens').oninput=()=>pose.zoom=Number($('lens').value);
@@ -357,7 +445,7 @@ function portraitAction(cmd){
   if(cmd==='save')return save();
   if(cmd==='prev'||cmd==='next')pose.id=(pose.id+(cmd==='prev'?5:1))%6;
   if(cmd==='light')pose.lit=!pose.lit;
-  if(cmd==='outfit'&&pose.id===4)changeOutfit();
+  if(!bearMode&&cmd==='outfit'&&pose.id===4)changeOutfit();
   syncStudio(overlay,pose,spring);
 }
 function draw(){
@@ -374,7 +462,7 @@ function save(){
   const out=document.createElement('a');
   look();draw();
   out.href=world.toDataURL('image/png');
-  out.download='Paperlight — '+(pose?names[pose.id]:'All six of us')+'.png';
+  out.download='Paperlight — '+(pose?badgeName(pose.id):'All six of us')+'.png';
   out.click();notify(pose?'Portrait captured':'Group photo captured');
 }
 function updateView(){
@@ -396,6 +484,15 @@ overlay.addEventListener('click',e=>{
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
   if(!cmd)return;
   if(pose)return portraitAction(cmd);
+  if(cmd==='joinChat'){
+    const guest=Number($('joinChat').dataset.guest);
+    exit();return talk(guest);
+  }
+  if(cmd==='newTeam')return nextTeam();
+  if(cmd==='portraitBear'){exit();return portrait()}
+  if(cmd.startsWith('wear-'))return playBear(+cmd.slice(5));
+  if(cmd.startsWith('meet-'))return playBear(+cmd.slice(5),true);
+  if(cmd==='buddy')return playBear(currentPrint());
   if(cmd==='salon')return enterSalon();
   if(cmd==='locate')return toFrame();
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
@@ -429,7 +526,11 @@ const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.pos
 function schedule(reset=false) {
   seats=socialPlan(player,round);
   const pass=Math.floor(round/10)%2;
-  plan=[0,2].map(j=>chats.filter(([a,b])=>[seats[j],seats[j+1]].includes(a)&&[seats[j],seats[j+1]].includes(b))[pass]);
+  plan=[0,2].map(j=>{
+    const pair=[seats[j],seats[j+1]];
+    const rows=chats.filter(([a,b])=>pair.includes(a)&&pair.includes(b));
+    return rows[pass%rows.length];
+  });
   social=reset?5:0;currentLine='';
   seats.forEach((i,k)=>{
     const actor=actors[i];
@@ -477,6 +578,12 @@ function stepFriends(dt) {
   if(social>=36){round++;schedule()}
   for(const [k,i] of seats.entries()){
     const a=actors[i],p=a.root.position,b=k===4?actors[player].root.position:actors[seats[k^1]].root.position;
+    if(bearMode&&k===4&&wing===SALON){
+      // The fifth visitor walks between artworks while the two pairs talk.
+      const step=(Math.floor(social/8)+round)%4;
+      const [x,z]=[[-3.4,-4.55],[3.5,-5.45],[4.1,5.7],[-4.5,5.9]][step];
+      a.goal.set(x,0,z);
+    }
     if(wing>=0&&wing<SALON){
       // Remain beside a painting until the player moves to another bay.
       const target=stageZ()+stations[k][1]+.34;
@@ -489,8 +596,9 @@ function stepFriends(dt) {
     for(let j=0;j<6;j++){
       if(j===i)continue;
       const q=actors[j].root.position,d=separation(p,q);
-      if(d<.63){
-        const f=(.63-d)*(j===player?1:.54);
+      const space=bearMode?.99:.63;
+      if(d<space){
+        const f=(space-d)*(j===player?1:.54);
         p.x+=d>.001?f*(p.x-q.x)/d:f;p.z+=d>.001?f*(p.z-q.z)/d:0;
         if(j!==player&&gap>.2) p.z+=dt*.31*(i>j?1:-1);
       }
@@ -517,6 +625,12 @@ function look(){
     for(const [i,a] of actors.entries())if(i!==focusId)a.root.visible=false;
     fov=clamp(46+Math.max(0,.76-aspect)*48,46,72);
     if(innerHeight<=600&&aspect>=1.25)fov=35;
+    if(bearMode){
+      const split=innerHeight<=600&&aspect>=1.25;
+      const opening=split?1:Math.max(.25,1-2*camera.view.offsetY/innerHeight);
+      const span=Math.max(1.37/opening,1.3/(aspect*(split?.49:1)));
+      fov=clamp(360/pi*Math.atan(span/(2*observer.cam.distanceTo(observer.at))),35,100);
+    }
   }else if(emerge){
     const k=emerge.t/1.29;
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
@@ -528,21 +642,21 @@ function look(){
   }else if(mode==='photo'){
     if(aspect<.92){
       [3,1,5,2,0,4].forEach((i,k)=>{
-        actors[i].root.position.set((k%3-1)*.85,0,k<3?-3.6:-1.65);
+        actors[i].root.position.set((k%3-1)*(bearMode?1.05:.85),0,k<3?-3.6:-1.65);
         actors[i].root.rotation.y=-(k%3-1)*.12;
       });
       camera.position.set(0,3.67,Math.min(5.5,2.69/aspect-1.35));camera.lookAt(0,1,-2.27);
-      fov=clamp(2*Math.atan(1.57/aspect/(camera.position.z+1.65))*180/pi,41,88);
+      fov=clamp(2*Math.atan((bearMode?1.82:1.57)/aspect/(camera.position.z+1.65))*180/pi,41,88);
     }else{
       [3,2,0,1,4,5].forEach((i,k)=>{
-        actors[i].root.position.set((k-2.5)*.72,0,-2.48+Math.abs(k-2.5)*.125);
+        actors[i].root.position.set((k-2.5)*(bearMode?1.06:.72),0,-2.48+Math.abs(k-2.5)*.125);
         actors[i].root.rotation.y=-(k-2.5)*.123;
       });
-      camera.position.set(0,1.41,Math.max(3.31,6.18/aspect)-2.15);camera.lookAt(0,1.02,-2.4);fov=45;
+      camera.position.set(0,1.41,Math.max(3.31,(bearMode?8.75:6.18)/aspect)-2.15);camera.lookAt(0,1.02,-2.4);fov=45;
     }
   }else{
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
-    const head=actors[player].height-.18;
+    const head=bearMode?1.265:actors[player].height-.18;
     const dist=boom(p,dir.x,dir.z,range*Math.cos(pitch));
     const hidden=first||dist<.91;
     const y=hidden?head:Math.min(5.14,Math.max(.31,1.46+p.y*.55+dist*Math.tan(pitch)));
@@ -588,9 +702,9 @@ function chatBubbles(){
     const loc=screen(a.root.position,a.height+.095);
     const text=exchange[line+2],el=a.bubble;
     if(distToPlayer(i)>11)continue;
-    activeLine=i+' '+text;toSay=[i,text,chats.indexOf(exchange)*4+line,exchange[1-line%2]];
+    activeLine=i+' '+text;toSay=[i,text,bearMode?exchange[6+line]:chats.indexOf(exchange)*4+line,exchange[1-line%2]];
     if(!loc.visible||loc.y<100||!a.root.visible)continue;
-    if(a.text!==text){el.innerHTML='<b>'+names[i]+'</b>'+text;a.text=text}
+    if(a.text!==text){el.innerHTML='<b>'+badgeName(i)+'</b>'+text;a.text=text}
     el.hidden=false;
     const limit=el.offsetWidth*.5+6;
     const place=clamp(loc.x,limit,innerWidth-limit);
@@ -615,7 +729,7 @@ function proximity(){
   if(nearest?.source===found?.source)return;
   nearest=found;
   $('interact').hidden=!found;
-  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+names[found.i]:found.type==='prints'?'Browse prints':found.type==='lobby'?'Return to lobby':'View '+(wing<0?titles[found.i]:wing===SALON?slotName(found.i):works[found.i].title));
+  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+actorName(found.i):found.type==='prints'?'Browse prints':found.type==='lobby'?'Return to lobby':'View '+(wing<0?titles[found.i]:wing===SALON?slotName(found.i):works[found.i].title));
 }
 function interact(){
   if(!nearest||mode)return;
@@ -633,7 +747,7 @@ function pick(x,y,hover=false){
     if(i===player||!a.root.visible)continue;
     const p=a.root.position;
     for(const height of [.14,.34,.55,.76,.9]){
-      const q=ray.ray.intersectSphere(new T.Sphere(new V(p.x,a.height*height,p.z),.272),new V());
+      const q=ray.ray.intersectSphere(new T.Sphere(new V(p.x,a.height*height,p.z),bearMode?(height>.65?.41:.32):.272),new V());
       if(q&&q.distanceTo(camera.position)<min){best=i;min=q.distanceTo(camera.position)}
     }
   }
@@ -729,6 +843,7 @@ function bind(){
       return;
     }
     if(mode){
+      if(mode==='bears'&&code==='KeyK')return exit();
       if(mode==='catalogue'&&code==='KeyJ')return exit();
       if(mode==='printView'&&['ArrowLeft','ArrowRight'].includes(code))return inspect(offsetPrint(code==='ArrowLeft'?-1:1));
       if(mode==='art')replay?.key(e);
@@ -762,6 +877,8 @@ function bind(){
     if(code==='KeyB')journal();
     if(code==='KeyP')portrait();
     if(code==='KeyC')stories();
+    if(code==='KeyK')bearBook();
+    if(code==='KeyN')playBear(bearMode?(members[player]+1)%bears.length:members[player]);
     if(code==='KeyJ')trip('list');
     if(wing===SALON&&['BracketLeft','BracketRight'].includes(code))turnPage(code==='BracketLeft'?-1:1);
     if(code==='KeyG')directory();
@@ -774,8 +891,14 @@ function bind(){
     else if(mode==='duet')speakTurn(turnIndex);
   });
   window.addEventListener('resize',resize);
-  $('cast').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" aria-label="Play as '+n+'" title="'+n+' · '+roles[i]+' ('+(i+1)+')">'+face(i)+n+'</button>').join('');
-  fillFaces($('cast'));refreshCast();
+  castButtons();
+  $('company').onclick=e=>{
+    if(mode||emerge)return;
+    const cmd=e.target.closest('[data-team]')?.dataset.team;
+    if(cmd==='choose')bearBook();
+    if(cmd==='artists'){changeCompany(null);switchTo(player)}
+    if(cmd==='next')playBear((members[player]+1)%bears.length);
+  };
   $('cast').onclick=e=>{const b=e.target.closest('button');if(b)switchTo(+b.dataset.i)};
   $('salonBar').onclick=e=>{const cmd=e.target.closest('[data-trip]')?.dataset.trip;if(cmd)trip(cmd)};
   $('galleries').onclick=()=>{if(!emerge)directory()};
@@ -790,7 +913,7 @@ function tick(stamp){
   lastTime=stamp;
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
-  const desk=['art','zoom','printView','printZoom','catalogue'].includes(mode);
+  const desk=['art','zoom','printView','printZoom','catalogue','bears'].includes(mode);
   if(desk&&still&&flash===0){requestAnimationFrame(tick);return}
   still=desk;
   elapsed+=dt;
@@ -853,8 +976,12 @@ async function init(){
   });
   $('count').textContent=seen.size+' / 6';
   room.setCasters(actors);
+  artists=actors;album=makeAlbum(renderer,studio,bears);
   bind();home();
   if(location.hash==='#salon'||(personal&&location.hash!=='#lobby'))await enterSalon();
+  if(wing===SALON&&printNumbers.length){
+    changeCompany(members);schedule(true);actors[player].root.rotation.y=-.23;
+  }
   await frame();tick(performance.now());
   await frame();$('loading').remove();document.body.dataset.ready='yes';
 }

@@ -1,6 +1,6 @@
 {
   "name": "paperlight-gallery",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "A walkable anime portrait exhibition by the bay",
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -9,7 +9,8 @@
     "living": "node test/living.mjs",
     "collection": "node test/collection.mjs",
     "salon": "node test/salon.mjs",
-    "replay": "node test/replay.mjs"
+    "replay": "node test/replay.mjs",
+    "bears": "node test/bears.mjs"
   },
   "type": "module",
   "dependencies": {
