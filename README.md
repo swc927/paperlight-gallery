@@ -18,7 +18,8 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | Open sketchbook | B | Book |
 | Galleries | G, then choose any hall. Walk through the arches | Galleries |
 | Collector’s theatre | J to enter, J again for the catalogue. Use [ and ] to change the large frames | Jay Chou, then the collection name |
-| Theatre music | Music or U, then Choose song | Music → Choose song |
+| Theatre music | Music or U, then select the title or use the arrows | Tap Music, then the title or arrows |
+| Theatre glass | Click Shine to switch between polished and matte | Tap the star beside Music |
 | Theatre light show | Click the stage or press T. H hides and restores controls | Tap Light show. Tap the expand icon for a clear view, then tap the scene to restore controls |
 | Scenes | C, then left or right to change scene | Scenes, then Previous or Next |
 | Toggle voices | M | Speaker |
@@ -48,12 +49,18 @@ The personal edition opens inside a Jay Chou fan tribute. The stage features an 
 
 The personal collection is a static offline exhibition. Only the supplied series appears in the theatre. Personal prints open as stills with catalogue details. The 60 original Paperlight works have pencil lessons. The local edition contains the display label, print images and metadata, so keep that file private.
 
+## Lightboxes and glass
+
+Each side print sits in a deep brass and green enamel frame with an illuminated opal surround. The full wall has a fitted lightbox around each picture. Walk past a frame to see reflections shift with the viewing angle. Press **Shine** beside Music to turn the moving highlights off or on. The opal lights stay on in both finishes. Use **Light show → Freeze lights** to stop the timed sweep, or **Enlarge** on a print for a clear view of the original.
+
 ## Music in the theatre
 
-1. Choose **Music** next to **Light show** or press **U**. Select **Choose song** and open a local recording, such as a Jay Chou song or a piano cover you have. The game includes no song or YouTube playback.
-2. Use **Play**, **Pause**, the time slider and **Volume** to control playback. Close the panel to walk. Your recording loops during the exhibition and camera tour. It pauses during an intentional conversation, in other rooms and while the tab is hidden. A manual pause is respected when you return.
-3. The song normally lasts for the current tab. **Keep a copy in this browser** saves it locally for future visits if the browser allows storage. If autoplay is blocked, tap the gallery or press **Play**. Uncheck the box to forget the saved copy while listening. **Remove** stops playback and clears the browser copy. The original file stays on your device.
-4. **Change song** checks the replacement before removing a saved song. Choose the storage option again for the new recording. No file is uploaded or added to your HTML. Other devices and browsers need their own selection.
+The theatre plays three original solo piano pieces made with OpenAI Sound. **Porcelain Waltz** (0:55), **Lanterns on the Bay** (1:27) and **After the Last Visitor** (1:29) play in order and repeat offline. They are independent of the tribute. No Jay Chou recording, cover or YouTube playback is included.
+
+1. If the browser waits for a gesture, tap the gallery or press **Music → Play**. Open **Music** or press **U** to select a title, change tracks with the arrows, pause, seek or adjust volume. Close the panel to walk.
+2. Music continues through the light show. It pauses during a conversation, in other rooms and while the tab is hidden. A manual pause is respected when you return.
+3. **Add your song** opens a local file and loops that recording. Use the title menu to switch between it and the piano playlist. **Change song** checks a replacement before discarding the previous song.
+4. A personal recording stays in this tab unless you select **Keep a copy in this browser**. A saved recording takes priority on the next visit. Clear the checkbox to forget the saved copy while listening. **Remove** clears the personal recording and returns to the first piano piece. Your original file stays on your device. Nothing you choose is uploaded or added to the HTML.
 
 ## The theatre light show
 
@@ -64,7 +71,7 @@ Choose **Light show** beside the frame arrows, click the stage or press **T**. S
 - **Freeze lights** holds the lighting, clock, orbits, lanterns, cloth and petals. **Run lights** restarts them. When the device requests reduced motion, both the camera tour and room effects start paused.
 - The room remembers its lighting settings until you reload. Entering a show hides the active cast. Closing it restores the same player and camera position.
 
-The two domes, crystal chandeliers, illustrated mountain panoramas and skyline are original scenery for the fictional theatre. The existing print images remain still behind the new frames. The show can play your selected local recording. It includes no celebrity performance.
+The two domes, crystal chandeliers, illustrated mountain panoramas and skyline are original scenery for the fictional theatre. The existing print images remain still behind the new frames. The camera tour shares the theatre music player. It includes no celebrity performance.
 
 ## Drawing replay
 
@@ -106,9 +113,10 @@ npm run salon
 npm run bears
 npm run show
 npm run music
+npm run shine
 ```
 
-The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show` and `npm run music`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
 
 Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 

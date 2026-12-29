@@ -14,9 +14,13 @@ const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/sal
 const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
 const wing=Array.from({length:48},(_,i)=>url('art/wing/'+String(i).padStart(2,'0')+'.webp','image/webp'));
 const tracks=Array.from({length:6},(_,i)=>read('voice/'+i+'.mp3').toString('base64'));
+const piano=['Porcelain Waltz','Lanterns on the Bay','After the Last Visitor'].map(title=>({
+  title,audio:read('piano/'+title.replaceAll(' ','-')+'.mp3').toString('base64')
+}));
 const cues=JSON.parse(text('voice/timing.json'));
 const doc=text('src/index.html').replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
+.replace('PIANO_DATA',()=>JSON.stringify(piano))
 .replace('PRIVATE_PRINTS',()=>packPrints(prints))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');

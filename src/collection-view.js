@@ -1,3 +1,4 @@
+import {glassFinish} from './print-glass.js';
 import {works} from './exhibition.js';
 import {batch,printPage,matches} from './print-plan.js';
 import {makeWall} from './print-wall.js';
@@ -30,7 +31,8 @@ export function salonControls(inside){
     <div class="hanging"><button aria-label="Previous frames" data-trip="back">${chevron}</button>
     <span class="frameText">Frames <span id="pageLabel" aria-live="polite">${page+1} / ${pages}</span></span>
     <button aria-label="Next frames" data-trip="forward">${chevron}</button><button data-trip="show" title="Watch light show (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9z" style="fill:currentColor;stroke:none"/></svg>Light show</button>
-    <button data-trip="music" title="Gallery music (U)" aria-label="Music" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17" rx="3" ry="2.4"/><ellipse cx="18" cy="15" rx="3" ry="2.4"/></svg><span>Music</span></button></div>`;
+    <button data-trip="music" title="Gallery music (U)" aria-label="Music" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17" rx="3" ry="2.4"/><ellipse cx="18" cy="15" rx="3" ry="2.4"/></svg><span>Music</span></button>
+    <button data-trip="shine" title="Toggle glass reflections" aria-label="Art shine" aria-pressed="${!!glassFinish.value}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3ZM19 1V8M15.5 4.5h7"/></svg><span>Shine</span></button></div>`;
 }
 export async function fillSalon(scene,room){
   const [wall]=await Promise.all([makeWall(scene,collection),hang(room,0)]);

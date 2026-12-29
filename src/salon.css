@@ -171,3 +171,37 @@
 }
 @media(max-width:360px){#salonBar .hanging [data-trip] svg+span{display:none}}
 @media(max-height:520px){#musicDesk{padding-block:19px}.record{display:none}#musicDesk h2{margin:8px 0}.songActions,.saveMusic{margin-top:9px}}
+
+/* The tune title doubles as the track selector. */
+#musicDesk .record{width:clamp(88px,17dvh,148px);margin:19px auto 19px}
+#musicDesk #songIntro{color:#d6aa7e;letter-spacing:.2em}
+.trackPicker{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;margin:6px auto 9px}
+.trackPicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:700 16px Nunito}
+.trackPicker:focus-within{outline:2px solid #e89c60;outline-offset:2px;border-radius:9px}
+.trackPicker svg{width:16px;color:#ffce7d;transform:rotate(90deg)}
+#musicDesk .trackPicker h2{font-size:clamp(23px,3.4dvh,30px);margin:0;padding:3px 0 5px}
+.songButtons{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px auto 13px}
+#musicDesk .songButtons button:not(#songToggle){min-width:38px;padding:0 8px}
+#songPrev svg,#songNext svg{width:16px}
+#songPrev svg{transform:rotate(180deg)}
+#musicDesk .songLevels{font-size:12px;max-width:236px;margin:auto}
+#musicDesk .songActions{padding-top:16px;border-top:1px solid #fed8a825;margin-top:12px}
+#musicDesk .songActions button{font-size:13px;min-height:35px}
+#musicDesk #songStatus{margin-top:11px}
+#salonBar .hanging [data-trip=shine]{gap:4px;color:#fff1d4}
+#salonBar .hanging [data-trip=shine][aria-pressed=true]{background:linear-gradient(120deg,#574269,#2a3559);color:#fff4c7}
+#salonBar [data-trip=shine][aria-pressed=true] svg{fill:#ffedab}
+@media(max-width:670px),(max-height:600px){
+ #salonBar [data-trip=shine] span{display:none}
+ #salonBar div.hanging button{padding-inline:7px;gap:4px}
+}
+@media(max-height:685px){
+ #musicDesk .record{width:76px;margin:11px auto}
+ #musicDesk{padding-block:19px}
+ #musicDesk .songActions{margin-top:9px;padding-top:9px}
+}
+@media(max-height:445px){
+ #musicDesk #songIntro{display:none}
+ #musicDesk .songButtons,#musicDesk .trackPicker{margin-block:2px}
+ #musicDesk .songActions{margin-top:4px;padding-top:4px}
+}

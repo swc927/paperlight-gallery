@@ -1,4 +1,4 @@
-// Test the packaged theatre offline with an in-memory, nonmusical WAV fixture.
+// Test the packaged piano playlist offline and use a nonmusical WAV for local imports.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 
@@ -19,12 +19,25 @@ function calibration(){
   return {name:'Calibration.wav',mimeType:'audio/wav',buffer};
 }
 
-const browser=await chromium.launch({headless:true,
+const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required'],
   ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})});
 const url=new URL('../dist/Paperlight.html',import.meta.url).href+'#salon';
 async function run(touch){
   const label=touch?'touch':'desktop',viewport=touch?{width:390,height:844}:{width:1280,height:800};
   const page=await browser.newPage({offline:true,viewport,hasTouch:touch,isMobile:touch});
+  // Exercise both autoplay policies deterministically. Only reject until a trusted tap.
+  if(touch)await page.addInitScript(()=>{
+    const play=HTMLMediaElement.prototype.play;
+    let tapped=false;
+    document.addEventListener('pointerdown',e=>{if(e.isTrusted)tapped=true},true);
+    HTMLMediaElement.prototype.play=function(){
+      if(this.id==='salonAudio'&&!tapped){
+        window.playBlocked=true;
+        return Promise.reject(new DOMException('Tap to play','NotAllowedError'));
+      }
+      return play.call(this);
+    };
+  });
   page.setDefaultTimeout(18000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -33,11 +46,18 @@ async function run(touch){
   const el=s=>page.locator(s),click=s=>touch?el(s).tap():el(s).click();
   const trip=id=>click('[data-trip="'+id+'"]'),close=()=>click('[data-cmd="close"]');
   const file=el('#songFile'),audio=el('#salonAudio'),keep=el('#songKeep'),status=el('#songStatus');
+  const select=el('#pianoSelect');
   const check=note=>{assert.deepEqual(errors,[]);console.log('PASS',label,note)};
   async function open(reload=false){
     if(reload)await page.reload({timeout:80000});
     else await page.goto(url,{timeout:80000});
     await el('body[data-ready]').waitFor({state:'attached',timeout:80000});
+    if(!reload){
+      if(touch){
+        await page.waitForFunction(()=>window.playBlocked);
+        assert.ok(await audio.evaluate(a=>a.paused),'Blocked autoplay must wait for a gesture');
+      }else await playing();
+    }
     await trip('music');await file.waitFor({state:'attached'});
   }
   async function storedCount(){
@@ -59,6 +79,8 @@ async function run(touch){
       return a?.readyState>=1&&Math.abs(a.duration-duration)<.01;
     },seconds);
     assert.ok(await audio.evaluate(a=>a.loop),'Repeat must be enabled');
+    assert.deepEqual(await select.evaluate(s=>[s.length,s.selectedIndex]),[4,3]);
+    assert.equal(await el('#songTitle').textContent(),await select.evaluate(s=>s.selectedOptions[0].text));
   }
   const paused=()=>page.waitForFunction(()=>document.querySelector('#salonAudio').paused);
   async function playing(){
@@ -68,6 +90,36 @@ async function run(touch){
       return !a.paused&&!a.seeking&&(a.currentTime-start+a.duration)%a.duration>.1;
     },start);
   }
+  async function piano(index){
+    await page.waitForFunction(i=>{
+      const s=document.querySelector('#pianoSelect'),a=document.querySelector('#salonAudio');
+      return s.length===3&&s.selectedIndex===i&&s.options[i].text===document.querySelector('#songTitle').textContent&&
+        a.readyState>=2&&!a.loop&&!a.muted&&a.volume>0;
+    },index);
+    await playing();
+  }
+  async function level(){
+    const rms=await audio.evaluate(async a=>{
+      const prefix='data:audio/mpeg;base64,';
+      if(!a.currentSrc.startsWith(prefix))throw Error('Expected an embedded recording');
+      const bytes=Uint8Array.from(atob(a.currentSrc.slice(prefix.length)),c=>c.charCodeAt(0)).buffer;
+      const decoded=await new OfflineAudioContext(1,1,22050).decodeAudioData(bytes);
+      const samples=decoded.getChannelData(0);
+      let sum=0,power=0;
+      for(const x of samples){sum+=x;power+=x*x}
+      return Math.sqrt(power/samples.length-(sum/samples.length)**2);
+    });
+    assert.ok(rms>.001,'Embedded track must contain audible signal');
+    return rms;
+  }
+  async function visibility(hidden){
+    // Headless tabs stay visible. Exercise the real listener with simulated changes.
+    await page.evaluate(hidden=>{
+      if(hidden)Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },hidden);
+  }
   async function scenes(){
     if(touch)await click('#stories');else await page.keyboard.press('c');
     await el('#quote').waitFor();await paused();
@@ -75,6 +127,27 @@ async function run(touch){
   }
   try{
     await open();
+    await piano(0);
+    check(touch?'blocked autoplay recovered on first tap':'automatic piano playback before interaction');
+    const titles=await select.evaluate(s=>Array.from(s.options,o=>o.text));
+    assert.equal(new Set(titles.filter(Boolean)).size,3,'Three named piano pieces');
+    const levels=[];
+    for(const next of [1,2,0]){
+      levels.push(await level());
+      // Allow the actual media end event to advance the playlist.
+      await audio.evaluate(a=>{a.currentTime=a.duration-.35});
+      await piano(next);
+    }
+    assert.equal(new Set(levels).size,3,'Three distinct recordings');
+    await visibility(true);await paused();await visibility(false);await playing();
+    await click('#songToggle');await paused();
+    await visibility(true);await visibility(false);
+    assert.ok(await audio.evaluate(a=>a.paused),'Visibility must respect manual pause');
+    await click('#songPrev');await piano(2);
+    await click('#songNext');await piano(0);
+    await click('#songToggle');await paused();
+    await select.selectOption({index:1});await piano(1);
+    check('three decoded tracks, automatic and manual wrap, visibility, pause and selection');
     assert.ok(!await keep.isChecked(),'Storage must be opt-in');
     const initial=await status.textContent();
     await file.setInputFiles({name:'Unsupported.txt',mimeType:'text/plain',buffer:Buffer.from('No audio')});
@@ -126,16 +199,12 @@ async function run(touch){
     assert.ok(await keep.isChecked());
     if(await audio.evaluate(a=>a.paused))await click('#songToggle');
     await playing();await click('#songClear');
-    await page.waitForFunction(()=>{
-      const a=document.querySelector('#salonAudio');
-      // Chrome can retain the old revoked URL in currentSrc until the next load.
-      return a.paused&&!a.hasAttribute('src')&&a.readyState===a.HAVE_NOTHING&&a.networkState===a.NETWORK_EMPTY;
-    });
+    await piano(0);
     assert.equal(await storedCount(),0,'Remove must delete the actual saved copy');
     await open(true);
     assert.ok(!await keep.isChecked());
-    assert.ok(await audio.evaluate(a=>a.paused&&!a.getAttribute('src')&&!a.currentSrc));
-    check('opted-in storage, playable after reload, removed after clearing and reloading');
+    await piano(0);
+    check('saved recording wins on reload, removal restores first piano track across reloads');
   }finally{await page.close()}
 }
 try{await run(false);await run(true)}

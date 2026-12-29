@@ -17,6 +17,7 @@ import {makePromenade} from './promenade.js';
 import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
 import {makeVisitorRoutes} from './visitor-route.js';
+import {glassFinish} from './print-glass.js';
 import {galleryMusic} from './gallery-music.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
@@ -171,7 +172,7 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
-    '<b>Music</b><span>In the theatre, use Music or U to loop a local song. Visitors study the prints quietly. Scenes and album conversations start only when selected.</span>'+
+    '<b>Music</b><span>The theatre plays three piano pieces. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
     '<b>Recital</b><span>J opens the Jay Chou tribute. Press T for the light show or J again for prints. Use [ and ] to change frames, or Home for the lobby.</span></div>'+
@@ -247,6 +248,12 @@ async function turnPage(delta){
 function trip(cmd){
   if(mode||emerge)return;
   if(wing!==SALON)return enterSalon();
+  if(cmd==='shine'){
+    glassFinish.value=1-glassFinish.value;
+    document.querySelector('[data-trip=shine]').setAttribute('aria-pressed',String(!!glassFinish.value));
+    notify(glassFinish.value?'Polished glass':'Matte glass');
+    return;
+  }
   if(cmd==='music'){
     $('toast').style.display='none';
     music.open(openPanel,closeButton);
