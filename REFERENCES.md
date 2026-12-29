@@ -18,3 +18,7 @@ The six named friends and their stories are original to Paperlight. The built-in
 The character meshes, poses, expression maps, plants, ceiling mobiles, picture frames, wall washes, timber pattern, light shafts and particles are generated in code. The environment uses a warm afternoon palette. A low-resolution planar reflection responds to movement, while sunlight on the floor and contact shadows are approximations. The skyline is a still background mapped around the window.
 
 The offline file includes the Three.js MIT licence and the SIL Open Font License notices for Nunito and DM Serif Display. Dependency versions are pinned in package-lock.json. The game embeds six English dialogue tracks with 198 timed entries produced with OpenAI Sound from original scripts. No music is included.
+
+## Drawing demonstrations
+
+The replay planner uses the original Paperlight images directly. Page landmarks and guide lines were placed by visually inspecting the portraits and atlas crops. The hand and pencil are original Canvas paths. Each reconstruction draws a different set of contours and follows a local pattern of hatching strokes. Later passes place image-derived textures under the moving pencil. Neither the source illustrations nor the reference video supplied recorded strokes for these artworks. The playback illustrates one possible order.

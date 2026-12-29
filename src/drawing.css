@@ -1,0 +1,128 @@
+/* A sheet and a lesson card, with a single scrolling surface on short phones. */
+#overlay.art{background:#24152599;padding:10px}
+.artpanel.lesson{
+  width:min(96vw,1160px,calc(88dvh + 455px));max-height:95dvh;
+  grid-template-columns:minmax(0,1fr) minmax(404px,42%);padding:15px;align-items:center;
+  background:linear-gradient(100deg,#ead9c8 0%,#f8efdf 40%,var(--cream) 70%);
+  border-radius:24px;
+}
+.artpanel.lesson.tall{width:min(96vw,1020px,calc(60dvh + 472px));grid-template-columns:minmax(0,1fr) minmax(420px,48%)}
+.lesson .print{
+  grid-column:1;grid-row:1;width:min(100%,87dvh);margin:auto;aspect-ratio:1;
+  border-radius:5px;box-shadow:0 2px 4px #42302d27,0 6px 18px #401d2720;cursor:zoom-in;
+  background:#fffaf1;isolation:isolate;
+}
+.lesson.tall .print{width:min(100%,58dvh);aspect-ratio:2/3}
+.lesson .print canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lesson .paper{background:#fffbf2}
+.lesson[data-step=final] .print canvas{visibility:hidden}
+.lesson .print img{position:absolute;inset:0}
+.lesson .arttext{grid-column:2;grid-row:1;padding:18px 15px 18px 26px;min-width:0}
+.lesson .caps{padding-right:36px;text-transform:uppercase;font-size:10px}
+.lesson .arttext h2{font-size:clamp(27px,3.1vw,41px);margin:6px 0 14px;padding-right:15px}
+.lesson .arttext p{font-size:14px;line-height:1.42}
+.lesson .quote{font-size:14px;line-height:1.43;padding:10px 14px;margin:10px 0;background:#f3e7d7}
+.lesson .quote b{display:inline;margin-right:9px}
+.lesson .artGenre{margin-top:7px;font-size:11px}
+.lesson .actionbar{margin-top:12px;gap:7px}
+.lesson .actionbar button{padding:9px 14px;font-size:13px;min-height:38px}
+.lesson .actionbar:last-child button{font-size:13px}
+.lessonControls{border-top:1px solid #e0c9b6;border-bottom:1px solid #e0c9b6;padding:14px 0;margin:0 0 14px}
+.lessonTitle{display:flex;align-items:center;gap:7px;color:#6b3842;font-size:16px;font-weight:900}
+.lessonTitle svg{width:18px;height:18px}
+.lessonTitle span{font-size:11px;letter-spacing:.02em;margin-left:auto;color:#805963;font-weight:750}
+.stepList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:11px 0}
+.lessonControls button{box-shadow:none;font-size:13px;font-weight:800;min-height:37px;background:none;border-color:#d7bfae;padding:0 8px;gap:5px}
+.stepList button{justify-content:flex-start;border-radius:9px}
+.stepList button span{width:19px;height:19px;display:grid;place-items:center;border-radius:50%;color:#936159;background:#efe1d1;font-size:11px;font-weight:900}
+.stepList button.complete span{color:#593543;background:#efc2ba}
+.stepList button[aria-current=step]{color:#8b2a3d;background:#fbe0d8;border-color:#c86768}
+.stepList button[aria-current=step] span{background:#a53647;color:white}
+.lessonControls button:hover,.transport select:hover{background:#ffebd5;transform:none}
+.tip{color:#543e43;font-size:14px;font-weight:650;line-height:1.4;min-height:4.2em}
+.seek,.transport{display:flex;align-items:center;gap:8px}
+.seek{margin:2px 0 6px}
+.seek input{display:block;margin:0;min-width:0;flex:1;cursor:ew-resize;touch-action:none;accent-color:#ad414b;height:25px}
+.seek span{font:800 12px Nunito,sans-serif;font-variant-numeric:tabular-nums;color:#76545a}
+.transport select{background:#fff8ee;color:var(--ink);border:1px solid #d7bfae;font:850 13px Nunito,sans-serif;height:37px;border-radius:14px;padding:0 4px;cursor:pointer}
+.transport svg{width:17px;height:17px;stroke-width:2.1}
+.transport .go{background:#ac404a;color:white;min-width:89px;border-color:#ac404a}
+.transport .go:hover{background:#913645}
+.transport .showHand[aria-pressed=true]{background:#f6dfbf;border-color:#d8ae85}
+.transport .rewind,.transport .showHand{min-width:37px}
+.transport .finish{margin-left:auto;color:#893642;white-space:nowrap;padding-inline:12px}
+@media(min-width:701px) and (max-height:690px){
+ .artpanel.lesson{padding:10px}
+ .lesson .arttext{padding:10px 9px 10px 18px}
+ .lesson .arttext h2{font-size:29px;margin:4px 0 7px}
+ .lesson .arttext p,.lesson .quote{font-size:13px}
+ .lesson .quote{padding:6px 10px;margin:6px 0}
+ .lesson .actionbar{margin-top:6px}
+ .lesson .actionbar button{min-height:32px;padding:6px 10px}
+ .lessonControls{padding:8px 0;margin:0 0 7px}
+ .stepList{margin:5px 0}
+ .stepList button{min-height:31px}
+ .tip{font-size:13px;min-height:3.95em}
+ .seek{margin:0 0 4px}
+}
+@media(max-width:700px) and (max-aspect-ratio:5/4){
+ .artpanel.lesson,.artpanel.lesson.tall{
+  display:flex;flex-direction:column;align-items:stretch;padding:10px;gap:0;
+  background:var(--cream);width:min(96vw,540px);border-radius:18px;
+ }
+ .lesson .print{flex:none;width:min(100%,43dvh);margin:auto}
+ .lesson.tall .print{width:min(100%,30dvh)}
+ .lesson .x{position:absolute;top:14px;right:14px;background:#fff9efef}
+ .lesson .arttext{padding:10px 5px 5px}
+ .lesson .arttext h2{font-size:26px;margin:3px 0 9px}
+ .lesson .arttext p,.lesson .quote{font-size:13px}
+ .lesson .quote{margin:6px 0;padding:8px 10px}
+ .lesson .actionbar{margin-top:7px;gap:6px}
+ .lesson .actionbar button{font-size:12px;min-height:35px;padding:7px 10px}
+ .lessonControls{margin:0 0 8px;padding:8px 0}
+ .lessonTitle{font-size:14px}
+ .stepList{margin:6px 0}
+ .tip{font-size:13px}
+ .lessonControls button{font-size:12px;min-height:34px;padding:0 6px}
+ .transport,.seek{gap:5px}
+ .transport select{font-size:12px;height:34px}
+ .transport .go{min-width:76px}
+ .transport .rewind,.transport .showHand{min-width:34px}
+ .seek{margin:0 0 3px}
+}
+@media(max-width:700px) and (min-aspect-ratio:5/4), (min-width:701px) and (max-height:540px){
+ .artpanel.lesson,.artpanel.lesson.tall{grid-template-columns:minmax(0,1fr) minmax(290px,49%);display:grid;padding:8px}
+ .lesson .print{position:sticky;align-self:start;top:2px;width:min(100%,82dvh)}
+ .lesson.tall .print{width:min(100%,55dvh)}
+ .lesson .x{position:absolute;top:9px;right:9px}
+ .lesson .arttext{padding:4px 4px 4px 12px}
+ .lesson .arttext h2{font-size:24px;margin:3px 0 8px}
+ .lessonControls{padding:6px 0}
+ .lessonTitle{font-size:13px}
+ .stepList{margin:4px 0;gap:4px}
+ .lessonControls button{min-height:30px;font-size:12px;padding:0 5px}
+ .tip{font-size:12px}
+ .seek,.transport{gap:4px}
+ .transport select{height:30px}
+ .transport .go{min-width:72px}
+}
+@media(max-width:373px), (max-width:740px) and (min-aspect-ratio:5/4){
+ .lessonControls button{font-size:11px;padding:0 4px;gap:3px}
+ .stepList button span{height:15px;width:15px;font-size:10px}
+ .transport .go{min-width:65px}
+ .transport .finish{padding:0 5px}
+ .transport select{font-size:11px;padding:0;width:51px}
+ .transport .rewind,.transport .showHand{min-width:30px}
+ .lesson .arttext{padding-inline:3px}
+}
+
+@media(max-aspect-ratio:5/4) and (max-width:700px) and (max-height:650px){
+ .lesson .print{width:min(100%,36dvh)}
+ .lesson.tall .print{width:min(100%,24dvh)}
+ .lesson .arttext h2{font-size:22px;margin-bottom:5px}
+ .lessonControls{padding:5px 0}
+ .tip{font-size:12px}
+}
+@media(min-aspect-ratio:5/4) and (max-height:540px){
+ .lesson .print{align-self:start;margin-block:0}
+}

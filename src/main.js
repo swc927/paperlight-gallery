@@ -6,6 +6,7 @@ import {chats,reactions,scenes} from './script.js';
 import {clamp,boom as lobbyBoom,start,constrain as lobbyConstrain,stations,socialPlan,names,titles,colours,roles} from './world.js';
 import {releasePortrait} from './reveal.js';
 import {voices} from './voice.js';
+import {mountDrawing} from './drawing.js';
 
 import {halls,stops,stride,bayAt,hallBoom,hallConstrain} from './plan.js';
 import {makePromenade} from './promenade.js';
@@ -28,7 +29,7 @@ const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'
 let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
 let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0;
 let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
-let studio,pose,spring=false,alternate;
+let studio,pose,spring=false,alternate,replay,storedPanel;
 const keys=new Set(), stick=new T.Vector2(), projected=new V();
 const seen=new Set();
 try{for(const i of JSON.parse(localStorage.getItem('paperlight-v1')||'[]'))if(names[i])seen.add(i)}catch{}
@@ -55,13 +56,18 @@ function fillFaces(base){
 function refreshCast(){
   for(const [i,b] of [...$('cast').children].entries())b.setAttribute('aria-pressed',String(i===player));
 }
+function disposeDrawing(){
+  replay?.dispose();replay=null;storedPanel=null;
+}
 function openPanel(type,html){
-  mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
+  disposeDrawing();
+  still=false;mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
   keys.clear();stick.set(0,0);autowalk=null;sound.stop();
   overlay.scrollTop=0;fillFaces(overlay);
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  disposeDrawing();
   if(camera.view?.enabled)camera.clearViewOffset();
   if(photoRestore){
     actors.forEach((a,i)=>{a.root.position.copy(photoRestore[i].p);a.root.rotation.y=photoRestore[i].r});
@@ -75,7 +81,7 @@ function help(){
     '<p>Find all six portraits to unlock a group photo. You can explore as any of the artists.</p>'+
     '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
     '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
-    '<b>Explore</b><span>Click a picture or artist, or move close and press E. Choose what to say.</span>'+
+    '<b>Explore</b><span>Click a picture or artist, or move close and press E. Each drawing starts on blank paper. Choose a numbered step to watch just that part.</span>'+
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
@@ -168,10 +174,12 @@ function print(i,sketch){
   return '<span class="study" role="img" aria-label="'+names[i]+' in graphite" style="background-image:url('+art[7]+');background-position:'+(i%3)*50+'% '+Math.floor(i/3)*100+'%"></span>';
 }
 function showArt(i,sketch=false){
+  clearTimeout(toastTimer);$('toast').style.display='none';
   painting={i,sketch};
   if(wing>=0){
     const message=discover(i);
     openPanel('art',renderArt(i,false,action,closeButton,svg));
+    replay=mountDrawing(overlay.firstElementChild,12+i,works[i].url);
     if(message)notify(message);
     return;
   }
@@ -180,7 +188,20 @@ function showArt(i,sketch=false){
     '<div class="caps">No. 0'+(i+1)+' &nbsp; / &nbsp; '+(sketch?'Graphite study':'Watercolour')+'</div><h2>'+titles[i]+'</h2><p>'+names[i]+' &nbsp;·&nbsp; '+roles[i]+'</p>'+
     '<div class="quote"><b>'+names[player]+'</b>“'+reactions[player][i]+'”</div><div class="actionbar">'+action('emerge','Bring '+names[i]+' to life '+svg('arrow'))+
     action('flip',sketch?'See in colour':'Pencil study','secondary')+action('zoom','Enlarge','secondary')+'</div></div></section>');
+  replay=mountDrawing(overlay.firstElementChild,(sketch?6:0)+i,sketch?art[7]:art[i]);
   sound.say(player,reactions[player][i],127+player*13+i);
+}
+function zoomArt(){
+  replay.pause();sound.stop();
+  storedPanel=overlay.firstElementChild;
+  mode=overlay.className='zoom';
+  overlay.innerHTML=wing>=0?renderArt(painting.i,true,action,closeButton,svg):closeButton+print(painting.i,painting.sketch);
+  overlay.querySelector('button').focus({preventScroll:true});
+}
+function returnToArt(){
+  mode=overlay.className='art';overlay.replaceChildren(storedPanel);
+  storedPanel.querySelector('.print').focus({preventScroll:true});
+  storedPanel=null;replay.resume();
 }
 function visit(i){
   if(wing>=0)home();else exit();
@@ -305,7 +326,7 @@ function home(){
 overlay.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(mode==='building')return;
-  if(mode==='zoom'){showArt(painting.i,painting.sketch);return}
+  if(mode==='zoom'){returnToArt();return}
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
   if(!cmd)return;
   if(pose)return portraitAction(cmd);
@@ -327,7 +348,7 @@ overlay.addEventListener('click',e=>{
   if(cmd.startsWith('end'))talk(focusId,+cmd.at(-1),2);
   if(cmd==='again')talk(focusId);
   if(cmd==='flip')showArt(painting.i,!painting.sketch);
-  if(cmd==='zoom')openPanel('zoom',wing>=0?renderArt(painting.i,true,action,closeButton,svg):closeButton+print(painting.i,painting.sketch));
+  if(cmd==='zoom')zoomArt();
   if(cmd==='emerge')switchTo(painting.i,true);
 });
 const separation=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -544,6 +565,7 @@ function pick(x,y,hover=false){
   return false;
 }
 function resize(){
+  still=false;
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   if(observer)frameDialogue();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(3200000/(innerWidth*innerHeight))));
@@ -597,12 +619,13 @@ function bind(){
     const code=e.code;
     if(mode==='building')return;
     if(e.key==='Escape'){
-      if(mode==='zoom')showArt(painting.i,painting.sketch);
+      if(mode==='zoom')returnToArt();
       else if(mode)exit();
       else autowalk=null;
       return;
     }
     if(mode){
+      if(mode==='art')replay?.key(e);
       if(code==='Tab'){
         const tab=[...overlay.querySelectorAll('button:not([hidden]),input,select')],ix=tab.indexOf(document.activeElement);
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
@@ -652,10 +675,15 @@ function bind(){
   $('journal').onclick=()=>{if(!emerge)journal()};$('help').onclick=()=>{if(!emerge)help()};$('interact').onclick=interact;
   $('view').onclick=()=>{if(!emerge)changeView()};$('full').onclick=full;
 }
-let lastTime=0;
+let lastTime=0,still=false;
 function tick(stamp){
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
+  // The drawing has its own clock. Keep the defocused WebGL view still
+  // behind the paper and release the GPU while the visitor studies a step.
+  const desk=mode==='art'||mode==='zoom';
+  if(desk&&still&&flash===0){requestAnimationFrame(tick);return}
+  still=desk;
   elapsed+=dt;
   if(!mode){
     movePlayer(dt);

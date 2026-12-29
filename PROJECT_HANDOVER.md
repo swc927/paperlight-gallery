@@ -1,11 +1,11 @@
 # Paperlight handover
 
-Version 1.2.0 on the private [feature/living-gallery branch](https://github.com/swc927/paperlight-gallery/tree/feature/living-gallery). The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.3.0 on the private [feature/drawing-studio branch](https://github.com/swc927/paperlight-gallery/tree/feature/drawing-studio). The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
-1. Clone this repository, run `git switch feature/living-gallery` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living` and `npm run collection`. The last three checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+1. Clone this repository, run `git switch feature/drawing-studio` and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay` and `npm run collection`. The last four checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 
 ## Architecture
@@ -15,6 +15,10 @@ Version 1.2.0 on the private [feature/living-gallery branch](https://github.com/
 | src/world.js | Metres with Y up and Z south. Eight wall planes, circular planters, clipped camera boom and a rotating cast schedule |
 | src/plan.js and src/promenade.js | Six connected 16 m bays, geometry, reflections, local obstacles, frame positions and camera clipping. The second scene loads on the first map selection |
 | src/catalog.js and src/exhibition.js | 48 captions and images, gallery directory, inspection and separate collection progress |
+| src/drawing.js and src/drawing.css | Drawing transport, step selection, independent hand toggle, reduced-motion behaviour and the responsive lesson panel |
+| src/drawing-guides.js | Manually placed landmarks and initial drawing tips in the same order as the source works |
+| src/drawing-paths.js | Construction, gradient contour tracing, eye landmarks, local hatching paths and travel distances |
+| src/drawing-paper.js and src/drawing-hand.js | Seeded paper, graphite, pigment, incremental path rendering, lifted transfers and a separate illustrated hand |
 | src/motion.js | Spring responses to pace and turn rate for hair, sleeves and hems, grounded stepping, listener gestures and expression blending |
 | src/gallery.js and src/decor.js | One detailed room with an arched waterfront view, planter geometry, a flock of origami cranes, reflected floor, wall lighting, six colour portraits and ten graphite placements of six distinct studies |
 | src/actors.js | Six original articulated, shader-driven 3D meshes, face textures and outlines. Use a proxy for pointer picking because the CPU geometry is in local bone coordinates |
@@ -28,6 +32,14 @@ Version 1.2.0 on the private [feature/living-gallery branch](https://github.com/
 | art and build.mjs | Eight original lobby textures including the graphite atlas, 48 wing works, six MP3 tracks, esbuild bundling, embedded fonts, licences and data |
 
 Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1` and the wing collection under `paperlight-wings`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. C starts a two-shot and enables playback on that gesture unless M or the speaker control was already used. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+
+## Drawing replay
+
+All 64 frames link to 60 unique works. The six colour portraits use keys 0–5. The 3 × 2 study atlas uses 6–11 in reading order. The wing index plus 12 selects keys 12–59. The title, portrait reaction, discovery counters and emergence action stay in the original artwork view. Entering the drawing stops movement. Opening full-size art preserves the replay and resuming it restores the same playhead. The world stays still under the panel.
+
+The input is a finished image. This is a reconstructed time-lapse with an original illustrated pencil hand. Six intervals start at 0, 4.5, 13, 21, 32 and 43 seconds. The exact original returns at 52 seconds. The source is analysed locally when selected. The early guide and contour marks are vector strokes. Local strokes apply the fine line, graphite, stain and finish materials sampled from the image. There is no original pen history or training service. The nominal pencil colour is sampled per patch. The side of the pencil covers a wider area than the visible tip during accelerated material passes.
+
+When adding work, preserve source order, provide matching landmarks and tips, and check that the tip and the canvas share page coordinates at different aspect ratios. The stepper and slider use a single clock. The renderer caches completed strokes separately from the partly drawn stroke, and rebuilds that cache on backward seeks. Close and navigation discard stale rendering callbacks. No network access is needed.
 
 ## Dialogue indexing
 
@@ -45,10 +57,12 @@ The scene number opens the conversation selector. The direct chat speaker and th
 
 The collection test decodes all six audio tracks from the built HTML in Chrome. It checks all 198 cue regions for energy, order, overlap and bounds. It also opens all 48 wing works, checks each title and caption, zooms in all six halls, wraps in both directions and verifies collection storage after reload. This test cannot detect a mispronunciation. The local walkthrough captures three conversations with all six voices, a run between the first two halls and a visit to Neon Circuit.
 
+The version 1.3 collection check exercised all six colour portraits, all six graphite crops and all 48 wing works. It sampled each stage, checked that intermediate sketches differ and compared each final sheet to its own source at replay resolution. These checks use work identifiers and the in-game artwork controls. They do not simulate clicking every separate wall placement. The replay test used offline Chrome on desktop and with a 390 × 844 emulated touch display. It checked hand visibility, identical ink after seek and zoom, step stops, 4× speed, blank-paper restoration, reduced motion and returning to the gallery.
+
 ## Constraints and next steps
 
 The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, six synthesized English voices with some changes of timbre between takes and approximate lip sync. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check would be useful before expanding the cast or adding more rooms.
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue the promenade build on feature/living-gallery. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the drawing lessons on feature/drawing-studio. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.

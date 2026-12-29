@@ -1,6 +1,7 @@
 // Validate the distributable, including MP3 decoding and artwork progression.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {guides} from '../src/drawing-guides.js';
 import {chats} from '../src/script.js';
 import {worksMeta} from '../src/catalog.js';
 import {halls} from '../src/plan.js';
@@ -53,6 +54,70 @@ try{
   console.log('PASS 198 non-silent decoded lines, no overlapping or out-of-bounds intervals');
   const press=cmd=>page.locator('[data-cmd="'+cmd+'"]').first().click();
   const key=k=>page.keyboard.press(k);
+  const checked=new Set(),sketchHashes=new Set();
+  let worst=0;
+  async function inspect(id){
+    const sheet=page.locator('.lesson[data-ready=true]');
+    await sheet.waitFor({timeout:10000});
+    assert.equal(await sheet.getAttribute('data-artwork'),String(id));
+    assert.equal(await sheet.locator('.stepList button').count(),6);
+    const result=await sheet.evaluate(async(panel,id)=>{
+      const range=panel.querySelector('.seek input'),paper=panel.querySelector('canvas.paper');
+      const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+      ctx.canvas.width=96;ctx.canvas.height=96;
+      const hash=pixels=>{
+        let h=23;
+        for(let i=0;i<pixels.length;i+=4)h=Math.imul(h^pixels[i],16777619);
+        return h;
+      };
+      const sample=()=>{
+        ctx.drawImage(paper,0,0,96,96);
+        return ctx.getImageData(0,0,96,96).data;
+      };
+      const samples=[];
+      let near,tip;
+      for(const t of [0,4.48,12.99,20.99,31.99,42.99,51.99,52]){
+        range.value=t;
+        range.dispatchEvent(new Event('input',{bubbles:true}));
+        const pixels=sample();
+        if(!t)tip=panel.querySelector('.tip').textContent;
+        if(t===51.99)near=pixels;
+        samples.push(hash(pixels));
+      }
+      const final=sample();
+      let drift=0;
+      for(let i=0;i<near.length;i+=4)drift+=Math.abs(near[i]-final[i]);
+      // Compare the drawn finish with the correctly cropped original.
+      const img=new Image();
+      const study=id>=6&&id<12;
+      img.src=study?JSON.parse(document.getElementById('textures').textContent)[7]:
+        id<6?JSON.parse(document.getElementById('textures').textContent)[id]:
+          JSON.parse(document.getElementById('wing-art').textContent)[id-12];
+      await img.decode();
+      const c=document.createElement('canvas');c.width=paper.width;c.height=paper.height;
+      const src=c.getContext('2d',{willReadFrequently:true});
+      if(study)src.drawImage(img,id%3*512,Math.floor((id-6)/3)*512,512,512,0,0,c.width,c.height);
+      else src.drawImage(img,0,0,c.width,c.height);
+      const actual=paper.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      const expected=src.getImageData(0,0,c.width,c.height).data;
+      let maxError=0;
+      for(let i=0;i<expected.length;i++)maxError=Math.max(maxError,Math.abs(actual[i]-expected[i]));
+      return {samples,tip,maxError,drift:drift/(96*96),stage:panel.dataset.step};
+    },id);
+    assert.equal(result.tip,guides[id].tip);
+    assert.equal(new Set(result.samples.slice(0,7)).size,7,'Distinct stages for '+id);
+    assert.equal(result.stage,'final');
+    assert.ok(result.maxError<=1,'Finish mismatch on '+id+' by '+result.maxError);
+    assert.ok(result.drift<2,'Final jump on '+id+' by '+result.drift);
+    worst=Math.max(worst,result.drift);
+    checked.add(id);sketchHashes.add(result.samples[3]);
+  }
+  for(let i=0;i<6;i++){
+    await key('b');await press('work'+i);
+    await inspect(i);
+    await press('flip');await inspect(6+i);await key('Escape');
+  }
+  console.log('PASS six colour and six graphite replays including atlas crop checks');
   await key('g');await press('warp0');
   await page.locator('#hud').waitFor();
   // Turn the stationary camera until it faces the right-hand print wall.
@@ -68,6 +133,7 @@ try{
   const first=i;
   for(let n=0;n<48;n++){
     const w=worksMeta[i];
+    await inspect(i+12);
     assert.equal(await title.textContent(),w.title);
     assert.equal(await page.locator('.feature .arttext p').textContent(),w.caption);
     assert.equal(await page.locator('#location').textContent(),halls[Math.floor(i/8)]);
@@ -87,6 +153,9 @@ try{
   assert.equal(await progress(),'48 of 48 works seen');
   await page.reload();await ready();await key('g');
   assert.equal(await progress(),'48 of 48 works seen');
+  assert.equal(checked.size,60);
+  assert.equal(sketchHashes.size,60);
+  console.log('PASS six stages and final pixel alignment for 60 distinct replays. Largest mean finish delta',worst);
   assert.deepEqual(errors,[]);
   console.log('PASS 48 full works, titles, labels, six zoomed images, wraparound, persisted progress and offline reload');
 }finally{await browser.close()}

@@ -24,6 +24,16 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 
 Choose **Pencil study** to see the graphite portrait. Select **Bring … to life** to take control of the artist as they step into the room. Find all six portraits and open **Sketchbook → Group photo** to download a PNG of the cast.
 
+## Drawing replay
+
+Click a framed artwork, use E beside a picture or choose a portrait from the sketchbook. A 52-second drawing demonstration starts on blank paper. All 60 artworks have a replay, including six separate graphite studies. The four duplicate study frames use the matching replay. Only finished images were available, so the hand demonstrates a reconstructed process. The outlines come from the particular image, while the later shading and pigment passes use its texture.
+
+1. Use **Guides**, **Outline**, **Details**, **Shading**, **Colour** and **Finish** to play just one step. Graphite and black-and-white manga use **Contrast** in place of **Colour**.
+2. Pause, drag the timeline or choose a speed from 0.25× to 4×. Toggle the hand to check the drawing underneath. **View final** skips to the original. The circular arrow restarts from blank paper.
+3. Click the paper or choose **Enlarge** for the original at full size. Press Esc or tap to return at the same point. Close the drawing to resume the gallery.
+
+The player respects the device’s reduced-motion preference by starting paused. With focus outside the slider and speed menu, Space toggles playback and the left and right arrows seek two seconds. If you need more room on a small phone, scroll the artwork panel to reach all controls.
+
 ## The promenade
 
 Choose **Galleries** to enter Street Spirits, Sky Knights, Neon Circuit, Bloom, Midnight Ink or Little Wonders. The first hall includes Ritsu, Sae and Yan, original characters from an Azuki-inspired streetwear study. Click any framed work to see its title and story. Use Next and Previous to browse, or Enlarge to hide the text. The gallery directory tracks all 48 works separately from the lobby sketchbook. Return to the lobby through Galleries or press Home.
@@ -46,6 +56,7 @@ npm test
 npm run build
 npm run smoke
 npm run living
+npm run replay
 npm run collection
 ```
 
