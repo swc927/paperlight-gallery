@@ -40,7 +40,7 @@ export function makeKey(renderer){
     if(!caster){
       const {uniforms,vertexShader}=surface.material;
       caster=new T.Mesh(surface.geometry,new T.ShaderMaterial({
-        uniforms:{pose:uniforms.pose,stride:uniforms.stride},vertexShader,
+        uniforms,vertexShader,
         fragmentShader:'void main(){gl_FragColor=vec4(1.);}',colorWrite:false
       }));
       caster.matrixAutoUpdate=false;

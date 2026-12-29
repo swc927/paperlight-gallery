@@ -45,11 +45,12 @@ export function makeStudio(scene,room,renderer){
   }
   capture(new T.Vector3(0,1.5,-2.9));
 
-  function shoot(camera,actor,amount){
+  function shoot(camera,actor,amount,partner){
     const subject=actor.root;
     const eye=actor.headPoint();
     const at=renderer.getRenderTarget();
     stage.add(subject);
+    if(partner)stage.add(partner.root);
     try{
       capture(eye);
       renderer.getDrawingBufferSize(size);
@@ -59,15 +60,20 @@ export function makeStudio(scene,room,renderer){
       blur.uniforms.radius.value.set(radius/camera.aspect,radius);
       room.setReflections(false);
       renderer.setRenderTarget(back);renderer.render(scene,camera);
-      shadows.cast(subject,eye);
+      if(!partner)shadows.cast(subject,eye);
       renderer.setRenderTarget(at);renderer.render(stage,camera);
     }finally{
       renderer.setRenderTarget(at);room.setReflections(true);
       shadows.uniform.closeView.value=false;
       scene.add(subject);
+      if(partner)scene.add(partner.root);
     }
   }
-  return {shoot,probe:cube.texture,shade:shadows.uniform};
+  function useRoom(nextScene,nextRoom,z){
+    scene=nextScene;room=nextRoom;last.z=Infinity;
+    capture(new T.Vector3(0,1.5,z));
+  }
+  return {shoot,useRoom,probe:cube.texture,shade:shadows.uniform};
 }
 
 export function portraitControls(closeButton,svg){
@@ -82,14 +88,14 @@ export function portraitControls(closeButton,svg){
 }
 
 export function compose(camera,actor,pose){
-  const {theta,tilt,lit}=pose;
+  const {theta,tilt,lit,z=-2.9}=pose;
   const lens=pose.zoom/100;
   const a=lit?Math.PI-.55:.38;
-  actor.root.position.set(-.39,0,-2.9);actor.root.rotation.y=a;
+  actor.root.position.set(-.39,0,z);actor.root.rotation.y=a;
   const scale=actor.height/1.735;
   // Keep the focal point on the face as the lens moves closer.
   const target=actor.headPoint();
-  const centre=new T.Vector3(-.39,1.424*scale,-2.9);
+  const centre=new T.Vector3(-.39,1.424*scale,z);
   centre.lerp(target,.25+.75*lens);
   const radius=scale*1.07;
   const viewHeight=scale*Math.max(.86*.129**lens,.55*.33**lens/camera.aspect);

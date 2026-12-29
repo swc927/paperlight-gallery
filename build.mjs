@@ -9,7 +9,11 @@ const css=text('src/style.css')
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
 const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
+const wing=Array.from({length:48},(_,i)=>url('art/wing/'+String(i).padStart(2,'0')+'.webp','image/webp'));
+const tracks=Array.from({length:6},(_,i)=>read('voice/'+i+'.mp3').toString('base64'));
+const cues=JSON.parse(text('voice/timing.json'));
 const doc=text('src/index.html').replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+.replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
 mkdirSync('dist',{recursive:true});

@@ -1,10 +1,10 @@
 # Paperlight · Marina Bay Gallery
 
-Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Walk in as Rin, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
+Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as Rin, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
 ## Play
 
-Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits you visited on this device.
+Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, voices and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits and paintings you visited on this device.
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
@@ -15,12 +15,20 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art a
 | Switch camera | V | Camera |
 | Studio portrait | P, then 1–6, drag and scroll. L changes lighting, R recentres | Portrait icon, then arrows, drag and Zoom |
 | Open sketchbook | B | Book |
-| Toggle local voices | M | Speaker |
+| Galleries | G, then choose any hall. Walk through the arches | Galleries |
+| Scenes | C, then left or right to change scene | Scenes, then Previous or Next |
+| Toggle voices | M | Speaker |
 | Help and reset | H for help, Home to return to the entrance | Question mark, then Return to entrance |
 | Close a panel | Esc | Close |
 | Fullscreen | F | Browser dependent |
 
 Choose **Pencil study** to see the graphite portrait. Select **Bring … to life** to take control of the artist as they step into the room. Find all six portraits and open **Sketchbook → Group photo** to download a PNG of the cast.
+
+## The promenade
+
+Choose **Galleries** to enter Street Spirits, Sky Knights, Neon Circuit, Bloom, Midnight Ink or Little Wonders. The first hall includes Ritsu, Sae and Yan, original characters from an Azuki-inspired streetwear study. Click any framed work to see its title and story. Use Next and Previous to browse, or Enlarge to hide the text. The gallery directory tracks all 48 works separately from the lobby sketchbook. Return to the lobby through Galleries or press Home.
+
+**Scenes** plays 30 short conversations with the camera on the two artists. The first visit turns on voices unless you already chose a sound setting. M toggles the same setting everywhere. The six artists have separate English voice tracks made with OpenAI Sound. The player’s choice labels are silent. You can also approach a friend for a branching conversation while exploring.
 
 ## Portrait camera
 
@@ -37,10 +45,11 @@ npm ci
 npm test
 npm run build
 npm run smoke
+npm run living
 ```
 
 The build writes `dist/Paperlight.html`. The browser test expects Google Chrome and accepts a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 
-The dialogue is scripted. Speech is optional, starts off and uses local English system voices exposed by the browser. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
+The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
 
-[Illustration prompts](ART.md) · [Reference and technique notes](REFERENCES.md) · [Project handover](PROJECT_HANDOVER.md)
+[Wing artwork](WING-ART.md) · [Illustration prompts](ART.md) · [Reference and technique notes](REFERENCES.md) · [Project handover](PROJECT_HANDOVER.md)

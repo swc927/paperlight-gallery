@@ -16,6 +16,20 @@ export function styleHair({head,tail,hair,deep,glint,trim,i,add,ball,line,star,g
   // the coloured surface and its fine streaks together through sharp curls.
   function tress(points,w,d,outward,{bone=head,c=hair,detail=1,shine=1,twist=0}={}){
     const id=++ordinal;
+    const endPoint=points.at(-1);
+    const channel=bone===tail?2:endPoint[2]>72&&endPoint[1]>-68?3:1;
+    const length=Math.max(0,points[0][1]-endPoint[1]);
+    const free=channel===3?1:channel===2 ? .97:Math.min(1,.08+length/770);
+    // All vertices within a section have the same freedom. The streaks use
+    // identical weights to the surface below them to avoid sliding highlights.
+    function weight(g,start,end,count){
+      const weights=[];
+      for(let j=start;j<=end;j++){
+        const value=free*(j/n)**1.92;
+        for(let k=0;k<count;k++)weights.push(value);
+      }
+      g.userData={channel,weights,lane:sin(id*2.71)};
+    }
     const curve=new T.CatmullRomCurve3(points.map(p=>vector(...p).multiplyScalar(.001)));
     const n=[8,points.length>6?18:12,points.length>6?21:15][detail];
     const m=[6,9,12][detail];
@@ -44,6 +58,7 @@ export function styleHair({head,tail,hair,deep,glint,trim,i,add,ball,line,star,g
       tone.push(edge*local);
       return center.clone().addScaledVector(u,sin(a)*r*w).addScaledVector(v,cos(a)*r*d).toArray();
     });
+    weight(g,0,n,m);
     g.setAttribute('tone',new T.Float32BufferAttribute(tone,1));
     add(bone,g,c,detail ? .00085:.00024,shine);
     if(!detail)return;
@@ -66,6 +81,7 @@ export function styleHair({head,tail,hair,deep,glint,trim,i,add,ball,line,star,g
       layer.setAttribute('position',new T.Float32BufferAttribute(pos,3));
       layer.setAttribute('normal',new T.Float32BufferAttribute(norm,3));
       layer.setIndex(idx);
+      weight(layer,start,end,2);
       add(bone,layer,colour,0,.65);
     }
     const side=id%2===0?1:-1;

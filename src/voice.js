@@ -1,120 +1,104 @@
-// Cast order matches the portraits. Rate and pitch distinguish friends even
-// on machines with only one installed English voice.
-const parts = [
-  ['Samantha|Ava|Zira|Aria', 1.06, 1.13],
-  ['Evan|Alex|David|Guy', 1.03, 0.99],
-  ['Serena|Kate|Hazel|Susan|Moira|Sonia', 0.91, 1.02],
-  ['Daniel|Rishi|George|James|Ryan', 1.10, 1.08],
-  ['Karen|Allison|Nicky|Jenny|Catherine', 1.12, 1.19],
-  ['Nathan|Tom|Aaron|Oliver|Mark|Sean', 0.92, 0.86],
-].map(([names, rate, pitch]) => ({ match: new RegExp('\\b(' + names + ')\\b', 'i'), rate, pitch }));
-
-function assignVoices(available) {
-  const installed = available.filter(v => v.localService === true && /^en([-_]|$)/i.test(v.lang));
-  if (!installed.length) return [];
-  // Prefer natural voices over cartoon and sound-effect voices on macOS.
-  const natural = installed.filter(v => !/Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Fred|Good News|Hysterical|Jester|Junior|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox/i.test(v.name));
-  const pool = natural.length ? natural : installed;
-  const used = new Set();
-  return parts.map(({match}, i) => {
-    const score = v => {
-      const part = parts.findIndex(p => p.match.test(v.name));
-      const fit = match.test(v.name) ? 12 : part < 0 ? 3 : part % 2 === i % 2 ? 8 : 0;
-      return fit + (used.has(v.name) ? 0 : 2) + (v.default ? 0.5 : 0);
-    };
-    const best = pool.reduce((a, b) => score(a) >= score(b) ? a : b);
-    used.add(best.name);
-    return best;
-  });
+// One gapless voice track per performer. Timing indices are shared by
+// ambient conversations, the cinematic camera and the dialogue panels.
+const {tracks,cues}=JSON.parse(document.getElementById('cast-voice').textContent);
+const rate=[1.05,1.01,.995,1.06,1.08,.965];
+function emotion(text,k){
+  if(text.endsWith('!'))return 'surprise';
+  if(text.endsWith('?'))return k===2?'surprise':'ponder';
+  if(k===3)return 'laugh';
+  if(/moon|bay|silence|night|ink|quiet/i.test(text))return 'soft';
+  return 'smile';
 }
-
-export function voices(button, notify) {
-  const synth = window.speechSynthesis;
-  const Utterance = window.SpeechSynthesisUtterance;
-  const icon = button.querySelector('use');
-  let cast = [], active = false, sampled = false, line = null, pending = null, wait = 0;
-
-  function display() {
-    const label = active ? 'Turn off voices' : 'Turn on voices';
-    button.title = label + ' (M)';
-    button.setAttribute('aria-label', label);
-    button.setAttribute('aria-pressed', String(active));
-    icon.setAttribute('href', active ? '#speak' : '#silent');
+export function voices(button,notify){
+  let context,enabled=false,chosen=false,current,source;
+  const cache=[];
+  function decode(i){
+    if(!cache[i]){
+      const encoded=atob(tracks[i]),bytes=Uint8Array.from(encoded,x=>x.charCodeAt(0));
+      cache[i]=context.decodeAudioData(bytes.buffer);
+    }
+    return cache[i];
   }
-
-  function stop() {
-    pending = null;
-    if (!line) return;
-    line = null; // Ignore late cancellation events from the previous line.
-    synth.cancel();
+  function silence(){
+    if(source){source.stop();source.disconnect();source=null}
   }
-
-  function disable(reason) {
-    active = false;
-    clearTimeout(wait);
+  function stop(){silence();current=null}
+  function update(){
+    const label=enabled?'Turn off voices':'Turn on voices';
+    button.title=label+' (M)';
+    button.setAttribute('aria-label',label);
+    button.setAttribute('aria-pressed',String(enabled));
+    button.querySelector('use').setAttribute('href',enabled?'#speak':'#silent');
+    const control=document.querySelector('[data-cmd="volume"]');
+    if(control)control.textContent=enabled?'Voices on':'Voices off';
+  }
+  function clock(){
+    if(!current)return Infinity;
+    return source?context.currentTime-current.at:(performance.now()-current.start)/1000;
+  }
+  async function play(line,resume=false){
+    const {i,offset,duration}=line;
+    try{
+      const data=await decode(i);
+      if(!enabled||current!==line||source)return;
+      const delta=resume?clock():0;
+      if(delta>duration)return;
+      source=context.createBufferSource();
+      source.buffer=data;
+      source.playbackRate.value=rate[i];
+      source.connect(context.destination);
+      line.at=context.currentTime-delta;
+      line.start=performance.now()-delta*1000;
+      source.start(0,offset+delta*rate[i],(duration-delta)*rate[i]);
+    }catch{
+      enabled=false;silence();update();notify('Could not play this voice. Subtitles remain available.');
+    }
+  }
+  function toggle(automatic=false){
+    if(automatic&&chosen)return;
+    chosen=true;
+    enabled=!enabled;
+    if(enabled){
+      try{
+        context??=new AudioContext();
+        context.resume().catch(()=>notify('Tap the speaker to resume audio.'));
+        if(current)play(current,true);
+      }catch{enabled=false;notify('This browser does not support audio.')}
+    }else silence();
+    update();
+  }
+  function say(i,text,id,listener=-1){
     stop();
-    display();
-    notify(reason);
+    const [offset,seconds]=cues[id],duration=seconds/rate[i];
+    current={i,text,offset,duration,listener,start:performance.now(),mood:emotion(text,id<120?id%4:-1)};
+    if(enabled)play(current);
+    return duration;
   }
-
-  function say(index, text) {
-    if (!active || !parts[index] || !text) return;
-    stop();
-    if (!cast.length) {
-      pending = [index, text];
-      return;
+  function acting(i){
+    if(!current)return {};
+    const {listener,mood,offset,duration,text}=current;
+    if(listener===i)return {listening:true,mood:mood==='laugh'?'smile':mood==='surprise'?'surprise':'soft'};
+    if(current.i!==i)return {};
+    const t=clock();
+    if(t>=duration)return {mood};
+    // A 34 ms sample window tracks syllables even during frame drops. The
+    // vowel estimate only shapes the mouth. Silence closes it independently.
+    const f=t/duration;
+    const letter=text[Math.floor(f*text.length)]?.toLowerCase()||'';
+    const round=/[ouqw]/.test(letter)?.81:.11,wide=/[ieay]/.test(letter)?.86:.2;
+    let jaw;
+    if(source){
+      const data=source.buffer.getChannelData(0),hz=source.buffer.sampleRate;
+      const from=Math.floor((offset+rate[i]*t)*hz);
+      const end=Math.min(data.length,from+Math.floor(.034*hz));
+      let power=0;
+      for(let j=from;j<end;j+=3)power+=data[j]*data[j];
+      const rms=Math.sqrt(power*3/Math.max(1,end-from));
+      jaw=Math.min(1,Math.sqrt(Math.max(0,rms-.004)*6.9));
     }
-    try {
-      const utterance = new Utterance(text);
-      utterance.voice = cast[index];
-      utterance.lang = cast[index].lang;
-      utterance.pitch = parts[index].pitch;
-      utterance.rate = parts[index].rate;
-      utterance.onend = () => { if (line === utterance) line = null; };
-      utterance.onerror = e => {
-        if (line !== utterance) return;
-        line = null;
-        if (!['interrupted', 'canceled'].includes(e.error))
-          disable('Voice playback failed. You can still read the dialogue.');
-      };
-      line = utterance;
-      synth.speak(utterance);
-    } catch {
-      line = null;
-      disable('Voices unavailable in this browser.');
-    }
+    return {speaking:true,mood,jaw,round,wide};
   }
-
-  function refresh(expired = false) {
-    try {
-      cast = assignVoices(synth.getVoices());
-    } catch {
-      cast = [];
-    }
-    if (!active) return;
-    clearTimeout(wait);
-    if (!cast.length) {
-      // Chromium can populate the list well after the first gesture.
-      if (expired) disable('No local English voice found. Dialogue is still available.');
-      else wait = setTimeout(() => refresh(true), 3000);
-    } else if (pending || !sampled) {
-      // An actual line of dialogue takes priority over the greeting.
-      sampled = true;
-      say(...(pending || [0, 'Hey! Glad you made it.']));
-    }
-  }
-
-  function toggle() {
-    if (active) return disable('Voices off');
-    if (!synth?.getVoices || !Utterance) return notify('Voices unavailable in this browser.');
-    active = true;
-    display();
-    refresh();
-    if (active) notify(cast.length ? 'Voices on' : 'Checking for local English voices…');
-  }
-
-  display();
-  button.addEventListener('click', toggle);
-  synth?.addEventListener?.('voiceschanged', () => refresh());
-  return {say, stop, toggle};
+  button.addEventListener('click',()=>toggle());
+  update();
+  return {say,stop,toggle,acting,update,get enabled(){return enabled},get over(){return !current||clock()>current.duration+.56}};
 }

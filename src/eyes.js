@@ -52,7 +52,7 @@ const vertexShader=`
     gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   }`;
 const fragmentShader=`
-  uniform float blink,slant,boy,focus;
+  uniform float blink,slant,boy,focus,aperture,dilation,joy;
   uniform vec3 hue;
   uniform vec2 gaze;
   uniform samplerCube probe;
@@ -69,26 +69,26 @@ const fragmentShader=`
     float aa=clamp(fwidth(x)*.58+fwidth(y)*.28,.003,.19);
     float shape=pow(max(.0,1.-x*x),.63);
     float line=slant*x-.028;
-    float base=line-.255*shape;
-    float top=mix(line+shape*(.558+.071*x),base,blink);
-    float low=mix(line-.49*shape,base,blink);
+    float base=line+(-.255+.48*joy)*shape;
+    float top=mix(line+shape*(.558+.071*x+aperture),base,blink);
+    float low=mix(line-(.49+.48*aperture)*shape,base,blink);
     float opening=max(max(y-top,low-y),abs(x)-1.);
     float lashWidth=(.055+.078*smoothstep(-.88,.66,x))*(1.-boy*.21);
     float upper=edge(abs(y-top-lashWidth*.27)-lashWidth*.56,aa)
                 *smoothstep(-1.02,-.59,x)*(1.-smoothstep(.79,1.015,x));
     float flick=smoothstep(.51,.77,x)*(1.-smoothstep(.78,1.24,x));
-    float wing=edge(abs(y-(.332+slant+.10*(x-.8)+1.23*(x-.82)*(x-.82)-blink*.48))-.088*flick,aa)*step(.01,flick);
+    float wing=edge(abs(y-(.332+slant+.10*(x-.8)+1.23*(x-.82)*(x-.82)-blink*(.48-.24*joy)+.50*aperture*(1.-blink)))-.088*flick,aa)*step(.01,flick);
     float lashes=max(upper,wing);
     for(int j=0;j<3;j++){
       float i=float(j);
-      vec2 v=vec2(x-.56-i*.125,y-(.50-.073*i+slant*.76-blink*(.7-.055*i)));
+      vec2 v=vec2(x-.56-i*.125,y-(.50-.073*i+slant*.76+aperture*.65*(1.-blink)-blink*(.7-.055*i-.38*joy)));
       float t=dot(v,vec2(.75,.66));
       float hair=edge(abs(dot(v,vec2(-.66,.75)))-.037*clamp(1.-t*4.,0.,1.),aa);
       lashes=max(lashes,hair*smoothstep(-.05,.01,t)*(1.-smoothstep(.10,.27,t))*(1.-.55*boy));
     }
     float lower=edge(abs(y-low+.007)-.018,aa)*smoothstep(.00,.45,x)*(1.-smoothstep(.82,1.,x));
     float crease=edge(abs(y-top-.235+.044*x)-.014,aa)*smoothstep(-.93,-.51,x)*(1.-smoothstep(.27,.71,x))*(1.-blink);
-    float area=edge(opening,aa);
+    float area=edge(opening,aa)*(1.-smoothstep(.92,1.,blink));
     float alpha=max(max(lashes,area),max(.76*lower,.5*crease));
     alpha*=smoothstep(-.10,.12,view.z);
     if(alpha<.025) discard;
@@ -110,7 +110,7 @@ const fragmentShader=`
     iris+=jewel*(.08+.07*grain)*smoothstep(.33,.65,r);
     iris+=pow(jewel,vec3(.32))*(.28+.10*grain)*exp(-90.*pow(abs(r-.746),2.))*smoothstep(.1,.74,-u.y);
     iris=mix(iris,ink+jewel*.03,smoothstep(.82,.99,r));
-    float pupil=length(u*vec2(.95,.75));
+    float pupil=length(u*vec2(.95,.75))*dilation;
     iris+=jewel*.26*exp(-450.*pow(abs(pupil-.37),2.))*(.48-.47*u.y);
     iris=mix(iris,vec3(.007,.003,.017),edge(pupil-.337,aa*1.3));
     iris*=1.-shade*.57;
@@ -145,6 +145,7 @@ const fragmentShader=`
     col=mix(col,vec3(.102,.024,.034),lower);
     vec3 lash=mix(ink,vec3(.15,.034,.025),smoothstep(.25,1.18,x)*.76);
     col=mix(col,lash,max(lashes,1.-area)*(1.-crease)*(1.-lower));
+    col=mix(col,lash,smoothstep(.90,.998,blink));
     gl_FragColor=vec4(col,alpha);
     #include <colorspace_fragment>
   }`;
@@ -173,7 +174,7 @@ export function makeEyes(root,scale,i,iris,probe,shade){
   for(const [key,values,size] of [['position',pos,3],['uv',uv,2],['side',side,1],['dome',dome,1]])
     g.setAttribute(key,new T.Float32BufferAttribute(values,size));
   g.setIndex(indices);
-  const uniforms={...shade,blink:{value:0},boy:{value:boy},slant:{value:[.051,.155,.015,.061,.087,.18][i]},
+  const uniforms={...shade,aperture:{value:0},dilation:{value:1},joy:{value:0},blink:{value:0},boy:{value:boy},slant:{value:[.051,.155,.015,.061,.087,.18][i]},
     hue:{value:new T.Color('#'+iris)},gaze:{value:new T.Vector2()},focus:{value:0},probe:{value:probe||null}};
   const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,transparent:true}));
   mesh.material.forceSinglePass=true;
@@ -187,12 +188,17 @@ export function makeEyes(root,scale,i,iris,probe,shade){
     lens.scale.set(.044,.043,.003);lens.rotation.y=.23*s;lens.position.set(.055*s,-.014,.140);
     lens.renderOrder=3;anchor.add(lens);
   }
-  return function update(matrix,t,blink,focus){
+  return function update(matrix,t,blink,focus,aperture,ponder,turn,listen,surprise,laugh,lookX=0,lookY=0){
     anchor.matrix.copy(matrix);anchor.matrixWorldNeedsUpdate=true;
     uniforms.blink.value=blink;
-    uniforms.focus.value=focus?1:0;
+    uniforms.focus.value=lookX?0:focus;
+    uniforms.aperture.value=aperture;
+    uniforms.dilation.value=1+.09*surprise-.048*listen+.019*Math.sin(t*2.14);
+    uniforms.joy.value=laugh;
     const beat=t*.59, slide=T.MathUtils.smoothstep(beat%1,.91,1.);
     const v=Math.floor(beat)+slide;
-    uniforms.gaze.value.set(.037*Math.sin(v*2.86)+.006*Math.cos(7*t),.021*Math.sin(v*4.05));
+    const side=.047*Math.sin(v*2.86)+.006*Math.cos(7*t);
+    uniforms.gaze.value.set(lookX+side*(1-.51*listen)+.13*turn-(lookX?.035:.124)*ponder,
+      lookY+.026*Math.sin(v*4.05)+.087*ponder+.01*listen);
   };
 }

@@ -144,7 +144,8 @@ async function desktop(){
   await bubble.click();
   await page.locator('#overlay.chat').waitFor();
   assert.equal(await page.locator('.choice').count(),3);
-  assert.match(await page.locator('.chat p').textContent(),/Rin/);
+  assert.match(await page.locator('.chat .caps').textContent(),/Talking to Rin/);
+  assert.ok((await page.locator('.chat p').textContent()).length>35);
   await click('pick1');
   await click('end1');
   await page.getByText('See you around',{exact:true}).click();

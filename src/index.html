@@ -10,6 +10,8 @@
 <body>
 <svg aria-hidden="true" style="display:none"><defs>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5c-3-1-7-1-10 1zM12 6v14"/></symbol>
+<symbol id="frames" viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2"/><path d="M2 6v12M22 6v12M6 16l4-4 3 3 2-2 3 3"/><circle cx="14.5" cy="8.5" r="1.4" fill="currentColor" stroke="none"/></symbol>
+<symbol id="clapper" viewBox="0 0 24 24"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10 2 6l17.5-4 1 4L3 10ZM6.5 5l3 3.2m3-4.6 3 3.2"/><path d="m10.5 12.5 5 3-5 3Z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="artist" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="10" r="3.1"/><path d="M6.8 17.6c.8-5.2 9.6-5.2 10.4 0"/></symbol>
 <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v10H2V9q0-2 1-2z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="question" viewBox="0 0 24 24"><path d="M8 8a4.2 4.2 0 1 1 6 3.7c-2 1-2 2-2 3.3M12 19h.01" stroke-width="2.5"/></symbol>
@@ -25,10 +27,12 @@
 <canvas id="world" aria-label="Three-dimensional gallery. Move with W A S D. Drag to look around."></canvas>
 <div id="shading"></div>
 <div id="hud">
-  <header><svg class="logo"><use href="#cranelogo"/></svg><div><h1>Paperlight</h1><small>MARINA BAY GALLERY</small></div></header>
-  <nav>
+  <header><svg class="logo"><use href="#cranelogo"/></svg><div><h1>Paperlight</h1><small id="location">MARINA BAY GALLERY</small></div></header>
+  <nav aria-label="Gallery controls">
+    <button id="galleries" aria-label="Galleries" aria-haspopup="dialog" aria-keyshortcuts="G" title="Galleries (G)"><svg aria-hidden="true"><use href="#frames"/></svg><span>Galleries</span></button>
+    <button id="stories" aria-label="Scenes" aria-haspopup="dialog" aria-keyshortcuts="C" title="Scenes (C)"><svg aria-hidden="true"><use href="#clapper"/></svg><span>Scenes</span></button>
     <button id="portrait" aria-label="Portrait" title="Portrait (P)"><svg><use href="#artist"/></svg><span>Portrait</span></button>
-    <button id="journal" title="Sketchbook (B)"><svg><use href="#book"/></svg><span>Sketchbook</span><b id="count">0 / 6</b></button>
+    <button id="journal" aria-label="Sketchbook" aria-describedby="count" title="Sketchbook (B)"><svg><use href="#book"/></svg><span>Sketchbook</span><b id="count">0 / 6</b></button>
     <button id="voice" class="round" title="Turn on voices (M)" aria-label="Turn on voices" aria-pressed="false"><svg><use href="#silent"/></svg></button>
     <button id="help" title="How to play (H)" aria-label="How to play" class="round"><svg><use href="#question"/></svg></button>
   </nav>
@@ -43,6 +47,8 @@
 <div id="toast" role="status"></div>
 <div id="loading"><svg class="logo"><use href="#cranelogo"/></svg><h1>Paperlight</h1><small>OPENING THE GALLERY</small><div class="bar"></div></div>
 <script type="application/json" id="textures">ASSET_DATA</script>
+<script type="application/json" id="wing-art">WING_DATA</script>
+<script type="application/json" id="cast-voice">CAST_DATA</script>
 <script>/*BUNDLE*/</script>
 <!--LICENSES-->
 </body></html>

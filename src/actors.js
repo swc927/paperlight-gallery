@@ -1,11 +1,12 @@
-// Original cast. Rigid, articulated cel meshes, each with its own painted expression atlas.
-// Joint transforms are shared between the shaded pass and the inverted outline shell.
+// Original cast. Each actor combines joint poses, flexible meshes and painted face details.
+// The character, outline and contact shadows use the same vertex deformation.
 import * as T from 'three';
 import {visibilityGLSL} from './light.js';
 import {makeEyes,sculptFace} from './eyes.js';
 import {styleHair} from './hair.js';
+import {makeMotion} from './motion.js';
 
-const tau = Math.PI * 2, V = T.Vector3, {sin, cos, abs, pow, min, max} = Math;
+const tau = Math.PI * 2, V = T.Vector3, {sin, cos, abs, pow, min} = Math;
 const palettes = [
   // hair, shaded locks, shimmer, eyes, jacket, trim, legwear, shoes, skin
   ['ff8797','ce4c68','ffd7be','c74344','fff1d2','ed344a','292743','ce293b','ffdfc9'],
@@ -19,7 +20,7 @@ const white='fff9ed', black='201d36', gold='ffbd44', red='dc2b38';
 
 const springPalette=['ffc589','c17054','fff5cf','30bde7','3386a2','b0eff1','324563','204660','ffe5d4'];
 
-function expressionAtlas(hair, boy, idx) {
+function expressionAtlas(hair, boy) {
   const c=document.createElement('canvas');
   c.width=c.height=1024;
   const p=c.getContext('2d');
@@ -47,21 +48,7 @@ function expressionAtlas(hair, boy, idx) {
   }
   shape('M-2 342 l-2 6 l5 2','#bf705584',1.8);
   spot(-3,337,3.4,2.2,'#fff8ecdf');
-  spot(-2,423,7,1.6,'#fffcf0d0');
   p.restore();
-  // Pack the two speech shapes below the chin, instead of tripling the map.
-  for(let f=0;f<3;f++){
-    p.save();p.translate(256+(f===0?0:f===1?-136:136),f===0?0:60);
-    if(!f)shape(idx===5?'M-25 410 Q0 406 21 410':'M-29 406 Q-4 419 30 404','#9b5050',3.3);
-    else{
-      p.save();p.translate(0,409);p.scale(f===1?1:.65, f===1?1:.9);
-      shape('M-33 -7 Q0 -13 33 -7 Q8 39 -18 17Z','#702739');
-      shape('M-16 11 Q0 4 19 10 Q2 32 -16 11','#f9908b');
-      if(f===1)shape('M-30 -7 Q0 -11 30 -7L25 -1H-24Z','white');
-      p.restore();
-    }
-    p.restore();
-  }
   const tex=new T.CanvasTexture(c);
   tex.colorSpace=T.SRGBColorSpace;
   tex.anisotropy=4;
@@ -72,6 +59,8 @@ const vert=`
   attribute vec3 color;
   attribute vec3 rig;
   attribute float finish;
+  attribute vec3 flex;
+  uniform vec4 hairFlow,clothFlow,lips;
   uniform float stride;
   uniform mat4 pose[20];
   varying vec3 tint,n,wp;
@@ -80,9 +69,67 @@ const vert=`
   void main(){
     mat4 m = modelMatrix * pose[int(rig.x)];
     vec3 pt=position;
-    if(rig.z<-.5)pt.z *= 1.+stride*clamp((.025-pt.y)*3.45,0.,1.);
+    vec3 N=normal;
+    float w=flex.y, lane=flex.z;
+    if(uv.x>=0.){
+      // The mandible lowers beneath the cheeks. Keep the orbit and nose fixed.
+      float jaw=smoothstep(.07,.12,-pt.y)*lips.x;
+      pt.y-=.0058*jaw;
+      pt.z-=.0027*jaw;
+    }
+    if(w>.0){
+      float sway=hairFlow.x, drag=hairFlow.y, bounce=hairFlow.z, snap=hairFlow.w;
+      float side=clothFlow.x, air=clothFlow.y, beat=clothFlow.z, flutter=clothFlow.w;
+      if(flex.x<3.5){
+        // The same centreline weights are assigned to a lock and its streaks.
+        // Roots stay pinned. The leading curls are allowed less backward travel.
+        float back=1.-smoothstep(-.064,.05,pt.z);
+        float angle=0.;
+        if(flex.x<1.5){
+          angle=-w*(.43*sway+.18*(snap-sway)*lane);
+          pt.z-=w*mix(.007,.114,back)*(drag+.19*bounce);
+          pt.x+=w*(.013*lane*bounce+.005*flutter);
+          pt.y+=w*(.016*bounce+.031*back*drag*drag);
+        }else if(flex.x<2.5){
+          angle=-w*.26*(sway+.60*(snap-sway));
+          pt.x+=w*(.033*sway+.011*bounce*lane);
+          pt.y+=w*(.022*bounce+.027*drag);
+          pt.z-=w*.055*drag;
+        }else{
+          angle=-w*.105*snap;
+          pt.y+=w*(.006*bounce+.004*drag+.003*lane*flutter);
+          pt.z+=w*(.005*drag+.002*bounce);
+        }
+        pt.xz+=angle*vec2(pt.z,-pt.x);
+        N.xz+=angle*vec2(N.z,-N.x);
+      }else if(flex.x<4.5){
+        // Cloth follows the leading knee. All layers share a deformation so
+        // the trim and petticoat track the pleats through a turn.
+        pt.z*=1.+w*stride;
+        float twist=-.29*side*w;
+        pt.y+=w*(.022*abs(side)+.012*air+.011*lane*flutter+.034*beat*pt.x);
+        pt.z+=w*(.22*beat*pt.x-.006*air+.006*flutter*lane);
+        pt.x+=w*(.014*side+pt.x*(.105*air+.033*flutter));
+        pt.xz+=twist*vec2(pt.z,-pt.x);
+        N.xz+=twist*vec2(N.z,-N.x);
+      }else if(flex.x<5.5){
+        // Loose ribbons, earrings and hoodie cords respond to the same gust.
+        pt.x+=w*(.037*lane*snap+.012*bounce);
+        pt.y+=w*abs(lane)*(.010*bounce+.013*air);
+        pt.z+=w*lane*(.016*air+.008*flutter);
+      }else if(flex.x<6.5){
+        pt.x+=w*(.10*side+.022*bounce*lane);
+        pt.z-=w*(.190*air+.017*bounce);
+        pt.y+=w*(.13*air*air+.041*bounce+.029*lane*flutter);
+      }else{
+        // Jacket cuffs and the soft edge of a hood.
+        pt.y+=w*(.006*flutter+.005*air);
+        pt.x+=w*(.007*side+.002*lane*flutter);
+        pt.z-=w*(.011*air+.006*bounce);
+      }
+    }
     wp=(m*vec4(pt,1.)).xyz;
-    n = normalize(mat3(m)*normal);
+    n = normalize(mat3(m)*N);
     vec4 eye = viewMatrix*vec4(wp,1.);
     #ifdef EDGE
       eye.xyz += mat3(viewMatrix)*n*rig.y*clamp(-eye.z*.29,.63,2.5);
@@ -98,7 +145,39 @@ const frag=`
   uniform sampler2D atlas;
   uniform samplerCube probe;
   ${visibilityGLSL}
-  uniform float expression;
+  uniform vec4 lips,brow;
+  // Draw on the curved face in local metres. The outline, lip gloss, teeth
+  // and tongue share one aperture and stay attached when the jaw drops.
+  vec3 lipsAt(vec3 skin,vec2 p,float aa){
+    float jaw=lips.x, roundness=lips.y, wide=lips.z;
+    float smile=lips.w*(1.-.82*roundness);
+    float width=(.0142+.0074*wide+.0030*jaw)*(1.-.52*roundness);
+    float x=p.x/width;
+    float chord=max(0.,1.-x*x);
+    float arc=mix(chord,sqrt(chord),.45+.54*roundness);
+    float mid=smile*.0051*(1.-chord)-.0005;
+    float y=p.y+.0785-mid+.002*roundness*jaw;
+    float lip=.00084*sqrt(chord);
+    float h=jaw*(.0172+.002*roundness-.003*wide);
+    float upper=.24+.19*roundness;
+    float top=lip+h*upper*arc, low=-lip-h*(1.-upper)*arc;
+    float mask=max(max(y-top,low-y),abs(p.x)-width);
+    float coverage=1.-smoothstep(-aa,aa,mask);
+    vec3 line=vec3(.29,.066,.082);
+    vec3 opening=mix(vec3(.275,.046,.066),vec3(.090,.009,.028),smoothstep(low-.001,top,y));
+    float tongue=1.-smoothstep(-aa,aa,y-low-h*(.39-.42*x*x-.055*x));
+    opening=mix(opening,vec3(.90,.252,.262),tongue);
+    float tooth=1.-smoothstep(-aa,aa,top-y-h*(.235-.20*x*x)*(1.-roundness));
+    opening=mix(opening,vec3(.99,.89,.78),tooth*smoothstep(.10,.47,jaw)*(1.-roundness));
+    float inside=1.-smoothstep(-aa,aa,mask+.00083);
+    vec3 mouth=mix(line,opening,inside*smoothstep(.07,.33,jaw));
+    float gloss=exp(-pow(abs((y-low+.0023)/.00062),2.)-pow(abs((x+.19)/.255),2.));
+    float blush=exp(-pow(abs((y-low+.0015)/.0042),2.)-1.3*x*x);
+    skin*=1.-vec3(.015,.145,.128)*blush;
+    skin+=vec3(.22,.31,.29)*gloss;
+    return mix(skin,mouth,coverage);
+  }
+
   float sat(float x){return clamp(x,0.,1.);}
   void main(){
     #ifdef EDGE
@@ -109,15 +188,17 @@ const frag=`
       float skin=step(.5,kind)*(1.-step(1.5,kind));
       float metal=step(1.5,kind);
       float front=0.;
-      // Use UV derivatives from the unwrapped face, before mouth tile selection.
+      // Sample derivatives before the animated brow displacement.
       vec2 dx=dFdx(face),dy=dFdy(face);
       if(face.x>-.01){
         vec2 uv=clamp(face,vec2(.001),vec2(.999));
         vec2 p=(uv-vec2(.5,.532))*.256;
         front=1.-smoothstep(.105,.127,abs(p.x));
         float show=step(.143,uv.y);
-        if(expression>.5 && abs(p.x)<.024 && p.y<-.061 && p.y>-.098){
-          uv+=vec2(expression<1.5?-136.:136.,-60.)/512.;
+        if(p.y>.005){
+          float inside=clamp((.049-abs(p.x))/.035,-1.,1.);
+          float offsetY=.0095*brow.x+.012*inside*brow.y+.009*sign(p.x)*brow.z;
+          uv.y-=offsetY/.256;
         }
         vec4 ink=textureGrad(atlas,uv,dx,dy);
         base=mix(base,ink.rgb,ink.a*front*show);
@@ -126,8 +207,11 @@ const frag=`
         vec2 hollow=(f-vec2(.051,.008))/vec2(.039,.021);
         float occlusion=.31*smoothstep(.009,.079,f.y)+.23*exp(-dot(hollow,hollow));
         base*=1.-vec3(.37,.94,1.)*occlusion;
-        vec2 mouth=(f-vec2(.0,-.078))/vec2(.021,.006);
-        base*=1.-vec3(.015,.26,.22)*exp(-dot(mouth,mouth));
+        if(abs(p.x)<.035 && p.y<-.056 && p.y>-.112){
+          float aa=clamp(.11*(length(dx)+length(dy)),.00016,.0034);
+          base=lipsAt(base,p,aa);
+        }
+        base.g*=1.-.095*brow.w*exp(-dot((f-vec2(.064,-.038))/.028,(f-vec2(.064,-.038))/.028));
       }
       // Project the same directional source through the arched bay window as the floor.
       vec3 sun=normalize(vec3(.17,.355,-1.));
@@ -182,7 +266,7 @@ export function makeActor(i,{probe,shade},spring=false) {
   const [hair,deep,glint,iris,jacket,trim,pants,shoe,skin]=spring?springPalette:palettes[i];
   const boy=i%2===1;
   const [rin,kai,yuna,haru,sora,rei]=[0,1,2,3,4,5].map(n=>i===n);
-  const root=new T.Group(), rig=[], pos=[], colors=[], norms=[], uvs=[], finish=[], data=[], indices=[];
+  const root=new T.Group(), rig=[], pos=[], colors=[], norms=[], uvs=[], finish=[], flex=[], data=[], indices=[];
   const scale=[.984,1.04,1.004,1.015,.96,1.067][i];
   const height=1.735*scale;
   function bone(parent,x,y,z=0) {
@@ -191,11 +275,19 @@ export function makeActor(i,{probe,shade},spring=false) {
     rig.push(b);return b;
   }
   const body=bone(null,0,0), torso=bone(body,0,.914), head=bone(torso,0,.621,.015), tail=bone(head,0,sora ? .174:.002,-.137);
+  // Flex channels 1–3 belong to the hair builder. Clothing and accessories
+  // carry their own continuous weights, independent of the skeletal pose.
   const cc=new Map();
+  let soft=null;
+  const pendulum=(top,length,direction=1)=>((x,y)=>[5,T.MathUtils.smoothstep(top-y,0,length),direction]);
+  const scarf=(x,y,z)=>[6,T.MathUtils.smoothstep(.394-y,0,.552),T.MathUtils.clamp((x-.15)/.058,-1,1)];
+  const hood=(x,y,z)=>[7,T.MathUtils.smoothstep(-z,.03,.182),x*6];
+  const cuff=(x,y,z)=>[7,T.MathUtils.smoothstep(-y,.15,.25),x*14];
   function add(b,geometry,c,outline=.002,strand=0,face=false) {
     if(!cc.has(c))cc.set(c,new T.Color('#'+c));
     const col=cc.get(c), p=geometry.attributes.position, n=geometry.attributes.normal;
     const first=pos.length/3;
+    const {weights,channel,lane}=geometry.userData;
     for(let j=0;j<p.count;j++){
       const x=p.getX(j), y=p.getY(j), z=p.getZ(j);
       pos.push(x,y,z);norms.push(n.getX(j),n.getY(j),n.getZ(j));
@@ -203,6 +295,12 @@ export function makeActor(i,{probe,shade},spring=false) {
       colors.push(col.r*tone,col.g*tone,col.b*tone);
       finish.push(c===skin?1:c===gold||c==='614131'||c==='69e1e6'?2:0);
       data.push(b.idIndex,outline,strand);
+      if(weights)flex.push(channel,weights[j],lane);
+      else if(strand<0){
+        const hem=rin ? .239:yuna ? .35:.317;
+        flex.push(4,T.MathUtils.smoothstep(-y,0,hem*.89),sin(Math.atan2(x,z)*5+.74));
+      }else if(soft)flex.push(...soft(x,y,z));
+      else flex.push(0,0,0);
       if(face)uvs.push(z<.015?(x>0 ? .999:.001):.5+x/.256,(y+.136)/.256);
       else uvs.push(-1,-1);
     }
@@ -225,6 +323,16 @@ export function makeActor(i,{probe,shade},spring=false) {
   }
   // Profiles run upwards. Rows describe y, half width, depth, optional forward offset and x.
   function loft(b,c,rows,edge=.002,fold=0) {
+    if(fold){
+      const profile=[rows[0]];
+      for(let k=1;k<rows.length;k++){
+        const a=rows[k-1],b=rows[k],n=Math.ceil((b[0]-a[0])/.048);
+        for(let j=1;j<=n;j++){
+          profile.push(a.map((v,h)=>T.MathUtils.lerp(v,b[h]??0,j/n)));
+        }
+      }
+      rows=profile;
+    }
     const g=grid(fold?56:26,rows.length-1,(j,a,k)=>{
       const [y,x,d=x,z=0,dx=0]=rows[j], t=k%2?1:1+fold;
       return [x*sin(a)*t+dx,y,z+d*cos(a)*t];
@@ -256,6 +364,14 @@ export function makeActor(i,{probe,shade},spring=false) {
       const [p,x,z,s]=frames[j];
       return p.clone().addScaledVector(x,w*s*sin(a)).addScaledVector(z,d*s*cos(a)).toArray();
     });
+    if(b===head||b===tail){
+      const weights=[], high=pts[0][1], length=high-pts.at(-1)[1];
+      if(length>.1){
+        for(let j=0;j<=m;j++)
+          for(let k=0;k<8;k++)weights.push((j/m)**1.9*min(1,length/.49));
+        g.userData={channel:b===head?1:2,weights,lane:Math.sign(pts.at(-1)[0])};
+      }
+    }
     add(b,g,c,.00145,shiny);
   }
 
@@ -266,7 +382,9 @@ export function makeActor(i,{probe,shade},spring=false) {
     ball(head,'ed9987',s*.122,-.043,.018,.011,.017,.005,0,0,0,0);
     if(!boy||rei){
       ball(head,gold,s*.127,-.073,.015,.009,.009,.008);
+      soft=pendulum(-.074,.061,.27);
       if(yuna||rei)ball(head,yuna?'bd92ff':red,s*.129,-.099,.014,.007,.021,.006);
+      soft=null;
     }
   }
 
@@ -304,14 +422,18 @@ export function makeActor(i,{probe,shade},spring=false) {
       lock(torso,white,[[.044*s,.428,.071],[.073*s,.391,.099],[.058*s,.323,.128]],.046,.013,[1,0,0],0);
       for(let j=0;j<3;j++)ball(torso,gold,s*.064,.229-j*.058,.104-j*.009,.008,.008,.007);
     }
+    soft=pendulum(.342,.095);
     bow(torso,rin?red:black,0,.342,.134,.89);
+    soft=null;
     ball(torso,gold,0,.345,.154,.011,.013,.005);
     const low=rin?-.23:-.342;
     loft(torso,yuna?white:pants,[[low-.016,.243,.181],[low+.015,.232,.171]],.001,.046);
     loft(torso,yuna?jacket:pants,[[low,.245,.185],[low+.116,.211,.159],[.017,.147,.101]],.002,.067);
     loft(torso,yuna?trim:'504962',[[low+.016,.243,.184],[low+.025,.24,.182]],.0006,.068);
     if(yuna){
+      soft=pendulum(.044,.136,-1);
       bow(torso,black,0,.044,-.109,1.3);
+      soft=null;
       for(const s of [-1,1]) {
         star(torso,gold,s*.067,.079,-.082,.015,true);
         star(torso,white,s*.084,.103,-.073,.009,true);
@@ -328,9 +450,11 @@ export function makeActor(i,{probe,shade},spring=false) {
     loft(torso,pants,[[-.082,.13,.085],[-.025,.148,.099],[.013,.143,.095]]);
   }
   if(kai||sora){
+    soft=hood;
     ball(torso,jacket,0,.343,-.088,.173,.134,.091);
     ball(torso,jacket,0,.399,-.048,.151,.058,.104);
     hoop(torso,trim,0,.416,-.055,.113,.013,1.19,1.04,Math.PI/2);
+    soft=null;
     if(sora){
       loft(torso,white,[[.399,.094,.095],[.421,.086,.091],[.454,.064,.072],[.465,.063,.068],[.465,.049,.052]]);
       hoop(torso,trim,0,.448,0,.068,.0026,1,1.1,Math.PI/2);
@@ -353,15 +477,18 @@ export function makeActor(i,{probe,shade},spring=false) {
       ball(torso,white,-.008,.197,.232,.007,.007,.003);
       add(torso,new T.BoxGeometry(.034,.011,.021).translate(-.047,.248,.151),black,.001);
     }
+    soft=pendulum(.411,.168);
     for(const s of [-1,1]){
       line(torso,white,[[.061*s,.409,.09],[.056*s,.341,.121],[.061*s,.269,.135]],.005);
       ball(torso,black,.061*s,.263,.134,.007,.014,.008);
     }
+    soft=hood;
     if(kai) {
       for(let j=-3;j<=3;j++){
         const h=[.039,.016,.028,.008][abs(j)], z=-.183+.00067*j*j;
         line(torso,trim,[[j*.018,.34-h,z+.002],[j*.018,.34,z],[j*.018,.34+h,z+.002]],.0058);
       }
+      soft=null;
       hoop(torso,black,0,.423,-.007,.108,.019,1,1,.5*Math.PI);
       for(const s of [-1,1]){
         ball(torso,black,.093*s,.394,.093,.048,.055,.039);
@@ -369,6 +496,7 @@ export function makeActor(i,{probe,shade},spring=false) {
       }
     }
   }
+  soft=null;
   if(rei) {
     loft(torso,jacket,[[-.317,.226,.187,-.006],[-.124,.188,.153,-.003],[.04,.145,.097]],.002,.001);
     loft(torso,gold,[[-.306,.226,.188,-.006],[-.297,.225,.187,-.006]],.001,.001);
@@ -376,8 +504,10 @@ export function makeActor(i,{probe,shade},spring=false) {
       add(torso,new T.TubeGeometry(new T.CatmullRomCurve3([new V(s*.085,-.306,.164),new V(s*.063,-.13,.144),new V(s*.047,.014,.099)]),10,.004,6,false),gold,0,-1);
     }
     for(let j=0;j<3;j++) ball(torso,j===0?'9d1731':red,0,.392+j*.031,.006,.139-.012*j,.041,.114,0,0,.076*(j-1));
+    soft=scarf;
     for(const s of [-1,1])lock(torso,red,[[.088,.423,-.05],[.114,.318,-.129],[.15+.026*s,.117,-.167],[.148+.06*s,-.148,-.224]],.046,.017,[1,0,0],0);
   }
+  soft=null;
   if(haru) {
     line(torso,'8e5334',[[-.156,.39,-.05],[-.071,.304,-.116],[.043,.201,-.101],[.133,.113,-.041],[.149,.089,.046]],.021);
     hoop(torso,black,0,.421,0,.081,.017,1.19,1.1,Math.PI/2);
@@ -389,22 +519,33 @@ export function makeActor(i,{probe,shade},spring=false) {
   const limbs=[];
   for(const s of [-1,1]) {
     const arm=bone(torso,(w+.018)*s,.346), elbow=bone(arm,0,-.259), thigh=bone(body,.078*s,.87), shin=bone(thigh,0,-.414), foot=bone(shin,0,-.383);
-    limbs.push({arm,elbow,thigh,shin,foot,s});
+    const wrist=bone(elbow,0,-.259);
+    limbs.push({arm,elbow,wrist,thigh,shin,foot,s});
     ball(arm,jacket,0,-.026,0,.074,.081,.076);
     loft(arm,jacket,[[-.288,.058],[-.255,.069],[-.19,.066],[-.071,.075],[-.04,.074],[.012,.056]]);
     loft(arm,trim,[[-.153,.071],[-.127,.072]]);
     ball(arm,rei?red:boy?black:trim,.067*s,-.085,0,.013,.034,.034);
     ball(arm,gold,.078*s,-.084,0,.007,.017,.017);
     ball(elbow,jacket,0,0,0,.067,.061,.067);
+    soft=cuff;
     loft(elbow,jacket,[[-.234,.048],[-.194,.068],[-.154,.063],[-.055,.067],[0,.064]]);
     loft(elbow,haru?black:yuna?white:jacket,[[-.25,.049],[-.235,.055],[-.209,.059]]);
     loft(elbow,trim,[[-.242,.054],[-.234,.057]]);
-    ball(elbow,skin,0,-.282,0,.033,.055,.044);
-    for(let k=0;k<4;k++)ball(elbow,skin,0,-.319,-.027+.018*k,.018,.037-k%3*.003,.012,0,0,.25*s,.001);
-    ball(elbow,skin,-.017*s,-.288,.034,.016,.034,.019,-.36);
+    soft=null;
+    ball(wrist,skin,0,-.023,0,.028,.049,.041);
+    for(let k=0;k<4;k++){
+      const h=[.028,.034,.036,.033][k];
+      ball(wrist,skin,-.005*s,-.038-h*.77,-.029+.019*k,.012,h,.0106,.13-.07*k,0,-.22*s,.00056);
+    }
+    ball(wrist,skin,-.019*s,-.028,.032,.0135,.033,.016,-.55,0,-.18*s,.0008);
     const leg=rin?skin:pants;
     const width=boy ? .075:.068;
-    loft(thigh,leg,[[-.442,width*.66],[-.36,width*.73],[-.231,width*.88],[-.11,width*1.08,width*1.17],[.021,width,width*1.07]]);
+    const covered=rin||yuna||rei;
+    const legProfile=[[-.442,width*.66],[-.36,width*.73],[-.231,width*.88]];
+    // Taper the hidden upper thigh so a high knee can move under the coat.
+    if(covered)legProfile.push([-.167,width*.80,width*.78],[-.108,width*.34,width*.36],[-.087,.005,.005]);
+    else legProfile.push([-.11,width*1.08,width*1.17],[.021,width,width*1.07]);
+    loft(thigh,leg,legProfile);
     if(sora){
       loft(thigh,black,[[-.176,.085,.096],[-.052,.084,.097],[.034,.075,.088]]);
       loft(thigh,white,[[-.164,.087,.097],[-.152,.086,.098]]);
@@ -417,49 +558,23 @@ export function makeActor(i,{probe,shade},spring=false) {
     if(rei||yuna)loft(shin,shoe,[[-.39,.044],[-.204,.061],[-.193,.059]]);
     ball(foot,shoe,0,.001,.01,.049,.061,.071);
     ball(foot,shoe,0,-.023,.048,.056,.046,.111,-.08);
-    loft(foot,rei||yuna?black:white,[[-.072,.052,.114,.048],[-.055,.056,.117,.048],[-.045,.054,.113,.048]]);
+    loft(foot,rei||yuna?black:white,[[-.072,.0001,.0001,.048],[-.072,.052,.114,.048],[-.055,.056,.117,.048],[-.045,.054,.113,.048]]);
     if(!rei&&!yuna) for(let k=0;k<3;k++)line(foot,white,[[-.032,.016-.006*k,.053+.018*k],[0,.024-.006*k,.055+.018*k],[.032,.016-.006*k,.053+.018*k]],.0045);
   }
   const geometry=new T.BufferGeometry();
-  for(const [key,vals,size] of [['position',pos,3],['normal',norms,3],['color',colors,3],['rig',data,3],['finish',finish,1],['uv',uvs,2]])geometry.setAttribute(key,new T.Float32BufferAttribute(vals,size));
+  for(const [key,vals,size] of [['position',pos,3],['normal',norms,3],['color',colors,3],['rig',data,3],['finish',finish,1],['flex',flex,3],['uv',uvs,2]])geometry.setAttribute(key,new T.Float32BufferAttribute(vals,size));
   geometry.setIndex(indices);
   geometry.boundingSphere=new T.Sphere(new V(0,.89,0),1.12);
   const pose=rig.map(b=>b.matrixWorld);
   while(pose.length<20)pose.push(new T.Matrix4());
-  const uniforms={...shade,stride:{value:0},pose:{value:pose},probe:{value:probe},atlas:{value:expressionAtlas(deep,boy,i)},expression:{value:0}};
+  const uniforms={...shade,stride:{value:0},pose:{value:pose},probe:{value:probe},atlas:{value:expressionAtlas(deep,boy)},
+    hairFlow:{value:new T.Vector4()},clothFlow:{value:new T.Vector4()},
+    lips:{value:new T.Vector4(0,0,0,0)},brow:{value:new T.Vector4()}};
   for(const edge of [false,true]){
     const mat=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms,defines:edge?{EDGE:1}:{},side:edge?T.BackSide:T.FrontSide});
     const mesh=new T.Mesh(geometry,mat);mesh.scale.setScalar(scale);root.add(mesh);
   }
-  let last=-1, phase=0, move=0, wave=0, talk=0;
-  function update(time,speed=0,talking=false,gesture=false,focus=false){
-    const dt=last<0?1/60:max(0,min(.1,time-last));last=time;
-    const t=time+i*1.77;
-    move+=(min(1,abs(speed)/1.45)-move)*(1-Math.exp(-dt*14));
-    wave+=((gesture?1:0)-wave)*(1-Math.exp(-dt*6));
-    talk+=((talking?1:0)-talk)*(1-Math.exp(-dt*9));
-    phase+=dt*min(14,abs(speed)*3.34+1.6);
-    const idle=1-move, sway=sin(t*1.65), breath=sin(t*2.7);
-    const blink=1-T.MathUtils.smoothstep(abs((t%(3.67+i*.11))-.68),.018,.137);
-    uniforms.expression.value=talking?[0,1,2,1,0,2,1,2,0,1][Math.floor(t*10)%10]:0;
-    uniforms.stride.value=move*(.30+.32*abs(sin(phase)))*(rin ? .86:1.11);
-    body.position.y=move*(-.026-.033*cos(2*phase))+.002*breath*idle;
-    body.rotation.y=.094*move*sin(phase);
-    torso.rotation.set(.044*move+.008*breath,-.207*move*sin(phase)+.043*sway*idle+.12*wave,.019*sway*idle-.028*move*sin(phase));
-    head.rotation.set(-.022+.026*breath*idle+.048*talk*sin(6*t),.082*move*sin(phase)+.115*sin(t*.97)*idle,.03*idle*cos(1.1*t)+.056*wave);
-    tail.rotation.set(.081*breath+.095*move*cos(phase*2),0,-.09*sway+.23*move*sin(phase));
-    for(const {arm,elbow,thigh,shin,foot,s} of limbs) {
-      const swing=s*sin(phase), lift=max(0,s*cos(phase)), raised=s<0?wave:0;
-      const knee=move*(.11+lift*.71);
-      thigh.rotation.x=-.39*swing*move-.42*knee;
-      shin.rotation.x=knee;
-      foot.rotation.x=-thigh.rotation.x-knee+.18*move*lift;
-      arm.rotation.set(.042+.36*swing*move-.42*raised-.075*talk,0,s*((yuna||rin ? .181:.142)+.024*sway+.10*move+.061*talk+.53*raised));
-      elbow.rotation.set(-.168-.036*breath-.27*move-.24*talk*(1+s*sin(4*t))-1.34*raised,-s*.058,s*(.035+.11*talk+.57*raised+.25*raised*sin(t*9)));
-    }
-    body.updateMatrixWorld(true);
-    eyes(head.matrixWorld,t,blink,focus);
-  }
+  const update=makeMotion({root,body,torso,head,tail,limbs,eyes,uniforms,i,springLook:spring});
   update(0);
   function headPoint(){
     const center=new V(0,-.011,.107).applyMatrix4(head.matrixWorld).multiplyScalar(scale);

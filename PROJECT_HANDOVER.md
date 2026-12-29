@@ -1,11 +1,11 @@
 # Paperlight handover
 
-Version 1.1.0 on the private [feature/portrait-light branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-light). The original 1.0.0 recovery point remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.2.0 on the private [feature/living-gallery branch](https://github.com/swc927/paperlight-gallery/tree/feature/living-gallery). The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
-1. Clone this repository, run `git switch feature/portrait-light` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build` and `npm run smoke`. The last check launches installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+1. Clone this repository, run `git switch feature/living-gallery` and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build`, `npm run smoke` and `npm run living`. The last two checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 
 ## Architecture
@@ -13,6 +13,9 @@ Version 1.1.0 on the private [feature/portrait-light branch](https://github.com/
 | Source | Responsibility |
 | --- | --- |
 | src/world.js | Metres with Y up and Z south. Eight wall planes, circular planters, clipped camera boom and a rotating cast schedule |
+| src/plan.js and src/promenade.js | Six connected 16 m bays, geometry, reflections, local obstacles, frame positions and camera clipping. The second scene loads on the first map selection |
+| src/catalog.js and src/exhibition.js | 48 captions and images, gallery directory, inspection and separate collection progress |
+| src/motion.js | Spring responses to pace and turn rate for hair, sleeves and hems, grounded stepping, listener gestures and expression blending |
 | src/gallery.js and src/decor.js | One detailed room with an arched waterfront view, planter geometry, a flock of origami cranes, reflected floor, wall lighting, six colour portraits and ten graphite placements of six distinct studies |
 | src/actors.js | Six original articulated, shader-driven 3D meshes, face textures and outlines. Use a proxy for pointer picking because the CPU geometry is in local bone coordinates |
 | src/eyes.js and src/hair.js | Shared face profile, curved eye patches, animated lids, iris colour and reflections, swept hair sections and the spring variation |
@@ -20,11 +23,15 @@ Version 1.1.0 on the private [feature/portrait-light branch](https://github.com/
 | src/light.js | Orthographic light camera, per-frame depth map of the active rig and filtered shadow lookup for the fringe, face, neck and clothing |
 | src/main.js | Movement, touch, casting, camera, speech bubbles, dialogue panels, journal, portrait discovery and photo export |
 | src/reveal.js | Temporary pigment shader and 3D star particles as an artist steps out of a frame |
-| src/script.js and src/voice.js | Thirty ambient exchanges for fifteen duets, eighteen choice branches, thirty-six reactions, optional local speech synthesis |
+| src/script.js and src/voice.js | Thirty ambient exchanges for fifteen duets, eighteen choice branches, thirty-six reactions, Web Audio playback and amplitude-driven mouth shapes |
 | src/index.html and src/style.css | Responsive controls and overlay layout |
-| art and build.mjs | Eight original WebP textures, the graphite atlas, esbuild bundling, embedded fonts, licences and data |
+| art and build.mjs | Eight original lobby textures including the graphite atlas, 48 wing works, six MP3 tracks, esbuild bundling, embedded fonts, licences and data |
 
-Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1` and the wing collection under `paperlight-wings`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. C starts a two-shot and enables playback on that gesture unless M or the speaker control was already used. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+
+## Dialogue indexing
+
+`voice/timing.json` stores [start, duration] in seconds for each line in the associated mono 24 kHz MP3. The numeric track names are actor indices. Slots 0–119 are chat index × 4 plus turn. The speaker alternates between the two cast indices in each row. Each performer then has thirteen further slots beginning at 120 + 13 × actor index. These are the opening, three reply and ending pairs, and six portrait reactions. The addressed name is shown separately in the panel. There are 33 clips per track. Playback reads a 34 ms energy window to open the jaw. Rounded and wide shapes use the approximate position in the text. When muted the rig synthesizes movement. This is approximate speech animation. The cloth and hair use damped springs with mesh deformation. Intersections are possible.
 
 ## Verification
 
@@ -32,12 +39,12 @@ Unit checks cover collision and camera clearance, narrator combinations and bran
 
 Portrait checks use keyboard controls and pointer or touch gestures. They cycle through the cast, change the light and outfit, zoom, orbit and check the downloaded PNG.
 
-Extra touch checks at 320 × 568 and 844 × 390 covered the speech bubbles, dialogue placement, costume, light switch and zoom. Visual review covered the eye reflections from the front and at an angle, the entry view, opposite wall, both portrait formats, the window at close range, dialogue framing, the emergence effect and both group-photo layouts. Native Chrome reported local English voices available and entered the speaking state with its test audio muted. No listening assessment or physical phone test was performed.
+Extra touch checks at 320 × 568 and 844 × 390 covered the speech bubbles, dialogue placement, costume, light switch and zoom. Visual review covered the eye reflections from the front and at an angle, the entry view, opposite wall, both portrait formats, the window at close range, dialogue framing, the emergence effect and both group-photo layouts. The expansion passed offline desktop and emulated touch checks for all six halls, all six cast switches, walking through an arch, portraits, dialogue, non-silent Web Audio clip starts and changes of speaker, replay, sound toggling and return to lobby. Extra layout checks covered 320 × 568 and 844 × 390. Voice spot checks included each performer. No physical phone test was performed.
 
 ## Constraints and next steps
 
-The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, browser-dependent voices and timed mouth shapes. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check and listening pass would be useful before expanding the cast or adding more rooms.
+The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, six synthesized English voices with some changes of timbre between takes and approximate lip sync. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check would be useful before expanding the cast or adding more rooms.
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue portrait changes on feature/portrait-light. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the promenade build on feature/living-gallery. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
