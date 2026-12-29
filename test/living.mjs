@@ -134,6 +134,11 @@ async function play(touch){
     },episode);
     await press('prevScene');
     await page.locator('#episode').filter({hasText:episode}).waitFor();
+    await page.locator('#chooseScene').selectOption('14');
+    await page.locator('#episode').filter({hasText:'Sora & Rei'}).waitFor();
+    await page.locator('#chooseScene').selectOption('0');
+    await page.locator('#episode').filter({hasText:episode}).waitFor();
+    checkpoint('choosing a specific pair');
     await press('volume');
     assert.equal(await volume(),'false');
     await press('volume');
@@ -168,6 +173,14 @@ async function play(touch){
     await page.locator('#overlay.chat').waitFor();
     assert.equal(await page.locator('.choice').count(),3);
     const opening=await page.locator('#overlay.chat p').textContent();
+    const chatVoice=page.locator('#chatVoice');
+    await activate(chatVoice);
+    await page.waitForFunction(()=>window.audioStarts.length>0);
+    assert.equal(await chatVoice.getAttribute('aria-pressed'),'true');
+    assert.equal(await chatVoice.locator('use').getAttribute('href'),'#speak');
+    await activate(chatVoice);
+    assert.equal(await chatVoice.getAttribute('aria-pressed'),'false');
+    assert.equal(await chatVoice.locator('use').getAttribute('href'),'#silent');
     await screenshot('chat');
     await press('pick0');
     await control('end0').waitFor();

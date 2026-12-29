@@ -348,3 +348,12 @@ kbd{font:900 11px/1 Nunito;letter-spacing:.08em;display:inline-flex;align-items:
 @media(prefers-reduced-motion:reduce){
  button,.wing-card img,.face{transition:none}
 }
+
+.playlist{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:16px;background:#1d0d2444}
+.playlist::after{content:"";margin:-3px 1px 0 9px;width:6px;height:6px;border:solid #ffdfa6;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.playlist:focus-within,.playlist:hover{outline:1px solid #ffdfa6;background:#19071bb3}
+#chooseScene{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:600 16px Nunito,sans-serif}
+#chatVoice{display:inline-flex;vertical-align:middle;margin:0 0 3px 10px;width:34px;min-height:34px;height:34px;color:var(--ink);background:#f9e6d5}
+#chatVoice:hover{background:#ffdfaa}
+#chatVoice svg{width:17px;height:17px}
+@media(max-height:535px){.playlist{min-height:24px}}

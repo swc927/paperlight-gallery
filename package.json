@@ -6,7 +6,8 @@
     "test": "node --test test/*.test.js",
     "build": "node build.mjs",
     "smoke": "node test/browser.mjs",
-    "living": "node test/living.mjs"
+    "living": "node test/living.mjs",
+    "collection": "node test/collection.mjs"
   },
   "type": "module",
   "dependencies": {

@@ -29,7 +29,14 @@ export function voices(button,notify){
     button.setAttribute('aria-label',label);
     button.setAttribute('aria-pressed',String(enabled));
     button.querySelector('use').setAttribute('href',enabled?'#speak':'#silent');
-    const control=document.querySelector('[data-cmd="volume"]');
+    const chat=document.getElementById('chatVoice');
+    if(chat){
+      chat.setAttribute('aria-label',label);
+      chat.setAttribute('aria-pressed',String(enabled));
+      chat.querySelector('use').setAttribute('href',enabled?'#speak':'#silent');
+      chat.title=label;
+    }
+    const control=document.querySelector('.sceneActions [data-cmd="volume"]');
     if(control)control.textContent=enabled?'Voices on':'Voices off';
   }
   function clock(){
@@ -54,7 +61,7 @@ export function voices(button,notify){
       enabled=false;silence();update();notify('Could not play this voice. Subtitles remain available.');
     }
   }
-  function toggle(automatic=false){
+  function toggle(automatic=false,restart=false){
     if(automatic&&chosen)return;
     chosen=true;
     enabled=!enabled;
@@ -62,7 +69,10 @@ export function voices(button,notify){
       try{
         context??=new AudioContext();
         context.resume().catch(()=>notify('Tap the speaker to resume audio.'));
-        if(current)play(current,true);
+        if(current){
+          if(restart)current.start=performance.now();
+          play(current,!restart);
+        }
       }catch{enabled=false;notify('This browser does not support audio.')}
     }else silence();
     update();

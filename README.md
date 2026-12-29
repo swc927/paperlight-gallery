@@ -28,7 +28,7 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 Choose **Galleries** to enter Street Spirits, Sky Knights, Neon Circuit, Bloom, Midnight Ink or Little Wonders. The first hall includes Ritsu, Sae and Yan, original characters from an Azuki-inspired streetwear study. Click any framed work to see its title and story. Use Next and Previous to browse, or Enlarge to hide the text. The gallery directory tracks all 48 works separately from the lobby sketchbook. Return to the lobby through Galleries or press Home.
 
-**Scenes** plays 30 short conversations with the camera on the two artists. The first visit turns on voices unless you already chose a sound setting. M toggles the same setting everywhere. The six artists have separate English voice tracks made with OpenAI Sound. The player’s choice labels are silent. You can also approach a friend for a branching conversation while exploring.
+**Scenes** plays 30 short conversations with the camera on the two artists. Choose the scene number above the subtitle to pick a particular pair. In a direct conversation, tap the speaker beside the name to turn voices on and hear the current line from the start. The first visit turns on voices unless you already chose a sound setting. M toggles the same setting everywhere. The six artists have separate English voice tracks made with OpenAI Sound. The player’s choice labels are silent. You can also approach a friend for a branching conversation while exploring.
 
 ## Portrait camera
 
@@ -46,9 +46,10 @@ npm test
 npm run build
 npm run smoke
 npm run living
+npm run collection
 ```
 
-The build writes `dist/Paperlight.html`. The browser test expects Google Chrome and accepts a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
+The build writes `dist/Paperlight.html`. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 
 The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
 

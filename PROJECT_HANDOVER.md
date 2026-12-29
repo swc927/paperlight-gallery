@@ -5,7 +5,7 @@ Version 1.2.0 on the private [feature/living-gallery branch](https://github.com/
 ## Recover
 
 1. Clone this repository, run `git switch feature/living-gallery` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build`, `npm run smoke` and `npm run living`. The last two checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living` and `npm run collection`. The last three checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 
 ## Architecture
@@ -40,6 +40,10 @@ Unit checks cover collision and camera clearance, narrator combinations and bran
 Portrait checks use keyboard controls and pointer or touch gestures. They cycle through the cast, change the light and outfit, zoom, orbit and check the downloaded PNG.
 
 Extra touch checks at 320 × 568 and 844 × 390 covered the speech bubbles, dialogue placement, costume, light switch and zoom. Visual review covered the eye reflections from the front and at an angle, the entry view, opposite wall, both portrait formats, the window at close range, dialogue framing, the emergence effect and both group-photo layouts. The expansion passed offline desktop and emulated touch checks for all six halls, all six cast switches, walking through an arch, portraits, dialogue, non-silent Web Audio clip starts and changes of speaker, replay, sound toggling and return to lobby. Extra layout checks covered 320 × 568 and 844 × 390. Voice spot checks included each performer. No physical phone test was performed.
+
+The scene number opens the conversation selector. The direct chat speaker and the scene speaker share the setting. Turning sound back on in a conversation restarts that line. Desktop and emulated touch runs verified the speaker icon and playback events as well as the pair selector.
+
+The collection test decodes all six audio tracks from the built HTML in Chrome. It checks all 198 cue regions for energy, order, overlap and bounds. It also opens all 48 wing works, checks each title and caption, zooms in all six halls, wraps in both directions and verifies collection storage after reload. This test cannot detect a mispronunciation. The local walkthrough captures three conversations with all six voices, a run between the first two halls and a visit to Neon Circuit.
 
 ## Constraints and next steps
 

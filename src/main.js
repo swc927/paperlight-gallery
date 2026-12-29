@@ -117,16 +117,20 @@ async function travel(to){
 }
 function stories(){
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
-  openPanel('duet',closeButton+'<section class="cinema"><div class="caps" id="episode"></div>'+
+  const playlist=chats.map(([a,b],k)=>'<option value="'+k+'">'+(k+1)+' · '+names[a]+' &amp; '+names[b]+'</option>').join('');
+  openPanel('duet',closeButton+'<section class="cinema"><label class="playlist"><span class="caps" id="episode"></span>'+
+    '<select id="chooseScene" aria-label="Choose a conversation">'+playlist+'</select></label>'+
     '<div id="quote" aria-live="polite"></div><div class="sceneActions">'+
     action('prevScene','Previous','secondary')+action('replay','Replay','secondary')+
     action('volume','Voices on','secondary')+action('nextScene','Next','secondary')+'</div></section>');
   $('toast').style.display='none';
+  $('chooseScene').onchange=e=>beginScene(Number(e.target.value)-episode);
   sound.toggle(true);sound.update();beginScene(0);
 }
 function beginScene(delta){
   episode=(episode+delta+chats.length)%chats.length;
   const [left,right]=chats[episode];
+  $('chooseScene').value=episode;
   $('episode').textContent='Scene '+(episode+1)+' / '+chats.length+'   ·   '+names[left]+' & '+names[right];
   for(const [k,id] of [left,right].entries()){
     const root=actors[id].root;
@@ -218,7 +222,8 @@ function talk(i,branch=-1,stage=0){
   focusId=i;
   const actions=stage===0?'<div class="choices">'+data.choices.map((c,k)=>action('pick'+k,c.label+svg('arrow'),'choice')).join('')+'</div>':
     '<div class="actionbar">'+(stage===1?action('end'+branch,'Continue '+svg('arrow')):action('close','See you around')+action('again','Ask something else','secondary'))+'</div>';
-  openPanel('chat','<section class="panel">'+closeButton+'<div class="dialogrow">'+face(i)+'<div><div class="caps">'+roles[i]+' &nbsp; · &nbsp; Talking to '+names[player]+'</div><h2>'+names[i]+'</h2></div></div><p>'+line+'</p>'+actions+'</section>');
+  openPanel('chat','<section class="panel">'+closeButton+'<div class="dialogrow">'+face(i)+'<div><div class="caps">'+roles[i]+' &nbsp; · &nbsp; Talking to '+names[player]+'</div><h2>'+names[i]+'<button id="chatVoice" class="round" data-cmd="volume">'+svg('speak')+'</button></h2></div></div><p>'+line+'</p>'+actions+'</section>');
+  sound.update();
   sound.say(i,line,120+i*13+(stage===0?0:branch*2+stage));
   const a=actors[i],p=a.root.position;
   if(!observer){
@@ -313,7 +318,7 @@ overlay.addEventListener('click',e=>{
   }
   if(cmd==='replay')return beginScene(0);
   if(cmd==='prevScene'||cmd==='nextScene')return beginScene(cmd==='prevScene'?-1:1);
-  if(cmd==='volume')return sound.toggle();
+  if(cmd==='volume')return sound.toggle(false,true);
   if(cmd==='photo')groupPhoto();
   if(cmd==='save')save();
   if(cmd==='pencils')visit(-1);
@@ -599,7 +604,7 @@ function bind(){
     }
     if(mode){
       if(code==='Tab'){
-        const tab=[...overlay.querySelectorAll('button:not([hidden]),input')],ix=tab.indexOf(document.activeElement);
+        const tab=[...overlay.querySelectorAll('button:not([hidden]),input,select')],ix=tab.indexOf(document.activeElement);
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
       }
       if(pose&&!e.repeat){
@@ -611,8 +616,8 @@ function bind(){
           portraitAction(code==='ArrowLeft'?'prev':'next');
       }
       if(mode==='book'&&code==='KeyB'||mode==='map'&&code==='KeyG'||mode==='duet'&&code==='KeyC')exit();
-      if(!e.repeat&&code==='KeyM')sound.toggle();
-      if(mode==='duet'&&['ArrowLeft','ArrowRight'].includes(code))beginScene(code==='ArrowLeft'?-1:1);
+      if(!e.repeat&&code==='KeyM')sound.toggle(false,true);
+      if(mode==='duet'&&e.target!==$('chooseScene')&&['ArrowLeft','ArrowRight'].includes(code))beginScene(code==='ArrowLeft'?-1:1);
       if(mode==='help'&&code==='KeyH')exit();
       return;
     }
@@ -633,7 +638,10 @@ function bind(){
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
   window.addEventListener('blur',release);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){release();sound.stop()}});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){release();sound.stop();currentLine=''}
+    else if(mode==='duet')speakTurn(turnIndex);
+  });
   window.addEventListener('resize',resize);
   $('cast').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" aria-label="Play as '+n+'" title="'+n+' · '+roles[i]+' ('+(i+1)+')">'+face(i)+n+'</button>').join('');
   fillFaces($('cast'));refreshCast();
