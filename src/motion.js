@@ -116,6 +116,8 @@ export function makeMotion({root,body,torso,head,tail,limbs,eyes,uniforms,i,spri
       .034*ponder+.027*laugh*laughBeat,.082*move*step+.14*turn+
       idle*((.11-.054*attention-.025*listen)*sin(t*.97)-.055*talk*nod+.067*ponder),
       .029*idle*cos(1.1*t)+.056*wave+tilt*idle+.035*turn-.022*listen*nod);
+    head.rotation.x-=.56*(performance.tilt||0);
+    if(performance.tilt)head.rotation.y+=.62*performance.lookX;
     tail.rotation.set((.04*breath+.16*back+.11*bounce)*(springLook ? .46:1),
       -.12*side,-.056*sway+.11*side+.061*move*sin(phase-.65));
 

@@ -124,3 +124,50 @@
 .showtime .restoreFrame,#overlay.showtime.clean>:not(.restoreFrame){display:none}
 #overlay.showtime.clean{background:none}
 .showtime.clean .restoreFrame{display:block;position:fixed;inset:0;width:100%;height:100%;background:none;box-shadow:none;border:0;border-radius:0;transform:none;outline:none;cursor:zoom-out}
+
+/* The record player lives only in the collector's theatre. */
+#salonBar [data-trip=music]{gap:5px;color:#ffdfa2;border-left-color:#fdd59173}
+#salonBar [data-trip=music].spinning{background:#913743;color:#fff1d6}
+#overlay.music{background:#110f2287;backdrop-filter:blur(8px)}
+#musicDesk{
+  width:min(418px,95vw);padding:30px 28px 23px;border:1px solid #edd39a99;
+  color:#fff2db;text-align:center;scrollbar-width:thin;
+  background:radial-gradient(ellipse at 50% 0,#883f4b66,transparent 67%),linear-gradient(138deg,#301e35,#121526 74%);
+  box-shadow:0 21px 88px #150a1eaa,inset 0 0 0 4px #28192d,inset 0 0 0 5px #f5b77730;
+}
+#musicDesk .caps{color:#ffdd9c;padding:0 16px}
+#musicDesk .x{color:#ffefd5;background:#ffffff0b;border-color:#ffd69355;width:32px;min-height:32px}
+.record{width:clamp(96px,19dvh,166px);aspect-ratio:1;margin:20px auto;border-radius:50%;padding:6px;
+  border:1px solid #ffdda8c9;box-shadow:0 0 0 3px #140919,0 0 0 4px #b7875491,0 11px 23px #07071088;
+  background:repeating-conic-gradient(#e4aa66 0deg .35deg,#5e3b36 .4deg 3deg)}
+.record div{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;
+  background:repeating-radial-gradient(closest-side,transparent 0 1.8%,#efdddd30 2%,#0005 2.6% 3.5%),
+    conic-gradient(from -30deg,#0e0c18,#564758 17%,#15111e 30%,#292932 52%,#77626a 66%,#1f1d2c 85%,#0e0c18);
+  box-shadow:0 0 0 3px #0e0d13}
+.record i{width:43%;aspect-ratio:1;display:grid;place-items:center;font:italic 400 clamp(21px,4dvh,34px)/1 Display,serif;color:#ffe7a5;
+  background:linear-gradient(132deg,#ad4849,#691332);border-radius:50%;border:2px solid #f9ca81;box-shadow:0 0 0 4px #211425;
+  animation:vinyl 7s linear infinite paused}
+.spinning .record i{animation-play-state:running}
+@keyframes vinyl{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.record i{animation:none}}
+#musicDesk h2{font-size:clamp(25px,3.9dvh,33px);letter-spacing:-.02em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:21px 0 12px;line-height:1.25}
+#musicDesk p{color:#efdecf;font-size:15px}
+#musicDesk button:not(.x){min-height:39px;color:#ffdfb1;border:1px solid #efd09966;background:#ffffff0a;box-shadow:none}
+#musicDesk #songToggle,#musicDesk #songTransport[hidden]+.songActions #songChoose{background:linear-gradient(135deg,#ffedb8,#ffbc6d);color:#351f2d;border-color:transparent;min-width:92px}
+#musicDesk button:hover{filter:brightness(1.15)}
+#musicDesk input{accent-color:#ffd089;cursor:pointer}
+#musicDesk input[type=range]{min-width:0;flex:1;height:29px;margin:0;touch-action:none}
+.songTime,.songLevels,.saveMusic,.songActions{display:flex;align-items:center;justify-content:center;gap:12px}
+.songTime,.songLevels{color:#f6dbc0;font-size:13px;font-variant-numeric:tabular-nums}
+.songLevels{margin-top:10px}
+.saveMusic{margin:18px auto 0;color:#f6e9d9;font-size:14px;cursor:pointer;gap:8px}
+.saveMusic input{width:17px;height:17px;margin:0}
+.songActions{margin-top:18px}
+#musicDesk #songStatus{margin-top:15px;line-height:1.4;color:#ecc6a8;font-size:12px}
+@media(max-width:440px){
+ #salonBar div.hanging button{padding-inline:7px;gap:3px}
+ #salonBar .frameText{padding-inline:6px;font-size:11px}
+ #musicDesk{padding-inline:19px}
+}
+@media(max-width:360px){#salonBar .hanging [data-trip] svg+span{display:none}}
+@media(max-height:520px){#musicDesk{padding-block:19px}.record{display:none}#musicDesk h2{margin:8px 0}.songActions,.saveMusic{margin-top:9px}}

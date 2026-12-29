@@ -16,10 +16,12 @@ import {halls,stops,stride,bayAt,hallBoom,hallConstrain} from './plan.js';
 import {makePromenade} from './promenade.js';
 import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
+import {makeVisitorRoutes} from './visitor-route.js';
+import {galleryMusic} from './gallery-music.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
-import {printNumbers,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
+import {printCount,printNumbers,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
 const SALON=halls.length;
@@ -63,6 +65,11 @@ function notify(text){
   toastTimer=setTimeout(()=>$('toast').style.display='none',3200);
 }
 const sound=voices($('voice'),notify);
+const music=galleryMusic(notify);
+let visitors;
+function musicState(){
+  music.sync(wing===SALON,mode==='duet'||mode==='chat');
+}
 function fillFaces(base){
   base.querySelectorAll('[data-face]').forEach(el=>{
     const i=Number(el.dataset.face);
@@ -141,7 +148,7 @@ function openPanel(type,html){
   disposeDrawing();
   still=false;mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
   keys.clear();stick.set(0,0);autowalk=null;sound.stop();
-  overlay.scrollTop=0;fillFaces(overlay);
+  musicState();overlay.scrollTop=0;fillFaces(overlay);
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
@@ -153,7 +160,7 @@ function exit(){
   }
   if(cinema&&studyView==='wall')recitalSpot('wall');
   cinema=null;observer=null;pose=null;mode='';hud.hidden=false;overlay.hidden=true;overlay.innerHTML='';
-  sound.stop();currentLine='';nearest=null;$('interact').hidden=true;
+  musicState();sound.stop();currentLine='';nearest=null;$('interact').hidden=true;
 }
 function help(){
   openPanel('help','<section class="panel">'+closeButton+'<div class="caps">Marina Bay Gallery</div><h2>How to play</h2>'+
@@ -164,6 +171,7 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
+    '<b>Music</b><span>In the theatre, use Music or U to loop a local song. Visitors study the prints quietly. Scenes and album conversations start only when selected.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
     '<b>Recital</b><span>J opens the Jay Chou tribute. Press T for the light show or J again for prints. Use [ and ] to change frames, or Home for the lobby.</span></div>'+
@@ -174,7 +182,7 @@ function directory(){
 }
 function locationLabel(){
   $('location').textContent=wing<0?'MARINA BAY GALLERY':wing===SALON?'JAY CHOU TRIBUTE':halls[wing];
-  salonControls(wing===SALON);
+  salonControls(wing===SALON);musicState();
 }
 function moveTo(next,number){
   studyView=null;wing=number;
@@ -239,6 +247,11 @@ async function turnPage(delta){
 function trip(cmd){
   if(mode||emerge)return;
   if(wing!==SALON)return enterSalon();
+  if(cmd==='music'){
+    $('toast').style.display='none';
+    music.open(openPanel,closeButton);
+    return;
+  }
   if(cmd==='show'){
     $('toast').style.display='none';flash=0;world.style.filter='';
     cinema=openShow(room,openPanel,overlay,svg,closeButton);
@@ -532,6 +545,12 @@ const separation=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.position);
 function schedule(reset=false) {
+  if(wing===SALON){
+    plan=[];currentLine='';sound.stop();
+    if(reset||!visitors)visitors=makeVisitorRoutes(room.frames,printCount);
+    visitors.place(actors,player);
+    return;
+  }
   seats=socialPlan(player,round);
   const pass=Math.floor(round/10)%2;
   plan=[0,2].map(j=>{
@@ -543,7 +562,7 @@ function schedule(reset=false) {
   seats.forEach((i,k)=>{
     const actor=actors[i];
     const [x,z]=stations[k];
-    actor.goal=wing===SALON?new V(k===4?-2.86:x*1.67,0,k<2?z+3.6:z-1.3):new V(x,0,z+(wing<0?0:stageZ()+.34));
+    actor.goal=new V(x,0,z+(wing<0?0:stageZ()+.34));
     if(reset)actor.root.position.copy(actor.goal);
   });
   if(reset)seats.forEach((i,k)=>{
@@ -582,16 +601,11 @@ function movePlayer(dt) {
   if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
 }
 function stepFriends(dt) {
+  if(wing===SALON)return visitors.step(dt,actors,player);
   social+=dt;
   if(social>=36){round++;schedule()}
   for(const [k,i] of seats.entries()){
     const a=actors[i],p=a.root.position,b=k===4?actors[player].root.position:actors[seats[k^1]].root.position;
-    if(bearMode&&k===4&&wing===SALON){
-      // The fifth visitor walks between artworks while the two pairs talk.
-      const step=(Math.floor(social/8)+round)%4;
-      const [x,z]=[[-3.4,-4.55],[3.5,-5.45],[4.1,5.7],[-4.5,5.9]][step];
-      a.goal.set(x,0,z);
-    }
     if(wing>=0&&wing<SALON){
       // Remain beside a painting until the player moves to another bay.
       const target=stageZ()+stations[k][1]+.34;
@@ -703,7 +717,7 @@ function chatBubbles(){
   let activeLine='',toSay;
   for(const a of actors)a.bubble.hidden=true;
   if(mode||emerge)return;
-  if(studyView){
+  if(wing===SALON||studyView){
     if(currentLine){currentLine='';sound.stop()}
     return;
   }
@@ -735,7 +749,7 @@ function proximity(){
     const score=d+Math.abs(s.x/innerWidth-.5)*1.7+Math.abs(s.y/innerHeight-.5);
     if(score<best){best=score;found={type,i,source}}
   }
-  actors.forEach((a,i)=>{if(i!==player&&a.root.visible)consider('talk',i,a.root.position,a.height*.76,2.1,a)});
+  if(wing!==SALON)actors.forEach((a,i)=>{if(i!==player&&a.root.visible)consider('talk',i,a.root.position,a.height*.76,2.1,a)});
   for(const f of room.frames)consider('art',f.i,f.point,f.point.y,2.56,f);
   if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
@@ -756,7 +770,7 @@ function pick(x,y,hover=false){
   if(mode||emerge)return;
   ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera);
   let best=null,min=Infinity;
-  for(const [i,a] of actors.entries()){
+  if(wing!==SALON)for(const [i,a] of actors.entries()){
     if(i===player||!a.root.visible)continue;
     const p=a.root.position;
     for(const height of [.14,.34,.55,.76,.9]){
@@ -872,12 +886,15 @@ function bind(){
           if(code==='ArrowLeft'||code==='ArrowRight')return cinema.command(code==='ArrowRight'?'advance':'rewind');
         }
       }
+      if(mode==='music'&&code==='KeyU')return exit();
       if(mode==='bears'&&code==='KeyK')return exit();
       if(mode==='catalogue'&&code==='KeyJ')return exit();
       if(mode==='printView'&&['ArrowLeft','ArrowRight'].includes(code))return inspect(offsetPrint(code==='ArrowLeft'?-1:1));
       if(mode==='art')replay?.key(e);
       if(code==='Tab'){
-        const tab=[...overlay.querySelectorAll('button:not([hidden]),input,select')],ix=tab.indexOf(document.activeElement);
+        const tab=[...overlay.querySelectorAll('button,input,select')].filter(el=>!el.disabled&&el.getClientRects().length);
+        if(!tab.length)return;
+        const ix=tab.indexOf(document.activeElement);
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
       }
       if(pose&&!e.repeat){
@@ -908,6 +925,7 @@ function bind(){
     if(code==='KeyC')stories();
     if(code==='KeyK')bearBook();
     if(code==='KeyN')playBear(bearMode?(members[player]+1)%bears.length:members[player]);
+    if(wing===SALON&&code==='KeyU')trip('music');
     if(wing===SALON&&code==='KeyT')trip('show');
     if(code==='KeyJ')trip('list');
     if(wing===SALON&&['BracketLeft','BracketRight'].includes(code))turnPage(code==='BracketLeft'?-1:1);
@@ -967,6 +985,7 @@ function tick(stamp){
     a.shadow.visible=a.root.visible;
     a.shadow.material.opacity=.78*clamp(1-p.y,0,1);
     const performance=sound.acting(i),speaking=!!performance.speaking;
+    if(wing===SALON&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
     if(mode==='duet'&&a.root.visible){
       const [left,right]=chats[episode],other=actors[i===left?right:left];
       performance.lookX=i===left?.23:-.23;

@@ -286,6 +286,8 @@ export function makeBear(spec,studio){
     head.rotation.set(-body.rotation.x*.85+.024*sin(now*1.7)+interest*.063*sin(now*5.5)+speech*.052*sin(now*8.1)-.037*surprise,
       -.57*body.rotation.y+.055*sin(now*.84)+.064*turn,
       -.018*sway+.042*cos(now*1.3)+.08*interest+.052*speech*cos(now*2.91));
+    head.rotation.x-=.52*(acting.tilt||0);
+    if(acting.tilt)head.rotation.y+=.75*acting.lookX;
     const period=3.25+(seed%17)*.066,blink=abs((now+period*.5)%period-period*.5);
     u.blink.value=t<=0?0:max(sat(1.46-blink*13),joy>.87?.25:0);
     u.smile.value=joy;

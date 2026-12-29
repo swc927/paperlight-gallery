@@ -62,12 +62,55 @@ async function tour(touch){
   const active=el('#cast button[aria-pressed=true]');
   const waitHall=i=>el('#location').filter({hasText:halls[i]}).waitFor({timeout:35000});
   const badge=b=>b.name+' '+b.number;
+  // Keep private print numbers out of assertion diffs and Playwright fill logs.
+  const findNumber=b=>search.fill(b.number).catch(()=>{throw Error('Could not enter companion number')});
   const playing=async b=>{
-    assert.equal(await active.getAttribute('aria-label'),'Play as '+badge(b));
+    assert.ok(await active.getAttribute('aria-label')==='Play as '+badge(b),'Active companion badge');
     assert.equal(await active.textContent(),b.name);
   };
   const audioCount=()=>page.evaluate(()=>window.audioStarts.length);
   const heard=before=>page.waitForFunction(n=>window.audioStarts.slice(n).some(v=>v.context.state==='running'),before);
+  // Match the game's 75 ms frame cap. A slow GPU must still advance beyond
+  // the old five-second delay following a player change. Check every frame
+  // so a brief prompt or bubble on the way to the picture cannot be missed.
+  async function quietFor(ms,lines=0){
+    await page.evaluate(()=>{window.quietClock={elapsed:0}});
+    await page.waitForFunction(({ms,lines})=>{
+      const clock=window.quietClock,now=document.timeline.currentTime;
+      if(clock.last!=null)clock.elapsed+=Math.min(now-clock.last,75);
+      clock.last=now;
+      if(!document.querySelector('#hud:not([hidden]) [data-trip="wall"]'))throw Error('Left salon walk mode');
+      if(!document.querySelector('#voice[aria-pressed=true]'))throw Error('Voices must be enabled');
+      if(window.audioStarts.length!==lines)throw Error('Unrequested speech in salon');
+      if(document.querySelector('.bubble:not([hidden])'))throw Error('Speech bubble in salon');
+      const prompt=document.getElementById('interact');
+      if(!prompt.hidden&&/Talk to/i.test(prompt.textContent))throw Error('Nearby visitor offered chat');
+      return clock.elapsed>=ms;
+    },{ms,lines},{timeout:45000});
+  }
+  async function quietWalk(){
+    // Approach the visitor by the left-hand print at z = -4.5.
+    if(touch){
+      const {x,y,width,height}=await el('#pad').boundingBox();
+      const input=await page.context().newCDPSession(page);
+      const finger=(type,dx=0,dy=0)=>input.send('Input.dispatchTouchEvent',{
+        type,touchPoints:type==='touchEnd'?[]:[{x:x+width*(.5+dx),y:y+height*(.5+dy)}]
+      });
+      await finger('touchStart');
+      try{await finger('touchMove',-.15,-.31);await quietFor(6100)}
+      finally{await finger('touchEnd');await input.detach()}
+      if(await el('#interact').isVisible())await click('#interact');
+    }else{
+      await page.keyboard.down('w');await page.keyboard.down('a');
+      try{await quietFor(3900);await page.keyboard.up('a');await quietFor(2200)}
+      finally{await page.keyboard.up('a');await page.keyboard.up('w')}
+      await key('e');
+    }
+    // A nearby print can still open. The visitor must never start a chat.
+    if(await el('#overlay.printView').isVisible())await close();
+    await quietFor(250);
+    await click('[data-trip="entry"]');
+  }
   async function chat(){
     await el('#overlay.chat').waitFor();
     assert.equal(await el('.choice').count(),3);
@@ -87,6 +130,7 @@ async function tour(touch){
   try{
     await page.goto(game,{timeout:90000});
     await el('body[data-ready]').waitFor({state:'attached',timeout:90000});
+    await click('#voice');await quietFor(250);
     await album();
     const roster=await cards.evaluateAll(nodes=>nodes.map(card=>({
       name:card.querySelector('b').textContent,
@@ -100,7 +144,7 @@ async function tour(touch){
     await el('.bearCard img[src]').first().evaluate(img=>img.decode());
     // Close while thumbnails are in flight. The reopened album must keep
     // rendering unseen entries, even when the old frame job was cancelled.
-    await close();await album();await search.fill(last.number);
+    await close();await album();await findNumber(last);
     await el('.bearCard img[src]').first().evaluate(img=>img.decode());
     await search.fill('');
     await filter.selectOption('here');
@@ -108,12 +152,14 @@ async function tour(touch){
     await filter.selectOption('all');
     await search.fill(last.outfit.toLowerCase());
     assert.deepEqual(await cards.locator('b').allTextContents(),roster.filter(b=>b.outfit===last.outfit).map(b=>b.name));
-    await search.fill(last.number);
+    await findNumber(last);
     assert.equal(await cards.count(),1);
     assert.equal(await cards.locator('b').textContent(),last.name);
     await click('.bearCard div [data-cmd^=wear-]');
     await playing(last);
     check('90 distinct album entries, Here now, outfit, exact number and Play');
+    await quietWalk();
+    check('quiet salon entry and walk past visitors with voices enabled');
     if(!touch){
       for(const b of roster){await key('n');await playing(b)}
       check('N selects all 90 companions in album order and wraps');
@@ -124,7 +170,7 @@ async function tour(touch){
     await album();await cmd('newTeam');
     await playing(roster[6]);
     assert.deepEqual(await el('#cast button').allTextContents(),roster.slice(6,12).map(b=>b.name));
-    await album();await search.fill(last.number);
+    await album();await findNumber(last);
     const before=await audioCount();
     await cmd('meet-89');
     await el('#overlay.duet').waitFor();
@@ -141,21 +187,31 @@ async function tour(touch){
     assert.deepEqual(new Set([speaker,await el('#quote b').textContent()]),new Set([last.name,roster[6].name]));
     await cmd('replay');
     assert.equal(await el('#quote b').textContent(),speaker);
-    await cmd('nextScene');assert.notEqual(await episode.textContent(),first);
-    await cmd('prevScene');assert.equal(await episode.textContent(),first);
+    await cmd('nextScene');assert.ok(await episode.textContent()!==first,'Advance to another scene');
+    await cmd('prevScene');assert.ok(await episode.textContent()===first,'Return to the original scene');
     await playlist.selectOption('24');assert.ok((await episode.textContent()).includes('25 / 25'));
     await playlist.selectOption('0');assert.ok((await episode.textContent()).includes('1 / 25'));
     await close();await playing(roster[6]);
     check('New group, invited partner, alternating audible voice tracks, replay and playlist');
-    await click('#stories');await cmd('joinChat');await chat();
+    const afterScene=await audioCount();
+    await quietFor(350,afterScene);
+    if(touch)await click('#stories');else await key('c');
+    await cmd('joinChat');await chat();
     await click('#portrait');
-    assert.equal(await el('#modelName').textContent(),badge(roster[6]));
+    assert.ok(await el('#modelName').textContent()===badge(roster[6]),'Initial portrait badge');
     assert.ok(await el('[data-cmd=outfit]').isHidden());
     await cmd('next');
-    assert.equal(await el('#modelName').textContent(),badge(roster[7]));
+    assert.ok(await el('#modelName').textContent()===badge(roster[7]),'Next portrait badge');
     await close();await playing(roster[6]);
     check('joining a conversation, voiced choices and portrait browsing');
     if(touch)await page.setViewportSize(viewport);
+    const afterChat=await audioCount();
+    await quietFor(350,afterChat);
+    await click('#galleries');await cmd('lobby');
+    await el('[data-trip="enter"]').waitFor();
+    await playing(roster[6]);await heard(afterChat);
+    await click('.bubble:visible');await chat();
+    check('automatic voices, speech bubble and interactive replies in the lobby');
     await click('#galleries');await cmd('warp0');await waitHall(0);
     await playing(roster[6]);
     if(!touch){
@@ -171,8 +227,11 @@ async function tour(touch){
     assert.equal(await el('#cast button').count(),6);
     assert.notEqual(await active.textContent(),roster[6].name);
     await album();await cmd('wear-6');await playing(roster[6]);
-    await click('#galleries');await cmd('salon');
+    await click('#galleries');
+    const leavingGallery=await audioCount();
+    await cmd('salon');
     await el('[data-trip="wall"]').waitFor();
+    await quietFor(500,leavingGallery);
     await playing(roster[6]);
     check('switching to artists and back in the gallery, returning to the salon');
     await click('[data-trip="list"]');

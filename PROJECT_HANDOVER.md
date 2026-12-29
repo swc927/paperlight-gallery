@@ -1,13 +1,13 @@
 # Paperlight handover
 
-Version 1.6.0 on the private [feature/celestial-theatre branch](https://github.com/swc927/paperlight-gallery/tree/feature/celestial-theatre). Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.7.0 on the private [feature/gallery-visitors branch](https://github.com/swc927/paperlight-gallery/tree/feature/gallery-visitors). Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
-1. Clone this repository, run `git switch feature/celestial-theatre` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon`, `npm run bears` and `npm run show`. The last seven checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+1. Clone this repository, run `git switch feature/gallery-visitors` and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon`, `npm run bears`, `npm run show` and `npm run music`. The last eight checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
-4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon`, `npm run bears` and `npm run show`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
+4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show` and `npm run music`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
 
 ## Architecture
 
@@ -38,6 +38,8 @@ Version 1.6.0 on the private [feature/celestial-theatre branch](https://github.c
 | src/eyes.js and src/hair.js | Shared face profile, curved eye patches, animated lids, iris colour and reflections, swept hair sections and the spring variation |
 | src/portrait.js | Close-up camera for solo photos, cubemap capture and a defocused second pass for portraits and conversations |
 | src/light.js | Orthographic light camera, per-frame depth map of the active rig and filtered shadow lookup for the fringe, face, neck and clothing |
+| src/visitor-route.js | Independent visitor itineraries, smooth turns, art gaze, avoidance and transfer after a change of player |
+| src/gallery-music.js | Looping local audio, media controls, room and dialogue gating, optional IndexedDB storage |
 | src/main.js | Movement, touch, casting, camera, speech bubbles, dialogue panels, journal, portrait discovery and photo export |
 | src/reveal.js | Temporary pigment shader and 3D star particles as an artist steps out of a frame |
 | src/script.js and src/voice.js | Thirty ambient exchanges for fifteen duets, eighteen choice branches, thirty-six reactions, Web Audio playback and amplitude-driven mouth shapes |
@@ -45,6 +47,16 @@ Version 1.6.0 on the private [feature/celestial-theatre branch](https://github.c
 | art and build.mjs | Eight original lobby textures including the graphite atlas, 48 wing works, six MP3 tracks, esbuild bundling, embedded fonts, licences and data |
 
 Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1` and the wing collection under `paperlight-wings`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. C starts a two-shot and enables playback on that gesture unless M or the speaker control was already used. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+
+## Theatre visitors and music
+
+Ordinary visits to the theatre use five staggered routes instead of the paired speech schedule. Frame centres and the actual wall layout set the visitor's target, yaw and head tilt. The route follows the occupied position when the active character changes. In this room, character picking and automatic voice lines, speech balloons and proximity chats are suppressed for both casts. Keep deliberate Scenes and album invitations available. Outside the theatre the original conversations still run.
+
+Music or U opens a local file chooser and player. Use a recording supplied by the player. No song or external service is bundled. The looping HTML audio element is separate from character Web Audio. Manual pause and room availability are independent. Leaving the theatre, hiding the tab or entering dialogue suspends playback. On returning, a browser may require a gesture to resume.
+
+A file lives in memory unless the player opts in to an IndexedDB copy under `paperlight-theatre`. The saved object stores a blob, title and duration. Browser storage depends on the local file origin and settings. It can be shared among local copies or become unavailable after a move. Remove the copy in Music to forget it. Never export browser storage, song files, filenames or user captures to Git. Private player restoration still uses the separate saved HTML for the collection.
+
+The route tests cover both wall sizes, target alignment, position transfers, varying frame rates and collision recovery. `npm run salon` and `npm run bears` check quiet entry, walking and pointer interaction, deliberate chats and normal lobby dialogue. `npm run music` uses short, nonmusical PCM test noise in memory. It checks file errors, active playback and wrap, seeking, volume, pause, room changes, show and dialogue behaviour, opt-in storage, an invalid replacement, reload and removal. Repeat on a physical phone for platform audio and storage limits.
 
 ## Light show
 
@@ -64,7 +76,7 @@ A 90-item personal build starts with bears in the theatre. Each print number lin
 
 ## Private exhibition
 
-The lobby, six bays and independent salon use indices −1, 0–5 and 6. The first salon visit creates the theatre. Switching rooms passes all six existing characters to the new scene and recaptures the environment probe. The shoulder camera clips to the room and keeps the piano visible. A focused wall or side view hides the cast until movement, dragging or a camera change. The piano is decorative. This is an unofficial visual tribute with no performance, music or likeness.
+The lobby, six bays and independent salon use indices −1, 0–5 and 6. The first salon visit creates the theatre. Switching rooms passes all six existing characters to the new scene and recaptures the environment probe. The shoulder camera clips to the room and keeps the piano visible. A focused wall or side view hides the cast until movement, dragging or a camera change. The piano is decorative. This unofficial tribute includes no celebrity likeness, performance or bundled music.
 
 The personal build loads one series of static images. The public item information was checked against the profile listing in both directions and reduced to that series only. Preserve the latest working HTML privately because it contains the only portable copy needed for restoration. Do not put the catalogue, display label, identifiers, screenshots or personal HTML in Git. There is no wallet connection, authentication, price information, automatic refresh or trading facility. A new snapshot requires a new local input.
 
@@ -110,4 +122,4 @@ The gallery and its sunset skyline are fictional. See [the study notes](REFERENC
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue the gallery on feature/celestial-theatre. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the gallery on feature/gallery-visitors. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import {isDeepStrictEqual} from 'node:util';
 import {chromium} from 'playwright';
 import {planWall,batch} from '../src/print-plan.js';
 
 const browser=await chromium.launch({headless:true,...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})});
 const url=new URL('../dist/Paperlight.html',import.meta.url).href;
+// Strict assertion diffs could expose the collector's titles, IDs or traits.
+const matches=(actual,expected,step)=>assert.ok(isDeepStrictEqual(actual,expected),step);
 async function tour(touch){
   const width=touch?390:1366,height=touch?844:820;
   const p=await browser.newPage({offline:true,viewport:{width,height},isMobile:touch,hasTouch:touch});
@@ -26,11 +29,25 @@ async function tour(touch){
   });
   if(!personal)await trip('enter');
   await el('[data-trip="wall"]').waitFor();
+  await render();
+  assert.equal(await el('.bubble:visible').count(),0);
+  // Aim through the first stationary visitor's upper body, before they
+  // move on. Use the Aisle camera and the real canvas click/tap handler.
+  const tilt=-.15,d=3.75*Math.cos(tilt),dz=5.86+d+5.12,dy=1.24-1.46-d*Math.tan(tilt);
+  const depth=dz*Math.cos(tilt)-dy*Math.sin(tilt);
+  const fov=Math.min(79,58+Math.max(0,1.45-width/height)*18);
+  const scale=height/2/Math.tan(fov*Math.PI/360)/depth;
+  const x=width/2-4.85*scale,y=height/2-(dy*Math.cos(tilt)+dz*Math.sin(tilt))*scale;
+  assert.ok(await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id==='world',[x,y]));
+  await point(x,y);await render();
+  assert.ok(await el('#overlay.chat,#overlay.duet').isHidden(),'Selecting a salon visitor opened dialogue');
+  if(await el('#overlay.printView,#overlay.showtime').isVisible())await close();
+  await el('#hud').waitFor();
   const n=personal?.length??48;
   await trip('list');
   const titles=await el('.mini').evaluateAll(nodes=>nodes.map(b=>b.getAttribute('aria-label')));
   assert.equal(titles.length,n);
-  if(personal)assert.deepEqual(titles,personal.map(item=>item.title));
+  if(personal)matches(titles,personal.map(item=>item.title),'Catalogue order');
   const columns=await el('.mini').evaluateAll(nodes=>{
     const rects=nodes.map(node=>node.getBoundingClientRect());
     const k=rects.findIndex(r=>r.top>rects[0].top+3);
@@ -38,28 +55,29 @@ async function tour(touch){
   });
   assert.ok(columns,'Thumbnails overlap');
   const search=el('input[type=search]');
+  const filter=value=>search.fill(value).catch(()=>{throw Error('Could not enter private search term')});
   await search.fill('no-match-xyz');
   assert.equal(await el('.mini').count(),0);
   if(personal){
     const trait=Object.values(personal[0].traits)[0];
     if(trait){
-      await search.fill(trait.toLowerCase());
+      await filter(trait.toLowerCase());
       assert.ok(await el('.mini').count()>=1);
     }
-    await search.fill(personal.at(-1).number);
+    await filter(personal.at(-1).number);
   }else await search.fill('');
   await cmd('collect-'+(n-1));
-  assert.equal(await el('.labelText h2').textContent(),titles.at(-1));
+  matches(await el('.labelText h2').textContent(),titles.at(-1),'Last catalogue selection');
   await click('.plaqueImage');
   await el('.fullPrint').evaluate(img=>img.decode());
   await close();await cmd('shelves');
-  assert.equal(await search.inputValue(),personal?.at(-1).number??'');
+  matches(await search.inputValue(),personal?.at(-1).number??'','Restored search term');
   await search.fill('');await cmd('collect-0');
   if(touch)await cmd('older');else await key('ArrowLeft');
-  assert.equal(await el('.labelText h2').textContent(),titles.at(-1));
+  matches(await el('.labelText h2').textContent(),titles.at(-1),'Previous print wraparound');
   await cmd('locate');await el('#hud').waitFor();await render();
   await point(width/2,height/2);
-  assert.equal(await el('.labelText h2').textContent(),titles.at(-1));
+  matches(await el('.labelText h2').textContent(),titles.at(-1),'Located side print');
   await close();
   const total=Math.ceil(n/batch);
   const page=async k=>el('#pageLabel').filter({hasText:k+' / '+total}).waitFor();
@@ -82,8 +100,8 @@ async function tour(touch){
       const y=pos.y-2.61,depth=8.6*c+y*s;
       await point(width/2-pos.x*f/depth,height/2-(y*c-8.6*s)*f/depth);
       const title=await el('.labelText h2').textContent();
-      assert.equal(title,titles[i],`Wall position ${i}`);
-      if(personal)assert.deepEqual(await el('dd').allTextContents(),Object.values(personal[i].traits));
+      matches(title,titles[i],`Wall position ${i}`);
+      if(personal)matches(await el('dd').allTextContents(),Object.values(personal[i].traits),`Traits at position ${i}`);
       await close();
     }
     console.log('PASS all',n,'rear wall selections, catalogue order and detail labels');

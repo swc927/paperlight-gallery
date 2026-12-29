@@ -18,6 +18,7 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | Open sketchbook | B | Book |
 | Galleries | G, then choose any hall. Walk through the arches | Galleries |
 | Collector’s theatre | J to enter, J again for the catalogue. Use [ and ] to change the large frames | Jay Chou, then the collection name |
+| Theatre music | Music or U, then Choose song | Music → Choose song |
 | Theatre light show | Click the stage or press T. H hides and restores controls | Tap Light show. Tap the expand icon for a clear view, then tap the scene to restore controls |
 | Scenes | C, then left or right to change scene | Scenes, then Previous or Next |
 | Toggle voices | M | Speaker |
@@ -29,7 +30,7 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 ## Bear companions
 
-Open **Bears · 90** or press **K**. Search by name, outfit or number. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. You can also tap a bear in the gallery or walk close and press E.
+Open **Bears · 90** or press **K**. Search by name, outfit or number. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
 
 Six bears share the floor at once. Select **Here now** to find them in the album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
 
@@ -39,13 +40,20 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 ## Collector’s theatre
 
-The personal edition opens inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. There is no celebrity performance or commercial music.
+The personal edition opens inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. The other five visitors take separate routes along the walls, stop to study prints and step aside when you approach. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
 1. Choose **Full wall** for the complete collection. Click a print to read its details and choose **Enlarge** to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
 The personal collection is a static offline exhibition. Only the supplied series appears in the theatre. Personal prints open as stills with catalogue details. The 60 original Paperlight works have pencil lessons. The local edition contains the display label, print images and metadata, so keep that file private.
+
+## Music in the theatre
+
+1. Choose **Music** next to **Light show** or press **U**. Select **Choose song** and open a local recording, such as a Jay Chou song or a piano cover you have. The game includes no song or YouTube playback.
+2. Use **Play**, **Pause**, the time slider and **Volume** to control playback. Close the panel to walk. Your recording loops during the exhibition and camera tour. It pauses during an intentional conversation, in other rooms and while the tab is hidden. A manual pause is respected when you return.
+3. The song normally lasts for the current tab. **Keep a copy in this browser** saves it locally for future visits if the browser allows storage. If autoplay is blocked, tap the gallery or press **Play**. Uncheck the box to forget the saved copy while listening. **Remove** stops playback and clears the browser copy. The original file stays on your device.
+4. **Change song** checks the replacement before removing a saved song. Choose the storage option again for the new recording. No file is uploaded or added to your HTML. Other devices and browsers need their own selection.
 
 ## The theatre light show
 
@@ -56,7 +64,7 @@ Choose **Light show** beside the frame arrows, click the stage or press **T**. S
 - **Freeze lights** holds the lighting, clock, orbits, lanterns, cloth and petals. **Run lights** restarts them. When the device requests reduced motion, both the camera tour and room effects start paused.
 - The room remembers its lighting settings until you reload. Entering a show hides the active cast. Closing it restores the same player and camera position.
 
-The two domes, crystal chandeliers, illustrated mountain panoramas and skyline are original scenery for the fictional theatre. The existing print images remain still behind the new frames. The show adds no music, recording or celebrity appearance.
+The two domes, crystal chandeliers, illustrated mountain panoramas and skyline are original scenery for the fictional theatre. The existing print images remain still behind the new frames. The show can play your selected local recording. It includes no celebrity performance.
 
 ## Drawing replay
 
@@ -97,9 +105,10 @@ npm run collection
 npm run salon
 npm run bears
 npm run show
+npm run music
 ```
 
-The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears` and `npm run show`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show` and `npm run music`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
 
 Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 
