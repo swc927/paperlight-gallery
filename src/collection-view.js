@@ -1,0 +1,102 @@
+import {works} from './exhibition.js';
+import {batch,printPage,matches} from './print-plan.js';
+import {makeWall} from './print-wall.js';
+
+const payload=JSON.parse(document.getElementById('prints').textContent);
+export const personal=!!payload;
+const collection=payload??{
+  label:'Paperlight',series:'Artist selection',
+  items:works.map((w,i)=>({image:w.url,number:String(i+1),title:w.title,traits:{Style:w.caption}}))
+};
+const {label,series,items}=collection;
+const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const name=escape(series),owner=escape(label);
+const pages=Math.ceil(items.length/batch);
+const bar=document.getElementById('salonBar');
+const chevron='<svg aria-hidden="true"><use href="#arrow"/></svg>';
+const emblem='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 5v8m5-8v8m5-8v8M8 13v6m8-6v6"/></svg>';
+let page=0,requested=0,slots=[],latest=0,active=0,query='',scroll=0,order=[];
+const full=items.map((_,i)=>i);
+export const feature=`<button data-cmd="salon" class="invitation">${emblem}<strong>Jay Chou · ${name}</strong><span>${items.length} prints</span>${chevron}</button>`;
+export function salonControls(inside){
+  if(!inside){
+    bar.innerHTML=`<button data-trip="enter" class="ticket">${emblem} Jay Chou · ${name}<kbd>J</kbd></button>`;
+    return;
+  }
+  bar.innerHTML=`<div><button data-trip="list" title="Browse collection (J)">${name} · ${items.length}</button>
+    <button data-trip="wall">Full wall</button><button data-trip="stage">Piano</button><button data-trip="entry">Aisle</button></div>
+    <div class="hanging"><button aria-label="Previous frames" data-trip="back">${chevron}</button>
+    <span class="frameText">Frames <span id="pageLabel" aria-live="polite">${page+1} / ${pages}</span></span>
+    <button aria-label="Next frames" data-trip="forward">${chevron}</button></div>`;
+}
+export async function fillSalon(scene,room){
+  const [wall]=await Promise.all([makeWall(scene,collection),hang(room,0)]);
+  room.wall=wall;
+}
+export async function hang(room,to){
+  const request=++latest;
+  const next=(to+pages)%pages,indices=printPage(items.length,next);
+  requested=next;
+  const pictures=await Promise.all(indices.map(async i=>{
+    const item=items[i],image=new Image();
+    image.src=item.image;await image.decode();
+    return {title:item.title,subtitle:label+'   ·   '+String(i+1).padStart(2,'0')+' / '+items.length,image};
+  }));
+  if(request!==latest)return false;
+  slots=indices;page=next;
+  room.setPage(pictures);
+  const output=document.getElementById('pageLabel');
+  if(output)output.textContent=(page+1)+' / '+pages;
+  return true;
+}
+export const changeFrames=(room,delta)=>hang(room,requested+delta);
+export const slotName=i=>escape(items[slots[i]].title);
+export const slotIndex=i=>slots[i];
+export const zoomPrint=()=>`<img class="fullPrint" alt="${escape(items[active].title)}" src="${items[active].image}">`;
+export async function locate(room){
+  const target=active;
+  if(!slots.includes(target)&&!await hang(room,Math.floor(target/batch)))return null;
+  return room.frames[slots.indexOf(target)];
+}
+
+export function browse(open,close,overlay,reset=false){
+  if(reset){scroll=0;query=''}
+  open('catalogue',`<section class="panel folio">${close}
+    <div class="folioHead"><div><div class="caps">${owner} &nbsp; · &nbsp; PRIVATE EXHIBITION</div>
+    <h2>${name}</h2></div><label class="findPrint"><input type="search" autocomplete="off" aria-label="Search by number or trait" placeholder="Number or trait" value="${escape(query)}">
+    <span aria-live="polite"></span></label></div><div class="shelves"></div></section>`);
+  const input=overlay.querySelector('input'),list=overlay.querySelector('.shelves');
+  function filter(){
+    query=input.value;
+    order=full.filter(i=>matches(items[i],query));
+    overlay.querySelector('.findPrint span').textContent=order.length+' / '+items.length;
+    list.innerHTML=order.map(i=>{
+      const item=items[i],title=escape(item.title);
+      return `<button class="mini" data-cmd="collect-${i}" aria-label="${title}"><img loading="lazy" src="${item.image}" alt=""><span>${personal?'#'+item.number:title}</span></button>`;
+    }).join('')||'<p>No matches. Try a different number or trait.</p>';
+  }
+  filter();list.scrollTop=scroll;
+  list.onscroll=()=>{scroll=list.scrollTop};
+  input.oninput=()=>{scroll=0;filter();list.scrollTop=0};
+  input.onkeydown=e=>{
+    if(e.key==='Enter')list.querySelector('button')?.click();
+    if(e.key!=='Tab'&&e.key!=='Escape')e.stopPropagation();
+  };
+}
+export function showPrint(i,open,close,fromWall=false){
+  if(fromWall){query='';order=full;scroll=0}
+  active=i;
+  const item=items[i],title=escape(item.title);
+  const details=Object.entries(item.traits).map(([k,v])=>`<div><dt>${escape(k)}</dt><dd>${escape(v)}</dd></div>`).join('');
+  open('printView',`<section class="panel collector">${close}
+    <button class="plaqueImage" data-cmd="magnify" title="Enlarge"><img alt="${title}" src="${item.image}"></button>
+    <div class="labelText"><div class="caps">${owner} &nbsp; · &nbsp; ${order.indexOf(i)+1} of ${order.length}</div>
+    <h2>${title}</h2><dl>${details}</dl>
+    <div class="printActions"><button class="primary" data-cmd="locate">See in room</button>
+    <button data-cmd="magnify">Enlarge</button></div>
+    <div class="pager"><button data-cmd="older" aria-label="Previous print">${chevron}</button>
+    <button data-cmd="shelves">Collection</button>
+    <button data-cmd="newer" aria-label="Next print">${chevron}</button></div></div></section>`);
+}
+export const currentPrint=()=>active;
+export const offsetPrint=delta=>order[(order.indexOf(active)+delta+order.length)%order.length];

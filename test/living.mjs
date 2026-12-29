@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 import {halls} from '../src/plan.js';
 import {names} from '../src/world.js';
 
-const game=new URL('../dist/Paperlight.html',import.meta.url).href;
+const game=new URL('../dist/Paperlight.html',import.meta.url).href+'#lobby';
 const browser=await chromium.launch({
   headless:true,
   ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})

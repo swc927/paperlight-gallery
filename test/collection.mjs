@@ -18,7 +18,7 @@ try{
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())});
   page.setDefaultTimeout(45000);
   const ready=()=>page.waitForSelector('body[data-ready]',{state:'attached'});
-  await page.goto(new URL('../dist/Paperlight.html',import.meta.url).href);
+  await page.goto(new URL('../dist/Paperlight.html',import.meta.url).href+'#lobby');
   await ready();
   const lines=chats.flatMap(([a,b])=>[a,b,a,b]);
   for(let i=0;i<6;i++)lines.push(...Array(13).fill(i));

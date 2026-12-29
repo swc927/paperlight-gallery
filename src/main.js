@@ -12,10 +12,16 @@ import {halls,stops,stride,bayAt,hallBoom,hallConstrain} from './plan.js';
 import {makePromenade} from './promenade.js';
 import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
-let lobby,promenade,wing=-1,episode=0,turnIndex=0;
-const constrain=(p,r)=>(wing<0?lobbyConstrain:hallConstrain)(p,r);
-const boom=(...args)=>(wing<0?lobbyBoom:hallBoom)(...args);
-const stageZ=()=>wing<0?-2.9:-8-stride*wing;
+import {makeSalon} from './salon.js';
+import {salonBoom,salonConstrain} from './print-plan.js';
+import {personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
+  browse,showPrint,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
+
+const SALON=halls.length;
+let studyView=null,salon,lobby,promenade,wing=-1,episode=0,turnIndex=0;
+const constrain=(p,r)=>(wing<0?lobbyConstrain:wing===SALON?salonConstrain:hallConstrain)(p,r);
+const boom=(...args)=>(wing<0?lobbyBoom:wing===SALON?salonBoom:hallBoom)(...args);
+const stageZ=()=>wing<0?-2.9:wing===SALON ? .45 : -8-stride*wing;
 
 const $=id=>document.getElementById(id);
 const svg=id=>'<svg><use href="#'+id+'"/></svg>';
@@ -85,17 +91,19 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
-    '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span></div>'+
+    '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
+    '<b>Recital</b><span>J opens the Jay Chou tribute. J again browses the prints. Use [ and ] to change frames, or Home for the lobby.</span></div>'+
     '<div class="actionbar">'+action('close','Back to gallery')+action('home','Return to entrance','secondary')+'</div></section>');
 }
 function directory(){
-  openPanel('map',exhibitionMap(wing,closeButton,action,svg));
+  openPanel('map',exhibitionMap(wing,closeButton,action,svg,feature));
 }
 function locationLabel(){
-  $('location').textContent=wing<0?'MARINA BAY GALLERY':halls[wing];
+  $('location').textContent=wing<0?'MARINA BAY GALLERY':wing===SALON?'JAY CHOU TRIBUTE':halls[wing];
+  salonControls(wing===SALON);
 }
 function moveTo(next,number){
-  wing=number;
+  studyView=null;wing=number;
   scene=next.scene;room=next.room;
   locationLabel();
   // Update the reflection probe before moving the artists into the room.
@@ -104,6 +112,62 @@ function moveTo(next,number){
     for(const a of actors)scene.add(a.root,a.shadow);
     room.setCasters(actors);
   }
+}
+function standAt(x,z,heading,tilt,eyes=true){
+  const root=actors[player].root;
+  root.position.set(x,0,z);salonConstrain(root.position);root.rotation.y=heading+pi;
+  yaw=heading;pitch=tilt;first=eyes;range=targetDistance=3.75;updateView();
+  autowalk=null;keys.clear();stick.set(0,0);nearest=null;
+  studyView=null;$('interact').hidden=true;
+}
+function recitalSpot(view){
+  if(view==='wall'){
+    const fov=clamp(58+Math.max(0,1.45-camera.aspect)*18,54,79);
+    const distance=clamp(6.2/(camera.aspect*Math.tan(fov*pi/360)),8.6,17.58);
+    standAt(0,9.78-distance,pi,-Math.atan(1.91/distance));
+    studyView='wall';
+  }else if(view==='stage')standAt(1.28,-5.65,.24,-.098);
+  else standAt(Math.min(1.26,camera.aspect*.93),5.86,0,-.15,false);
+}
+async function enterSalon(){
+  openPanel('building','<div class="panel"><div class="caps">Jay Chou · Fan tribute</div><h2>Hanging the prints…</h2></div>');
+  await frame();
+  try{
+    if(!salon){
+      const hall=new T.Scene(),space=makeSalon(hall);
+      await fillSalon(hall,space);
+      salon={scene:hall,room:space};
+    }
+    exit();moveTo(salon,SALON);recitalSpot('entry');schedule(true);flash=.28;
+  }catch(error){console.error(error);home();notify('The exhibition could not load. Try opening the file in Chrome.')}
+}
+function inspect(i,wall=false){
+  showPrint(i,openPanel,closeButton,wall);
+}
+function openCollection(){
+  $('toast').style.display='none';browse(openPanel,closeButton,overlay,true);
+}
+async function toFrame(){
+  const id=currentPrint();
+  const f=await locate(room);
+  if(mode!=='printView'||id!==currentPrint()||!f)return;
+  exit();
+  const p=f.point.clone().addScaledVector(f.normal,camera.aspect<.8?3.48:2.78);
+  standAt(p.x,p.z,Math.atan2(f.normal.x,f.normal.z),-.18);
+  studyView='side';
+}
+async function turnPage(delta){
+  if(await changeFrames(room,delta)&&wing===SALON){
+    nearest=null;$('interact').hidden=true;
+    if(studyView==='wall'&&!mode)recitalSpot('entry');
+  }
+}
+function trip(cmd){
+  if(mode||emerge)return;
+  if(wing!==SALON)return enterSalon();
+  if(cmd==='list')return openCollection();
+  if(cmd==='back'||cmd==='forward')return turnPage(cmd==='back'?-1:1);
+  recitalSpot(cmd);
 }
 async function travel(to){
   if(!promenade){
@@ -175,6 +239,7 @@ function print(i,sketch){
 }
 function showArt(i,sketch=false){
   clearTimeout(toastTimer);$('toast').style.display='none';
+  if(wing===SALON)return inspect(slotIndex(i),true);
   painting={i,sketch};
   if(wing>=0){
     const message=discover(i);
@@ -316,7 +381,7 @@ function updateView(){
   $('view').querySelector('span').textContent=first?'Third person':'First person';
 }
 function changeView(){
-  first=!first;pitch=first?0:.125;updateView();notify(first?'First person':'Third person');
+  studyView=null;first=!first;pitch=first?0:.125;updateView();notify(first?'First person':'Third person');
 }
 function home(){
   exit();moveTo(lobby,-1);$('toast').style.display='none';yaw=0;pitch=.125;first=false;updateView();range=targetDistance=3.75;
@@ -326,10 +391,17 @@ function home(){
 overlay.addEventListener('click',e=>{
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(mode==='building')return;
+  if(mode==='printZoom')return inspect(currentPrint());
   if(mode==='zoom'){returnToArt();return}
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
   if(!cmd)return;
   if(pose)return portraitAction(cmd);
+  if(cmd==='salon')return enterSalon();
+  if(cmd==='locate')return toFrame();
+  if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
+  if(cmd==='magnify')return openPanel('printZoom',closeButton+zoomPrint());
+  if(cmd.startsWith('collect-'))return inspect(Number(cmd.slice(8)));
+  if(cmd==='older'||cmd==='newer')return inspect(offsetPrint(cmd==='older'?-1:1));
   if(cmd==='home'||cmd==='lobby')return home();
   if(cmd.startsWith('warp')||cmd==='tour')return travel(cmd==='tour'?0:+cmd.at(-1));
   if(cmd==='artNext'||cmd==='artPrev'){
@@ -362,7 +434,7 @@ function schedule(reset=false) {
   seats.forEach((i,k)=>{
     const actor=actors[i];
     const [x,z]=stations[k];
-    actor.goal=new V(x,0,z+(wing<0?0:stageZ()+.34));
+    actor.goal=wing===SALON?new V(k===4?-2.86:x*1.67,0,k<2?z+3.6:z-1.3):new V(x,0,z+(wing<0?0:stageZ()+.34));
     if(reset)actor.root.position.copy(actor.goal);
   });
   if(reset)seats.forEach((i,k)=>{
@@ -392,6 +464,7 @@ function movePlayer(dt) {
     if(v.length()<.13){v.set(0,0,0);autowalk=null}
     else v.normalize();
   }
+  if(studyView&&(v.lengthSq()>.0025||held('KeyQ','KeyR')))studyView=null;
   if(v.lengthSq()>1)v.normalize();
   const ox=p.x,oz=p.z;
   p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
@@ -404,7 +477,7 @@ function stepFriends(dt) {
   if(social>=36){round++;schedule()}
   for(const [k,i] of seats.entries()){
     const a=actors[i],p=a.root.position,b=k===4?actors[player].root.position:actors[seats[k^1]].root.position;
-    if(wing>=0){
+    if(wing>=0&&wing<SALON){
       // Remain beside a painting until the player moves to another bay.
       const target=stageZ()+stations[k][1]+.34;
       a.goal.z=clamp(target,actors[player].root.position.z-10,actors[player].root.position.z+8);
@@ -475,6 +548,15 @@ function look(){
     const y=hidden?head:Math.min(5.14,Math.max(.31,1.46+p.y*.55+dist*Math.tan(pitch)));
     actors[player].root.visible=!hidden;
     camera.position.set(p.x,y,p.z).addScaledVector(dir,hidden?0:dist);
+    // Offset the shoulder view without sliding the camera through the walls.
+    if(wing===SALON&&!hidden){
+      const shoulder=Math.min(1.26,aspect*.93)*Math.min(1,(dist-.91)/1.9);
+      camera.position.x-=dir.z*shoulder;
+      camera.position.z+=dir.x*shoulder;
+      salonConstrain(camera.position,.1);
+    }
+    if(studyView==='wall')camera.position.y=2.61;
+    if(studyView)actors.forEach(a=>a.root.visible=false);
     camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0);
     if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
     for(let i=0;i<6;i++){
@@ -494,6 +576,10 @@ function chatBubbles(){
   let activeLine='',toSay;
   for(const a of actors)a.bubble.hidden=true;
   if(mode||emerge)return;
+  if(studyView){
+    if(currentLine){currentLine='';sound.stop()}
+    return;
+  }
   for(let k=0;k<2;k++){
     const exchange=plan[k];
     const line=Math.floor((social-5)/3.8)-k*4;
@@ -524,15 +610,17 @@ function proximity(){
   }
   actors.forEach((a,i)=>{if(i!==player&&a.root.visible)consider('talk',i,a.root.position,a.height*.76,2.1,a)});
   for(const f of room.frames)consider('art',f.i,f.point,f.point.y,2.56,f);
+  if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
   if(nearest?.source===found?.source)return;
   nearest=found;
   $('interact').hidden=!found;
-  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+names[found.i]:found.type==='lobby'?'Return to lobby':'View '+(wing<0?titles[found.i]:works[found.i].title));
+  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+names[found.i]:found.type==='prints'?'Browse prints':found.type==='lobby'?'Return to lobby':'View '+(wing<0?titles[found.i]:wing===SALON?slotName(found.i):works[found.i].title));
 }
 function interact(){
   if(!nearest||mode)return;
-  if(nearest.type==='lobby')home();
+  if(nearest.type==='prints')openCollection();
+  else if(nearest.type==='lobby')home();
   else if(nearest.type==='talk')talk(nearest.i);
   else showArt(nearest.i,nearest.source.sketch);
 }
@@ -553,14 +641,21 @@ function pick(x,y,hover=false){
     if(!hover)talk(best);
     return true;
   }
-  const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
+  if(wing===SALON){
+    const rear=ray.intersectObject(room.wall,false)[0];
+    if(rear){
+      if(!hover)inspect(Math.floor(rear.faceIndex/2),true);
+      return true;
+    }
+  }
+  const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||wing===SALON||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
   if(hit){
     if(!hover)showArt(hit.object.userData.i,hit.object.userData.sketch);
     return true;
   }
   if(!hover){
     const pt=ray.ray.intersectPlane(ground,new V());
-    if(pt&&(wing<0?Math.abs(pt.z)<6.5&&Math.abs(pt.x)<5.4:pt.z<0&&pt.z>-96&&Math.abs(pt.x)<12))autowalk=constrain(pt);
+    if(pt&&(wing<0?Math.abs(pt.z)<6.5&&Math.abs(pt.x)<5.4:wing===SALON?Math.abs(pt.x)<7&&pt.z<10&&pt.z>-9:pt.z<0&&pt.z>-96&&Math.abs(pt.x)<12))autowalk=constrain(pt);
   }
   return false;
 }
@@ -568,6 +663,7 @@ function resize(){
   still=false;
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   if(observer)frameDialogue();
+  if(studyView==='wall'&&!mode)recitalSpot('wall');
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(3200000/(innerWidth*innerHeight))));
   renderer.setSize(innerWidth,innerHeight,false);
 }
@@ -578,8 +674,8 @@ function full(){
 }
 function bind(){
   const pad=$('pad'),knob=pad.firstElementChild;
-  let drag=null,stickId=null;
-  function release(){drag=null;stickId=null;knob.style.transform='';stick.set(0,0);keys.clear()}
+  let drag=null,stickId=null,tap=null;
+  function release(){drag=null;stickId=null;tap=null;knob.style.transform='';stick.set(0,0);keys.clear()}
   function padMove(e){
     if(e.pointerId!==stickId)return;
     const rect=pad.getBoundingClientRect(),r=rect.width/2;
@@ -591,12 +687,13 @@ function bind(){
   pad.onlostpointercapture=()=>{stickId=null;knob.style.transform='';stick.set(0,0)};
   world.onpointerdown=e=>{
     if((mode&&!pose)||emerge||e.button!==0)return;
-    world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch,theta:pose?.theta,tilt:pose?.tilt};
+    tap=null;world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch,theta:pose?.theta,tilt:pose?.tilt};
   };
   world.onpointermove=e=>{
     if(drag&&e.pointerId===drag.id){
       if(pose){if(drag.theta!=null)orbit(pose,drag,e);return}
       if(mode||drag.theta!=null)return;
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)studyView=null;
       yaw=drag.yaw-(e.clientX-drag.x)*.0055;
       pitch=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
       world.style.cursor='grabbing';
@@ -604,8 +701,14 @@ function bind(){
   };
   world.onpointerup=e=>{
     if(!drag||e.pointerId!==drag.id)return;
-    const isClick=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6;
-    drag=null;world.style.cursor='grab';if(isClick)pick(e.clientX,e.clientY);
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)tap={x:e.clientX,y:e.clientY};
+    drag=null;world.style.cursor='grab';
+  };
+  // Wait for the native click. Opening a panel on touch pointerup can
+  // send the same tap's compatibility click into its Enlarge button.
+  world.onclick=()=>{
+    if(!tap)return;
+    const {x,y}=tap;tap=null;pick(x,y);
   };
   world.onlostpointercapture=()=>drag=null;
   world.onwheel=e=>{
@@ -619,12 +722,15 @@ function bind(){
     const code=e.code;
     if(mode==='building')return;
     if(e.key==='Escape'){
-      if(mode==='zoom')returnToArt();
+      if(mode==='printZoom')inspect(currentPrint());
+      else if(mode==='zoom')returnToArt();
       else if(mode)exit();
       else autowalk=null;
       return;
     }
     if(mode){
+      if(mode==='catalogue'&&code==='KeyJ')return exit();
+      if(mode==='printView'&&['ArrowLeft','ArrowRight'].includes(code))return inspect(offsetPrint(code==='ArrowLeft'?-1:1));
       if(mode==='art')replay?.key(e);
       if(code==='Tab'){
         const tab=[...overlay.querySelectorAll('button:not([hidden]),input,select')],ix=tab.indexOf(document.activeElement);
@@ -656,6 +762,8 @@ function bind(){
     if(code==='KeyB')journal();
     if(code==='KeyP')portrait();
     if(code==='KeyC')stories();
+    if(code==='KeyJ')trip('list');
+    if(wing===SALON&&['BracketLeft','BracketRight'].includes(code))turnPage(code==='BracketLeft'?-1:1);
     if(code==='KeyG')directory();
     if(code==='Home')home();
   });
@@ -669,6 +777,7 @@ function bind(){
   $('cast').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" aria-label="Play as '+n+'" title="'+n+' · '+roles[i]+' ('+(i+1)+')">'+face(i)+n+'</button>').join('');
   fillFaces($('cast'));refreshCast();
   $('cast').onclick=e=>{const b=e.target.closest('button');if(b)switchTo(+b.dataset.i)};
+  $('salonBar').onclick=e=>{const cmd=e.target.closest('[data-trip]')?.dataset.trip;if(cmd)trip(cmd)};
   $('galleries').onclick=()=>{if(!emerge)directory()};
   $('stories').onclick=()=>{if(!emerge)stories()};
   $('portrait').onclick=()=>{if(!emerge)portrait()};
@@ -681,13 +790,13 @@ function tick(stamp){
   lastTime=stamp;
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
-  const desk=mode==='art'||mode==='zoom';
+  const desk=['art','zoom','printView','printZoom','catalogue'].includes(mode);
   if(desk&&still&&flash===0){requestAnimationFrame(tick);return}
   still=desk;
   elapsed+=dt;
   if(!mode){
     movePlayer(dt);
-    if(wing>=0){
+    if(wing>=0&&wing<SALON){
       const bay=bayAt(actors[player].root.position);
       if(bay!==wing){wing=bay;locationLabel()}
     }
@@ -745,6 +854,7 @@ async function init(){
   $('count').textContent=seen.size+' / 6';
   room.setCasters(actors);
   bind();home();
+  if(location.hash==='#salon'||(personal&&location.hash!=='#lobby'))await enterSalon();
   await frame();tick(performance.now());
   await frame();$('loading').remove();document.body.dataset.ready='yes';
 }

@@ -19,7 +19,7 @@ export function discover(i){
   try{localStorage.setItem('paperlight-wings',JSON.stringify([...found]))}catch{}
   return fresh&&(found.size===48?'All 48 works found!':score(works[i].bay)===8?halls[works[i].bay]+' collection complete!':'');
 }
-export function exhibitionMap(bay,close,action,svg){
+export function exhibitionMap(bay,close,action,svg,special){
   const cards=halls.map((name,k)=>{
     const n=score(k);
     return `<button class="wing-card" data-cmd="warp${k}" aria-label="Visit ${name}">
@@ -30,7 +30,7 @@ export function exhibitionMap(bay,close,action,svg){
   return `<section class="panel directory">${close}
     <div class="caps">Grand promenade &nbsp; · &nbsp; 96 m</div><h2>Galleries</h2>
     <p>Walk through all six halls or choose a starting point. Open a painting to collect it.</p>
-    <div class="wingGrid">${cards}</div><div class="mapfoot">${action('lobby','Marina Bay lobby','secondary')}
+    ${special}<div class="wingGrid">${cards}</div><div class="mapfoot">${action('lobby','Marina Bay lobby','secondary')}
     <span>${found.size} of 48 works seen</span>${action('tour','Walk the halls '+svg('arrow'))}</div>
   </section>`;
 }

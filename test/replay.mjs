@@ -8,7 +8,7 @@ const browser=await chromium.launch({
   headless:true,
   ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})
 });
-const game=new URL('../dist/Paperlight.html',import.meta.url).href;
+const game=new URL('../dist/Paperlight.html',import.meta.url).href+'#lobby';
 
 // Save the sheet alone. The moving pencil and hand are on a separate canvas.
 const remember=sheet=>sheet.evaluateHandle(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data);

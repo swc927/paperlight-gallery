@@ -1,0 +1,94 @@
+/* Brass controls for the collector's theatre */
+#salonBar{position:absolute;top:calc(var(--space)*.8 + 70px + env(safe-area-inset-top));left:var(--space);display:grid;gap:7px;justify-items:start}
+#salonBar>div,#salonBar .ticket,.invitation{background:linear-gradient(125deg,#301f30ee,#161a30ed);border:1px solid #e7bc79a6;border-radius:24px;box-shadow:0 3px 15px #18031847;color:#fff3d6}
+#salonBar>div{display:flex;overflow:hidden;pointer-events:auto}
+#salonBar div button{min-height:37px;padding:0 13px;background:none;color:inherit;box-shadow:none;border:none;border-radius:0;font-size:13px}
+#salonBar div button+button{border-left:1px solid #ffcf7a40}
+#salonBar .ticket:hover,#salonBar div button:hover,#salonBar button:focus-visible,.invitation:hover{background:#593240;transform:none;color:white;outline-offset:-3px}
+#salonBar [data-trip=list],#salonBar .ticket svg,.invitation svg{color:#ffd191}
+#salonBar div.hanging button{font-size:12px;min-height:32px;padding:0 10px}
+.frameText{display:flex;align-items:center;gap:6px;border-inline:1px solid #ffcf7a40;padding:0 9px;font-size:12px;font-weight:850}
+#salonBar .hanging svg{width:16px}
+.hanging button:first-child svg,.pager button:first-child svg{transform:rotate(180deg)}
+.invitation{width:100%;min-height:45px;margin:12px 0 0;padding:7px 18px;justify-content:flex-start}
+.invitation span{margin-left:auto;color:#fed39a;white-space:nowrap}
+.invitation strong{font-weight:900}
+.invitation+.wingGrid{margin-top:11px}
+.folio,.collector{background:linear-gradient(135deg,#302034 0%,#181629 40%,#11192c 100%);border-color:#d3a260;color:#fff3dc;box-shadow:0 15px 90px #110516cf}
+.folio .x,.collector .x,.printZoom .x{background:#fff0ce;color:#281834}
+.folio .caps,.collector .caps{color:#efc588;letter-spacing:.2em}
+.folio{display:flex;flex-direction:column;width:min(1100px,95vw);max-height:90dvh;overflow:hidden;padding:0}
+.folioHead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:24px 64px 18px 26px}
+.folio h2,.collector h2{letter-spacing:-.02em}
+.folio h2{margin-bottom:0}
+.findPrint{position:relative;min-width:min(300px,40vw)}
+.findPrint input{font:700 16px Nunito;width:100%;padding:11px 79px 11px 17px;background:#fff1d915;color:#fff8ec;border:1px solid #e4bd815e;border-radius:32px;user-select:text}
+.findPrint input:focus{outline:2px solid #ffbc6e}
+.findPrint input::placeholder{color:#e4d5d0}
+.findPrint span{position:absolute;right:15px;top:50%;transform:translateY(-50%);color:#f6cf87;font-size:13px;pointer-events:none}
+.shelves{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));padding:6px 25px 25px;gap:17px 12px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#c69c66 transparent;align-content:start}
+.shelves .mini{display:block;min-height:0;min-width:0;color:#ffdea4;gap:5px;background:none;border:none;padding:0;box-shadow:none;border-radius:10px;font-variant-numeric:tabular-nums}
+.mini img{margin-bottom:5px;width:100%;aspect-ratio:1;object-fit:contain;border:2px solid #f6d09055;border-radius:10px;background:#080e1d;display:block}
+.mini:hover img{border-color:#ffcf7a}
+.shelves p{color:#ffe3bc;grid-column:1/-1}
+.collector{display:grid;width:min(1090px,96vw);grid-template-columns:1.26fr 1fr;align-items:center;gap:25px;padding:21px 32px 21px 21px}
+.plaqueImage{padding:0;overflow:hidden;border:2px solid #ebc17b;border-radius:13px;background:#120f21;cursor:zoom-in}
+.plaqueImage img{display:block;object-fit:contain;width:100%;max-height:80dvh}
+.plaqueImage:hover{transform:none;background:#161229}
+.labelText{min-width:0;overflow-wrap:anywhere;padding:22px 0 9px}
+.labelText .caps{padding-right:28px}
+.labelText dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:18px 0 22px}
+.labelText dl>div{padding-top:9px;border-top:1px solid #fbe2be33}
+.labelText dt{font-size:12px;font-weight:750;color:#efc685}
+.labelText dd{margin:3px 0 0;font-size:14px;font-weight:900;line-height:1.2}
+.labelText button{font-size:14px;min-height:40px}
+.labelText .primary{color:#2a1726;background:#ffdb96;border-color:#ffdfad}
+.labelText button:not(.primary){background:none;color:#ffe6bd;border-color:#e3bf8355;box-shadow:none}
+.printActions,.pager{display:flex;gap:10px;flex-wrap:wrap}
+.pager{margin-top:14px;align-items:center}
+.pager button{padding:0 11px}
+#overlay.printZoom{cursor:zoom-out;background:#100d1aed}
+.fullPrint{max-width:97vw;max-height:96dvh;object-fit:contain;display:block}
+@media(max-width:810px){
+ #salonBar{top:calc(81px + env(safe-area-inset-top))}
+ .collector{gap:16px;padding:16px}
+ .labelText dl{gap:8px}.labelText h2{font-size:28px}
+ .labelText button{font-size:13px;padding:7px 11px}
+ .labelText dd{font-size:12px}
+}
+@media(max-width:670px),(max-height:600px){
+ #salonBar{top:calc(60px + env(safe-area-inset-top));left:12px;gap:5px}
+ #salonBar div button,#salonBar .ticket{font-size:11px;min-height:32px;padding:0 10px}
+ #salonBar .hanging button{min-height:30px!important;font-size:11px!important}
+ .invitation{margin-top:6px;padding:4px 10px;font-size:12px;min-height:35px;gap:6px}
+ .invitation span{font-size:11px}
+ .invitation svg{width:16px}
+ .folio{padding:0;max-height:94dvh}
+ .folioHead{margin:15px 52px 10px 15px}
+ .folioHead .caps{font-size:9px}
+ .folioHead h2{font-size:27px}
+ .shelves{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));padding:6px 14px 15px;gap:10px 7px}
+ .shelves .mini{font-size:12px}
+ .findPrint input{padding-block:7px}
+}
+@media(max-width:670px) and (orientation:portrait){
+ .folioHead{display:grid;gap:9px;margin-right:15px}
+ .collector{display:block;padding:12px}
+ .plaqueImage{width:min(100%,43dvh);margin:0 auto;display:flex}
+ .labelText{padding:14px 4px 0}.labelText h2{margin:6px 0}
+ .labelText dl{margin:12px 0;gap:6px 10px}
+ .labelText dl>div{padding-top:5px}
+ .labelText dt{font-size:11px}.labelText dd{margin-top:0}
+ .pager,.printActions{justify-content:center;gap:8px}.pager{margin-top:8px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .collector{align-items:start}
+ .plaqueImage{position:sticky;top:0}
+ .labelText{padding:4px 0}
+ .labelText h2{font-size:23px;margin:4px 0}
+ .labelText dl{gap:4px 9px;margin:8px 0}
+ .labelText dl>div{padding-top:4px}
+ .labelText dt,.labelText dd{font-size:11px}
+ .labelText button{min-height:34px}
+ .pager{margin-top:7px}
+}

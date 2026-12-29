@@ -7,7 +7,7 @@ import {chromium} from 'playwright';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const output=join(root,'test-results');
-const game=pathToFileURL(join(root,'dist','Paperlight.html')).href;
+const game=pathToFileURL(join(root,'dist','Paperlight.html')).href+'#lobby';
 const names=['Rin','Kai','Yuna','Haru','Sora','Rei'];
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({

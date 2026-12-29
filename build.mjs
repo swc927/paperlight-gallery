@@ -1,11 +1,14 @@
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
+import {collectorInput,packPrints} from './collector-input.mjs';
 import {build} from 'esbuild';
 const text = path=>read(path,'utf8');
 const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
+const arg=process.argv.indexOf('--collection');
+const prints=collectorInput(arg<0?'':text(process.argv[arg+1]));
 const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
 const result=await build({entryPoints:['src/main.js'],bundle:true,minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
-const css=(text('src/style.css')+'\n'+text('src/drawing.css'))
+const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css'))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
 const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
@@ -14,6 +17,7 @@ const tracks=Array.from({length:6},(_,i)=>read('voice/'+i+'.mp3').toString('base
 const cues=JSON.parse(text('voice/timing.json'));
 const doc=text('src/index.html').replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
+.replace('PRIVATE_PRINTS',()=>packPrints(prints))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
 mkdirSync('dist',{recursive:true});

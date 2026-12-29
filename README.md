@@ -16,6 +16,7 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | Studio portrait | P, then 1–6, drag and scroll. L changes lighting, R recentres | Portrait icon, then arrows, drag and Zoom |
 | Open sketchbook | B | Book |
 | Galleries | G, then choose any hall. Walk through the arches | Galleries |
+| Collector’s theatre | J to enter, J again for the catalogue. Use [ and ] to change the large frames | Jay Chou, then the collection name |
 | Scenes | C, then left or right to change scene | Scenes, then Previous or Next |
 | Toggle voices | M | Speaker |
 | Help and reset | H for help, Home to return to the entrance | Question mark, then Return to entrance |
@@ -24,9 +25,19 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 
 Choose **Pencil study** to see the graphite portrait. Select **Bring … to life** to take control of the artist as they step into the room. Find all six portraits and open **Sketchbook → Group photo** to download a PNG of the cast.
 
+## Collector’s theatre
+
+The personal edition opens inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. There is no celebrity performance or commercial music.
+
+1. Choose **Full wall** for the complete collection. Click a print to read its details and choose **Enlarge** to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
+2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
+3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
+
+The personal collection is a static offline exhibition. Only the supplied series appears in the theatre. Personal prints open as stills with catalogue details. The 60 original Paperlight works have pencil lessons. The local edition contains the display label, print images and metadata, so keep that file private.
+
 ## Drawing replay
 
-Click a framed artwork, use E beside a picture or choose a portrait from the sketchbook. A 52-second drawing demonstration starts on blank paper. All 60 artworks have a replay, including six separate graphite studies. The four duplicate study frames use the matching replay. Only finished images were available, so the hand demonstrates a reconstructed process. The outlines come from the particular image, while the later shading and pigment passes use its texture.
+Click a framed artwork, use E beside a picture or choose a portrait from the sketchbook. A 52-second drawing demonstration starts on blank paper. All 60 Paperlight artworks have a replay, including six separate graphite studies. The four duplicate study frames use the matching replay. Only finished images were available, so the hand demonstrates a reconstructed process. The outlines come from the particular image, while the later shading and pigment passes use its texture.
 
 1. Use **Guides**, **Outline**, **Details**, **Shading**, **Colour** and **Finish** to play just one step. Graphite and black-and-white manga use **Contrast** in place of **Colour**.
 2. Pause, drag the timeline or choose a speed from 0.25× to 4×. Toggle the hand to check the drawing underneath. **View final** skips to the original. The circular arrow restarts from blank paper.
@@ -60,9 +71,12 @@ npm run smoke
 npm run living
 npm run replay
 npm run collection
+npm run salon
 ```
 
-The build writes `dist/Paperlight.html`. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`. That command reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+
+Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 
 The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
 

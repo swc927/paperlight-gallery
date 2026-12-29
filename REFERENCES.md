@@ -22,3 +22,7 @@ The offline file includes the Three.js MIT licence and the SIL Open Font License
 ## Drawing demonstrations
 
 The replay planner uses the original Paperlight images directly. Page landmarks and guide lines were placed by visually inspecting the portraits and atlas crops. The hand and pencil are original Canvas paths. Each reconstruction draws a different set of contours and follows a local pattern of hatching strokes. Later passes place image-derived textures under the moving pencil. Neither the source illustrations nor the reference video supplied recorded strokes for these artworks. The playback illustrates one possible order.
+
+## Collector’s theatre
+
+[Stage design for Jay Chou’s world tour](https://artjoey.com/en/jaychou.htm) and [a Singapore concert report](https://www.citynews.sg/2010/08/01/its-chou-time/) informed the spotlight and piano motif. Three.js geometry and procedural drawings create the interior. No stage footage, recorded music, celebrity model or promotional artwork is bundled. The optional owner-supplied catalogue remains local and separate from the game’s original art.
