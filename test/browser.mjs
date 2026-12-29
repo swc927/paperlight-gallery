@@ -43,6 +43,87 @@ async function checkStudy(page){
   assert.ok(drawing.x>=holder.x-1&&drawing.x+drawing.width<=holder.x+holder.width+1);
   assert.ok(drawing.y>=holder.y-1&&drawing.y+drawing.height<=holder.y+holder.height+1);
 }
+async function inView(page,control,label){
+  const {width,height}=page.viewportSize();
+  const box=await control.boundingBox();
+  assert.ok(box && box.width>0 && box.height>0 && box.x>=-1 && box.y>=-1 &&
+    box.x+box.width<=width+1 && box.y+box.height<=height+1,
+    label+' should be reachable at '+width+' × '+height);
+  return box;
+}
+async function portrait(page,mobile=false){
+  const prefix=mobile?'portrait-mobile':'portrait-desktop';
+  const activate=(el,options)=>mobile?el.tap(options):el.click(options);
+  const press=id=>activate(cmd(page,id));
+  const editor=page.locator('#overlay.portrait');
+  const subject=async i=>{
+    assert.match(await editor.innerText(),new RegExp(names[i],'i'),'Expected portrait of '+names[i]);
+  };
+  await inView(page,page.locator('#portrait'),'Open portrait');
+  if(mobile){
+    await page.locator('#cast button').nth(4).tap();
+    await page.locator('#portrait').tap();
+  }else{
+    await page.keyboard.press('p');
+  }
+  await editor.waitFor();
+  if(!mobile){
+    for(const i of [0,1,2,3,4,5,4]){
+      await page.keyboard.press(String(i+1));
+      await subject(i);
+    }
+  }
+  await subject(4);
+  for(const id of ['prev','next','light','outfit','save']){
+    await inView(page,cmd(page,id),'Portrait '+id);
+  }
+  await press('prev');
+  await subject(3);
+  await press('next');
+  await subject(4);
+  await press('outfit');
+  await press('light');
+  const lens=editor.locator('input[type=range]#lens');
+  const box=await inView(page,lens,'Portrait lens');
+  const initial=await lens.inputValue();
+  const min=Number(await lens.getAttribute('min')??0);
+  const max=Number(await lens.getAttribute('max')??100);
+  const target=Number(initial)<(min+max)/2 ? 0.7 : 0.3;
+  await activate(lens,{position:{x:box.width*target,y:box.height/2}});
+  assert.notEqual(await lens.inputValue(),initial,'Lens adjustment should change the range value');
+
+  const {width,height}=page.viewportSize();
+  const x=Math.round(width*.4),y=Math.round(height*.46);
+  const distance=Math.min(130,Math.round(width*.27));
+  // Check that the overlay passes orbit gestures through to the scene.
+  await activate(page.locator('#world'),{position:{x,y},trial:true});
+  if(mobile){
+    const session=await page.context().newCDPSession(page);
+    const touch=(type,dx)=>session.send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'?[]:[{x:x+dx,y}],
+    });
+    await touch('touchStart',0);
+    try { await touch('touchMove',distance) } finally { await touch('touchEnd',0) }
+    await session.detach();
+  }else{
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    try { await page.mouse.move(x+distance,y,{steps:6}) } finally { await page.mouse.up() }
+  }
+  await subject(4);
+  await page.screenshot({path:join(output,prefix+'-controls.png')});
+  const [download]=await Promise.all([page.waitForEvent('download'),press('save')]);
+  assert.match(download.suggestedFilename(),/Sora.*\.png$/i);
+  const path=join(output,prefix+'.png');
+  await download.saveAs(path);
+  const image=await readFile(path);
+  assert.equal(image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.ok(image.length>30000 && image.readUInt32BE(16)>=300 && image.readUInt32BE(20)>=300);
+  await page.keyboard.press('Escape');
+  await editor.waitFor({state:'hidden'});
+  await page.locator('#hud').waitFor();
+  console.log('PASS '+prefix+' navigation, outfit and lighting controls, lens, orbit gesture, export and exit');
+}
 async function desktop(){
   const page=await load();
   const key=k=>page.keyboard.press(k);
@@ -134,6 +215,7 @@ async function desktop(){
   await cmd(page,'close').click();
   await page.locator('#hud').waitFor();
   console.log('PASS all six artworks and stamps, pencil and colour zoom, emergence, and PNG download');
+  await portrait(page);
   await page.close();
 }
 async function mobile(){
@@ -141,9 +223,7 @@ async function mobile(){
   const pad=page.locator('#pad');
   await pad.waitFor();
   for(const button of await page.locator('#cast button,#journal,#view,#voice,#help').all()){
-    const box=await button.boundingBox();
-    assert.ok(box && box.x>=0 && box.y>=0 && box.x+box.width<=390 && box.y+box.height<=844,
-      'Mobile control should be reachable: '+await button.getAttribute('title'));
+    await inView(page,button,await button.getAttribute('title'));
   }
   await page.screenshot({path:join(output,'mobile.png')});
   const {x,y,width,height}=await pad.boundingBox();
@@ -174,12 +254,13 @@ async function mobile(){
   await page.locator('.print').tap();
   await page.locator('.zoom .study').tap();
   await page.locator('.print .study').waitFor();
-      await checkStudy(page);
+  await checkStudy(page);
   await cmd(page,'close').tap();
   await page.locator('#help').tap();
   await cmd(page,'home').tap();
   await pad.waitFor();
   console.log('PASS 390 × 844 touch stick, chat, character, view, sketchbook, study, and return to entrance');
+  await portrait(page,true);
   await page.close();
 }
 try {

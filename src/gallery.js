@@ -90,13 +90,6 @@ function parquet(){
       ctx.moveTo(2.95-a,0);ctx.lineTo(2.95,.044);ctx.lineTo(2.95+a,0);ctx.lineTo(2.95,-.044);ctx.fill();
     }
     ctx.restore();
-    // Afternoon shafts projected by the window, with dark mullion shadows.
-    ctx.save();ctx.translate(1015,0);ctx.transform(1,0,-.36,1,0,0);
-    for(let k=-2;k<=2;k++){
-      ctx.fillStyle=gradient(ctx,['#ffefd693','#ffe79991','#fff69700'],1630);
-      ctx.fillRect(k*154-70,0,137,1630);
-    }
-    ctx.restore();
     for(let k=0;k<100;k++) {
       ctx.save();ctx.translate(random()*600+355,random()*625);ctx.rotate(random()*tau);
       ctx.fillStyle=['#ffa6a0','#ffd8c5','#ffedd7'][k%3];ctx.beginPath();ctx.ellipse(0,0,9,5,0,0,tau);ctx.fill();ctx.restore();
@@ -106,22 +99,144 @@ function parquet(){
     ctx.fillStyle=edge;ctx.fillRect(0,0,w,h);
   });
 }
-function floor(scene){
+// The light camera sees the actual arch and plants. Its orthographic image
+// projects along the setting sun onto the parquet. Dynamic silhouettes share
+// the characters' articulated vertex shader but skip the costly colour pass.
+function sunMask(arch,planters){
+  const eye=new T.OrthographicCamera(-2.7,2.7,2.7,-2.7,.1,30);
+  const centre=new T.Vector3(0,2.55,-Z);
+  eye.position.copy(centre).addScaledVector(new T.Vector3(.17,.355,-1),8);
+  eye.lookAt(centre);
+  eye.updateMatrixWorld();
+  const matrix=new T.Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
+  const size=512, makeTarget=()=>new T.WebGLRenderTarget(size,size,{
+    depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  });
+  const fixed=makeTarget(), moving=makeTarget();
+  const still=new T.Scene(), live=new T.Scene();
+  still.background=new T.Color(0xffffff);
+  live.background=new T.Color(0xffffff);
+  const black=new T.MeshBasicMaterial({color:0x000000,side:T.DoubleSide,depthTest:false});
+  still.add(new T.Mesh(arch,black));
+  for(const p of planters){
+    p.updateWorldMatrix(true,true);
+    p.traverse(m=>{
+      if(!m.isMesh)return;
+      const copy=new T.Mesh(m.geometry,black);
+      copy.matrixAutoUpdate=false;
+      copy.matrix.copy(m.matrixWorld);
+      still.add(copy);
+    });
+  }
+  const pairs=[];
+  function setCasters(actors){
+    for(const {copy} of pairs){live.remove(copy);copy.material.dispose()}
+    pairs.length=0;
+    for(const {root} of actors){
+      const m=root.children.find(mesh=>mesh.isMesh&&mesh.geometry.getAttribute('rig')&&mesh.material.side!==T.BackSide);
+      if(!m)continue;
+      const mat=new T.ShaderMaterial({
+        uniforms:m.material.uniforms,defines:m.material.defines,
+        vertexShader:m.material.vertexShader,
+        fragmentShader:'void main(){gl_FragColor=vec4(0.,0.,0.,1.);}',
+        depthTest:false
+      });
+      const copy=new T.Mesh(m.geometry,mat);
+      copy.matrixAutoUpdate=false;
+      live.add(copy);pairs.push({m,root,copy});
+    }
+  }
+  let baked=false;
+  function render(renderer){
+    const previous=renderer.getRenderTarget();
+    if(!baked){
+      renderer.setRenderTarget(fixed);renderer.render(still,eye);
+      baked=true;
+    }
+    for(const {m,root,copy} of pairs){
+      copy.visible=root.visible&&m.visible;
+      copy.matrix.copy(m.matrixWorld);copy.matrixWorldNeedsUpdate=true;
+    }
+    renderer.setRenderTarget(moving);renderer.render(live,eye);
+    renderer.setRenderTarget(previous);
+  }
+  return {fixed,moving,render,matrix,setCasters};
+}
+function floor(scene,sun){
   const original=Reflector.ReflectorShader;
-  const custom={...original,uniforms:{...original.uniforms,planks:{value:null}},
-    vertexShader:'varying vec2 boardUV;\n'+original.vertexShader.replace('vUv =','boardUV = uv; vUv ='),
-    fragmentShader:'uniform sampler2D planks; varying vec2 boardUV;\n'+original.fragmentShader.replace('gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',`
-      vec3 plank = texture2D(planks,boardUV).rgb;
-      vec2 coords=vUv.xy/vUv.w;
-      vec3 light = base.rgb*.28;
-      for (int i=0; i<8; i++){
-        float theta=float(i)*2.399;
-        vec2 offset=vec2(sin(theta)*.003,cos(theta)*.015)*(0.32+float(i)*.13);
-        light += texture2D(tDiffuse,coords + offset).rgb*.09;
-      }
-      gl_FragColor=vec4(plank*.84 + light*vec3(.24,.207,.185),1.);`)};
-  const reflector=new Reflector(new T.PlaneGeometry(X*2,Z*2),{textureWidth:480,textureHeight:288,clipBias:.002,shader:custom,multisample:0});
-  reflector.material.uniforms.planks.value=parquet();
+  const custom={...original,uniforms:{...original.uniforms,planks:{value:null},
+      staticShade:{value:null},figureShade:{value:null},solar:{value:null},reflecting:{value:true}},
+    vertexShader:`
+      uniform mat4 textureMatrix;
+      varying vec2 boardUV;
+      varying vec3 ground;
+      varying vec4 vUv;
+      void main(){
+        boardUV=uv;
+        ground=(modelMatrix*vec4(position,1.)).xyz;
+        vUv=textureMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D tDiffuse,planks,staticShade,figureShade;
+      uniform mat4 solar;
+      uniform bool reflecting;
+      varying vec2 boardUV;
+      varying vec3 ground;
+      varying vec4 vUv;
+      void main(){
+        vec3 plank=texture2D(planks,boardUV).rgb;
+        if(!reflecting){
+          gl_FragColor=vec4(plank,1.);
+          #include <colorspace_fragment>
+          return;
+        }
+        vec3 viewDir=normalize(cameraPosition-ground);
+        float angle=clamp(viewDir.y,0.,1.);
+        float fresnel=pow(1.-angle,3.);
+        vec2 arch=ground.xy+vec2(.17,.355)*(ground.z+6.35);
+        float span=length(vec2(arch.x,max(0.,arch.y-3.26)));
+        float aperture=(1.-smoothstep(1.67,1.81,span))*smoothstep(.31,.42,arch.y);
+        vec2 shadowUV=.5+.5*(solar*vec4(ground,1.)).xy;
+        float room=textureLod(staticShade,shadowUV,1.5+.145*(ground.z+6.35)).r;
+        float caster=textureLod(figureShade,shadowUV,1.6).r;
+        float sun=aperture*room*caster;
+        float warmth=aperture*textureLod(staticShade,shadowUV,4.65).r;
+        vec2 coords=vUv.xy/vUv.w;
+        float v=dot(plank,vec3(.35,.55,.1));
+        float rough=.7+.65*v;
+        vec2 radius=vec2(.0028,.010)*rough;
+        vec3 bounce=texture2D(tDiffuse,coords).rgb*.24;
+        for (int i=0; i<8; i++){
+          float theta=float(i)*2.399;
+          vec2 offset=vec2(sin(theta),cos(theta))*radius*(.36+float(i)*.145);
+          bounce+=texture2D(tDiffuse,coords+offset).rgb*.095;
+        }
+        float reflectivity=.108+fresnel*.60;
+        float caustic=pow(max(0.,dot(reflect(-viewDir,vec3(0.,1.,0.)),
+                                    normalize(vec3(.17,.355,-1.)))),48.);
+        vec3 wood=plank*(vec3(.79,.747,.835)+(.23*warmth+sun)*vec3(1.22,.80,.37));
+        wood+=vec3(.13,.057,.012)*sun;
+        vec3 coat=bounce*vec3(1.13,1.,.94);
+        vec3 surface=mix(wood,coat,reflectivity)+vec3(.22,.13,.048)*caustic*(sun+.33*warmth);
+        gl_FragColor=vec4(surface,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`};
+  const reflector=new Reflector(new T.PlaneGeometry(X*2,Z*2),{
+    textureWidth:704,textureHeight:432,clipBias:.002,shader:custom,multisample:0
+  });
+  const uniforms=reflector.material.uniforms;
+  uniforms.planks.value=parquet();
+  uniforms.staticShade.value=sun.fixed.texture;
+  uniforms.figureShade.value=sun.moving.texture;
+  uniforms.solar.value=sun.matrix;
+  const renderMirror=reflector.onBeforeRender;
+  reflector.onBeforeRender=function(renderer,...rest){
+    if(!uniforms.reflecting.value)return;
+    sun.render(renderer);
+    renderMirror.call(this,renderer,...rest);
+  };
   reflector.rotation.x=-pi/2;scene.add(reflector);
   return reflector;
 }
@@ -134,6 +249,68 @@ function tagMap(i){
     c.font='bold 20px sans-serif';c.fillStyle='#f0c58b';c.fillText(names[i].toUpperCase().split('').join(' '),108,91);
   });
 }
+// Bake the contact and cast shadows in wall coordinates so the drawings
+// and their hit surfaces stay unchanged, including when one comes to life.
+function wallFinish(plaster,width,frames){
+  return canvas(768,768,(c,w,h)=>{
+    c.drawImage(plaster.image,0,0,w,h);
+    const px=w/width, py=h/H;
+    function shade(x,y,dx,dy,blur,offset,colour){
+      c.save();
+      c.fillStyle='#553137';
+      c.shadowColor=colour;
+      c.shadowBlur=blur*py;c.shadowOffsetY=offset*py;
+      c.fillRect((x-dx/2)*px+w/2,h-(y+dy/2)*py,dx*px,dy*py);
+      c.restore();
+    }
+    for(const {mesh,sketch} of frames){
+      const {x,y}=mesh.position,{width:w0,height:h0}=mesh.geometry.parameters;
+      if(!sketch){
+        const high=y+h0/2;
+        c.save();
+        c.translate(w/2+x*px,h-(high+.18)*py);
+        c.scale(px,py*.68);
+        c.globalCompositeOperation='screen';
+        radial(c,0,0,1.84,'#ffeab7ed','#ffd78500');
+        radial(c,0,0,.82,'#fffbd7eb','#ffcea600');
+        c.restore();
+        shade(x,high+.38,.046,.084,.10,.061,'#4c172ea1');
+        shade(x,y-h0/2-.34,.816,.181,.03,.018,'#3a1226bb');
+      }
+      const rim=sketch?.251:.331;
+      shade(x,y,w0+rim,h0+rim,.23,.068,'#541a30a2');
+      shade(x,y,w0+rim,h0+rim,.047,.024,'#2f0c26bf');
+    }
+    const dark=gradient(c,['#422033c0','#42203300','#42203300','#42203300','#42203300','#42203300','#422033a8'],h);
+    c.fillStyle=dark;c.fillRect(0,0,w,h);
+  });
+}
+// Trace the bright arch in the glass. An analytic reflection avoids an
+// extra scene pass per print and leaves the art texture available to the UI.
+function glaze(material){
+  const terms='varying vec3 glassPoint,glassNormal;\n';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=terms+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      glassPoint=(modelMatrix*vec4(position,1.)).xyz;
+      glassNormal=normalize(mat3(modelMatrix)*normal);
+    `);
+    shader.fragmentShader=terms+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 v=normalize(cameraPosition-glassPoint);
+      vec3 r=reflect(-v,glassNormal);
+      float fresnel=pow(1.-clamp(dot(v,glassNormal),0.,1.),4.);
+      vec2 p=glassPoint.xy+r.xy*((-6.35-glassPoint.z)/min(-.001,r.z));
+      float d=length(vec2(p.x,max(0.,p.y-3.26)));
+      float arch=(1.-smoothstep(1.61,1.82,d))*smoothstep(.3,.5,p.y)*step(r.z,-.001);
+      float bars=min(abs(abs(p.x)-.71),abs(abs(p.x)-1.42));
+      float grid=min(abs(p.y-3.26),min(abs(p.y-1.08),mix(bars,1.,step(3.26,p.y))));
+      arch*=.36+.64*smoothstep(.012,.105,grid);
+      outgoingLight+=vec3(1.,.81,.73)*((.033+.12*fresnel)*arch+.055*fresnel);
+      #include <opaque_fragment>
+    `);
+  };
+}
+
 function display(g,map,i,x,y,w,sketch,frames){
   const h=sketch?w:w*1.5;
   const t=sketch?.08:.12;
@@ -141,6 +318,7 @@ function display(g,map,i,x,y,w,sketch,frames){
     box(g,w+t*2+a*2,h+t*2+a*2,b,x,y,z,c);
   }
   const canvasMesh=picture(g,map,w,h,x,y,.139);
+  glaze(canvasMesh.material);
   canvasMesh.userData={i,sketch};
   const point=canvasMesh.getWorldPosition(new T.Vector3());
   const normal=canvasMesh.getWorldDirection(new T.Vector3());
@@ -148,9 +326,15 @@ function display(g,map,i,x,y,w,sketch,frames){
   if(!sketch) {
     picture(g,tagMap(i),.84,.194,x,y-h/2-.34,.05);
     // Brass picture light and bracket.
-    box(g,.05,.105,.46,x,y+h/2+.38,.22,wood);
-    box(g,1.29,.07,.12,x,y+h/2+.35,.43,gold);
-    box(g,1.25,.022,.084,x,y+h/2+.307,.43,0xfffadc);
+    const lamp=y+h/2+.35;
+    solid(g,new T.CylinderGeometry(.088,.088,.057,28),x,lamp+.03,.024,wood,0,pi/2);
+    solid(g,new T.CylinderGeometry(.027,.027,.39,12),x,lamp+.03,.235,gold,0,pi/2);
+    solid(g,new T.CylinderGeometry(.064,.064,1.29,20),x,lamp,.43,gold,pi/2);
+    for(const end of [-1,1]){
+      solid(g,new T.CylinderGeometry(.068,.068,.026,20),x+end*.63,lamp,.43,wood,pi/2);
+    }
+    const beam=picture(g,null,1.225,.07,x,lamp-.065,.43,{color:0xfff8c5});
+    beam.rotation.x=pi/2;
     for(const side of [-1,1]){
       box(g,.012,3.76,.015,x+side*(w*.36),2.96,.02,redwood);
     }
@@ -193,7 +377,8 @@ export async function makeRoom(scene) {
   const maps=await Promise.all(art.map(url=>loader.loadAsync(url)));
   for(const map of maps){map.colorSpace=T.SRGBColorSpace;map.anisotropy=6}
   const wall=stone();
-  const frames=[], cranes=[];
+  const frames=[], cranes=[],planters=[],walls=[];
+  let arch;
   const sketchMaps=names.map((_,i)=>{
     const map=maps[7].clone();map.repeat.set(.328,.49);map.offset.set((i%3)/3+.003,.505-Math.floor(i/3)*.5);map.needsUpdate=true;return map;
   });
@@ -205,8 +390,8 @@ export async function makeRoom(scene) {
   function section(x,z,angle,w,mode){
     const g=new T.Group();
     g.rotation.y=angle;g.position.set(x,0,z);scene.add(g);
-    if(mode==='view')windowArch(g);
-    else picture(g,wall,w+.02,H,0,H/2,0);
+    if(mode==='view'){windowArch(g);arch=mergeGeometries(staticParts,false)}
+    else walls.push(picture(g,wall,w+.02,H,0,H/2,0));
     for(const [y,h,depth,col] of [[.09,.18,.11,wood],[.18,.035,.12,gold],[.27,.138,.051,redwood],[.355,.033,.09,wood],[.38,.024,.09,gold],[H-.29,.23,.1,redwood],[H-.42,.068,.13,wood],[H-.46,.03,.131,gold],[H-.12,.14,.27,wood],[H-.225,.025,.22,0xffe6ac]]){
       box(g,w+.065,h,depth,0,y,depth/3,col);
     }
@@ -244,6 +429,10 @@ export async function makeRoom(scene) {
   section(-u,-v,pi/4,k,0);section(u,-v,-pi/4,k,1);
   section(-u,v,3*pi/4,k,3);section(u,v,-3*pi/4,k,4);
   section(-X,0,pi/2,6.2,2);section(X,0,-pi/2,6.2,5);
+  for(const panel of walls){
+    const prints=frames.filter(f=>f.mesh.parent===panel.parent);
+    panel.material.map=wallFinish(wall,panel.geometry.parameters.width,prints);
+  }
   // A continuous panorama behind the arch. Carry the skyline on the left of
   // the painted bay around to its right. Let the distant sky dissolve at the zenith.
   const vista=new T.Mesh(new T.SphereGeometry(45,56,32),new T.ShaderMaterial({
@@ -301,9 +490,11 @@ export async function makeRoom(scene) {
     p.position.set(x,0,z);p.rotation.y=i*.81;
     if(i===0)p.rotation.z=.073;
     p.scale.setScalar(i===0?.81:i===1?1.32:1.07);scene.add(p);
+    if(i<2)planters.push(p);
     shadow(x,z,r*4,r*3.8);shadow(x,z,r*2.2,r*1.8);
   });
-  const reflector=floor(scene);
+  const sun=sunMask(arch,planters);
+  const reflector=floor(scene,sun);
   const dust=new T.InstancedMesh(new T.SphereGeometry(1,5,3),new T.MeshBasicMaterial({color:0xfff8d5}),110);
   const petal=new T.InstancedMesh(new T.SphereGeometry(1,6,4),new T.MeshBasicMaterial({color:0xffadbb}),60);
   const dummy=new T.Object3D();
@@ -322,5 +513,6 @@ export async function makeRoom(scene) {
       }
     });dust.instanceMatrix.needsUpdate=petal.instanceMatrix.needsUpdate=true;
   }
-  return {frames,shadow,step,reflector};
+  function setReflections(active){reflector.material.uniforms.reflecting.value=active}
+  return {frames,shadow,step,reflector,setCasters:sun.setCasters,setReflections};
 }

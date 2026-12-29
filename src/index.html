@@ -10,6 +10,7 @@
 <body>
 <svg aria-hidden="true" style="display:none"><defs>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5c-3-1-7-1-10 1zM12 6v14"/></symbol>
+<symbol id="artist" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="10" r="3.1"/><path d="M6.8 17.6c.8-5.2 9.6-5.2 10.4 0"/></symbol>
 <symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v10H2V9q0-2 1-2z"/><circle cx="12" cy="13" r="4"/></symbol>
 <symbol id="question" viewBox="0 0 24 24"><path d="M8 8a4.2 4.2 0 1 1 6 3.7c-2 1-2 2-2 3.3M12 19h.01" stroke-width="2.5"/></symbol>
 <symbol id="silent" viewBox="0 0 24 24"><path d="M11.5 4v16L6 15H2V9h4zM16 10l5 5m-5 0 5-5"/></symbol>
@@ -26,6 +27,7 @@
 <div id="hud">
   <header><svg class="logo"><use href="#cranelogo"/></svg><div><h1>Paperlight</h1><small>MARINA BAY GALLERY</small></div></header>
   <nav>
+    <button id="portrait" aria-label="Portrait" title="Portrait (P)"><svg><use href="#artist"/></svg><span>Portrait</span></button>
     <button id="journal" title="Sketchbook (B)"><svg><use href="#book"/></svg><span>Sketchbook</span><b id="count">0 / 6</b></button>
     <button id="voice" class="round" title="Turn on voices (M)" aria-label="Turn on voices" aria-pressed="false"><svg><use href="#silent"/></svg></button>
     <button id="help" title="How to play (H)" aria-label="How to play" class="round"><svg><use href="#question"/></svg></button>

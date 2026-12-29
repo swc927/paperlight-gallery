@@ -1,0 +1,110 @@
+import * as T from 'three';
+import {clamp,names} from './world.js';
+
+// Capture the room without actors. The direction sampled on each curved
+// surface changes every frame, but the room only needs recapturing on cuts.
+export function makeStudio(scene,room,renderer){
+  const cube=new T.WebGLCubeRenderTarget(256);
+  const probe=new T.CubeCamera(.04,85,cube);
+  const stage=new T.Scene(), back=new T.WebGLRenderTarget(512,320);
+  const size=new T.Vector2();
+  const blur=new T.ShaderMaterial({
+    depthWrite:false,depthTest:false,
+    uniforms:{photo:{value:back.texture},radius:{value:new T.Vector2()}},
+    vertexShader:`varying vec2 vUv;
+      void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform sampler2D photo;
+      uniform vec2 radius;
+      varying vec2 vUv;
+      void main(){
+        vec3 sum=vec3(0.);
+        // Aperture samples distributed along a golden angle spiral.
+        for(int i=0;i<21;i++){
+          float index=float(i)+.5;
+          float angle=index*2.399963;
+          vec2 dp=vec2(cos(angle),sin(angle))*sqrt(index/21.)*radius;
+          sum+=texture2D(photo,vUv+dp).rgb;
+        }
+        gl_FragColor=vec4(sum/21.,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const wall=new T.Mesh(new T.PlaneGeometry(2,2),blur);
+  wall.frustumCulled=false;wall.renderOrder=-100;stage.add(wall);
+  const last=new T.Vector3(0,0,0);
+  function capture(point){
+    if(last.distanceToSquared(point)<.065)return;
+    last.copy(point);
+    room.setReflections(false);
+    try{
+      probe.position.copy(point);probe.update(renderer,scene);
+    }finally{room.setReflections(true)}
+  }
+  capture(new T.Vector3(0,1.5,-2.9));
+
+  function shoot(camera,actor,amount){
+    const subject=actor.root;
+    const eye=subject.position.clone();eye.y=actor.height*.88;
+    const at=renderer.getRenderTarget();
+    stage.add(subject);
+    try{
+      capture(eye);
+      renderer.getDrawingBufferSize(size);
+      const factor=Math.min(.4,630/Math.max(size.x,size.y));
+      back.setSize(Math.ceil(size.x*factor),Math.ceil(size.y*factor));
+      const radius=.010+.012*amount;
+      blur.uniforms.radius.value.set(radius/camera.aspect,radius);
+      room.setReflections(false);
+      renderer.setRenderTarget(back);renderer.render(scene,camera);
+      renderer.setRenderTarget(at);renderer.render(stage,camera);
+    }finally{
+      renderer.setRenderTarget(at);room.setReflections(true);
+      scene.add(subject);
+    }
+  }
+  return {shoot,probe:cube.texture};
+}
+
+export function portraitControls(closeButton,svg){
+  return closeButton+
+    '<div class="studioName"><small>PORTRAIT</small><h2 id="modelName"></h2><div>Drag to orbit</div></div>'+
+    '<div class="strip">'+
+    '<button class="round" aria-label="Previous artist" data-cmd="prev">'+svg('arrow')+'</button>'+
+    '<button class="round" aria-label="Next artist" data-cmd="next">'+svg('arrow')+'</button>'+
+    '<label>Zoom<input id="lens" aria-label="Portrait zoom" type="range" min="0" max="100" value="28"></label>'+
+    '<button data-cmd="light"></button><button data-cmd="outfit"></button>'+
+    '<button class="primary" data-cmd="save" aria-label="Save portrait">'+svg('camera')+'<span>Save</span></button></div>';
+}
+
+export function compose(camera,actor,pose){
+  const {theta,tilt,lit,id}=pose;
+  const lens=pose.zoom/100;
+  const a=lit?Math.PI-.55:.38;
+  actor.root.position.set(-.39,0,-2.9);actor.root.rotation.y=a;
+  const scale=actor.height/1.735;
+  // Keep the focal point on the face as the lens moves closer.
+  const target=actor.headPoint();
+  const centre=new T.Vector3(-.39,1.424*scale,-2.9);
+  centre.lerp(target,.25+.75*lens);
+  const radius=scale*1.07;
+  const viewHeight=scale*Math.max(.86*.129**lens,.55*.33**lens/camera.aspect);
+  const distance=radius*Math.cos(tilt);
+  camera.position.set(Math.sin(a+theta)*distance,Math.sin(tilt)*radius,Math.cos(a+theta)*distance).add(centre);
+  camera.lookAt(centre);
+  return 360/Math.PI*Math.atan(viewHeight/(2*radius));
+}
+
+export function syncStudio(overlay,pose,spring){
+  document.getElementById('modelName').textContent=names[pose.id];
+  const light=overlay.querySelector('[data-cmd="light"]'), outfit=overlay.querySelector('[data-cmd="outfit"]');
+  light.textContent=pose.lit?'Backlight':'Face window';
+  light.setAttribute('aria-pressed',String(!pose.lit));
+  outfit.hidden=pose.id!==4;
+  outfit.textContent=spring?'Original look':'Spring look';
+  outfit.setAttribute('aria-pressed',String(spring));
+}
+export function orbit(pose,drag,e){
+  pose.theta=drag.theta-(e.clientX-drag.x)*.005;
+  pose.tilt=clamp(drag.tilt-(e.clientY-drag.y)*.0035,-.51,.6);
+}

@@ -113,3 +113,27 @@ kbd{font:900 11px/1 Nunito;letter-spacing:.08em;display:inline-flex;align-items:
  .artpanel{display:block;width:95vw;padding:10px}.print{width:min(100%,30vh);margin:0 auto}.arttext{padding:12px}.quote{margin:12px 0;padding:12px}.actionbar{margin-top:12px;gap:7px}.arttext .actionbar button{font-size:13px;padding:8px 12px}
 }
 @media(max-height:600px){:root{--space:15px;--bottom:8px}.face{width:38px}#cast button{gap:3px;font-size:11px}#interact{bottom:76px}#pad,#perspective{bottom:82px}header h1{font-size:25px}.logo{width:36px}header small{font-size:7px}#overlay.chat{padding:7px}.chat .panel{padding:14px 22px}.dialogrow .face{width:44px}.chat p{margin:7px 0;font-size:14px}.choice{min-height:34px;padding:5px 13px;font-size:13px}.bubble{font-size:12px;max-width:170px}}
+
+/* The view remains draggable between portrait controls. */
+#overlay.portrait{background:none;backdrop-filter:none;pointer-events:none;overflow:hidden;touch-action:none;align-items:flex-end;padding-bottom:var(--bottom)}
+.portrait .studioName{position:absolute;left:var(--space);top:var(--space);text-shadow:0 1px 8px #2b0c25aa}
+.studioName h2{font-size:clamp(34px,5vw,66px);margin:.06em 0 .12em}
+.studioName small{color:#ffe0b1}
+.studioName div{font-size:14px}
+.portrait .x{top:var(--space);right:var(--space);width:42px;min-height:42px}
+.strip{pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:7px;max-width:100%;border-radius:40px;border:1px solid #fff7;background:#3623349e;padding:8px;box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.strip label{display:flex;align-items:center;gap:9px;font-size:14px;padding:0 12px}
+#lens{cursor:pointer;width:clamp(95px,13vw,180px);accent-color:#ffc57a;height:28px;touch-action:none}
+.strip [data-cmd=prev] svg{transform:rotate(180deg)}
+.strip button{box-shadow:none}
+@media(max-width:840px){
+ #portrait{width:44px;padding:0}#portrait span{display:none}
+ .strip{border-radius:25px;flex-wrap:wrap;max-width:350px;padding:7px;gap:6px}
+ .strip button{font-size:13px;min-height:38px;padding:0 12px}
+ .strip button.round{width:38px;padding:0}
+ .strip [data-cmd=save] span{display:none}
+ .strip label{padding:0 7px 0 4px}#lens{width:115px}
+}
+@media(max-width:670px){#portrait{width:36px;min-height:36px}}
+@media(max-width:375px){#journal #count,header small{display:none}.strip button{padding:0 8px}.strip{gap:4px}.strip label{font-size:12px}}
+@media(max-height:500px){.studioName div{display:none}.strip{max-width:100%}.strip button{min-height:33px;font-size:12px}.strip label{font-size:0;padding:0}#lens{width:90px}}

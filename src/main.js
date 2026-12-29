@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeStudio,compose,portraitControls,syncStudio,orbit} from './portrait.js';
 import {makeActor} from './actors.js';
 import {art,makeRoom} from './gallery.js';
 import {chats,reactions,scenes} from './script.js';
@@ -18,6 +19,7 @@ const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'
 let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
 let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0,lineEnds=0;
 let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
+let studio,pose,spring=false,alternate;
 const keys=new Set(), stick=new T.Vector2(), projected=new V();
 const seen=new Set();
 try{for(const i of JSON.parse(localStorage.getItem('paperlight-v1')||'[]'))if(names[i])seen.add(i)}catch{}
@@ -51,11 +53,11 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
-  if(mode==='photo'&&photoRestore){
+  if(photoRestore){
     actors.forEach((a,i)=>{a.root.position.copy(photoRestore[i].p);a.root.rotation.y=photoRestore[i].r});
     photoRestore=null;
   }
-  lineEnds=0;observer=null;mode='';hud.hidden=false;overlay.hidden=true;overlay.innerHTML='';
+  lineEnds=0;observer=null;pose=null;mode='';hud.hidden=false;overlay.hidden=true;overlay.innerHTML='';
   sound.stop();currentLine='';nearest=null;$('interact').hidden=true;
 }
 function help(){
@@ -65,6 +67,7 @@ function help(){
     '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
     '<b>Explore</b><span>Click a picture or artist, or move close and press E. Choose what to say.</span>'+
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
+    '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     '<b>Listen</b><span>M toggles local browser voices when available. B opens your sketchbook. Esc closes a panel.</span></div>'+
     '<div class="actionbar">'+action('close','Back to gallery')+action('home','Return to entrance','secondary')+'</div></section>');
 }
@@ -138,12 +141,44 @@ function talk(i,branch=-1,stage=0){
     towards.y=0;
     if(towards.length()<.1)towards.z=1;
     towards.normalize();
-    const cam=p.clone().addScaledVector(towards,2.05);
+    const cam=p.clone().addScaledVector(towards,1.19);
     constrain(cam,.22);
-    cam.y=a.height-.12;
-    observer={cam,at:new V(p.x,a.height-.54,p.z)};
+    cam.y=a.height-.149;
+    observer={cam,at:new V(p.x,a.height-.392,p.z)};
     a.root.rotation.y=Math.atan2(cam.x-p.x,cam.z-p.z);
   }
+}
+function portrait(){
+  photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
+  pose={id:player,theta:-.15,tilt:.025,lit:true,zoom:28};
+  openPanel('portrait',portraitControls(closeButton,svg));
+  syncStudio(overlay,pose,spring);
+  $('lens').oninput=()=>pose.zoom=Number($('lens').value);
+  $('toast').style.display='none';
+}
+function changeOutfit(){
+  // Swap the render rig only. Keep the movement, interaction and social state.
+  const a=actors[4];
+  if(!alternate)alternate=makeActor(4,studio.probe,true);
+  const {root,update,height,headPoint}=a;
+  alternate.root.position.copy(root.position);
+  alternate.root.rotation.copy(root.rotation);
+  scene.remove(root);
+  Object.assign(a,alternate);alternate={root,update,height,headPoint};
+  spring=!spring;
+  scene.add(a.root);
+  room.setCasters(actors);
+}
+function portraitAction(cmd){
+  if(cmd==='save')return save();
+  if(cmd==='prev'||cmd==='next')pose.id=(pose.id+(cmd==='prev'?5:1))%6;
+  if(cmd==='light')pose.lit=!pose.lit;
+  if(cmd==='outfit'&&pose.id===4)changeOutfit();
+  syncStudio(overlay,pose,spring);
+}
+function draw(){
+  if(pose||observer)studio.shoot(camera,actors[pose?pose.id:focusId],pose?pose.zoom/100:0);
+  else renderer.render(scene,camera);
 }
 function groupPhoto(){
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
@@ -151,9 +186,10 @@ function groupPhoto(){
 }
 function save(){
   const out=document.createElement('a');
-  renderer.render(scene,camera);
-  out.href=world.toDataURL('image/png');out.download='Paperlight — All six of us.png';out.click();
-  notify('Group photo captured');
+  look();draw();
+  out.href=world.toDataURL('image/png');
+  out.download='Paperlight — '+(pose?names[pose.id]:'All six of us')+'.png';
+  out.click();notify(pose?'Portrait captured':'Group photo captured');
 }
 function updateView(){
   $('view').querySelector('span').textContent=first?'Third person':'First person';
@@ -171,6 +207,7 @@ overlay.addEventListener('click',e=>{
   if(mode==='zoom'){showArt(painting.i,painting.sketch);return}
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
   if(!cmd)return;
+  if(pose)return portraitAction(cmd);
   if(cmd==='home')home();
   if(cmd==='photo')groupPhoto();
   if(cmd==='save')save();
@@ -261,10 +298,13 @@ function look(){
   const p=actors[player].root.position,aspect=camera.aspect;
   let fov=clamp(58+Math.max(0,1.45-aspect)*18,54,79);
   actors.forEach(a=>a.root.visible=true);
-  if(observer){
+  if(pose){
+    actors.forEach((a,i)=>a.root.visible=i===pose.id);
+    fov=compose(camera,actors[pose.id],pose);
+  }else if(observer){
     camera.position.copy(observer.cam);camera.lookAt(observer.at);actors[player].root.visible=false;
     for(const [i,a] of actors.entries())if(i!==focusId)a.root.visible=false;
-    fov=51;
+    fov=clamp(46+Math.max(0,.76-aspect)*48,46,72);
   }else if(emerge){
     const k=emerge.t/1.29;
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
@@ -408,11 +448,13 @@ function bind(){
   pad.onpointermove=padMove;
   pad.onlostpointercapture=()=>{stickId=null;knob.style.transform='';stick.set(0,0)};
   world.onpointerdown=e=>{
-    if(mode||emerge||e.button!==0)return;
-    world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch};
+    if((mode&&!pose)||emerge||e.button!==0)return;
+    world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch,theta:pose?.theta,tilt:pose?.tilt};
   };
   world.onpointermove=e=>{
     if(drag&&e.pointerId===drag.id){
+      if(pose){if(drag.theta!=null)orbit(pose,drag,e);return}
+      if(mode||drag.theta!=null)return;
       yaw=drag.yaw-(e.clientX-drag.x)*.0055;
       pitch=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
       world.style.cursor='grabbing';
@@ -424,7 +466,12 @@ function bind(){
     drag=null;world.style.cursor='grab';if(isClick)pick(e.clientX,e.clientY);
   };
   world.onlostpointercapture=()=>drag=null;
-  world.onwheel=e=>{if(!first&&!mode)targetDistance=clamp(targetDistance+e.deltaY*.004,1.38,4.85)};
+  world.onwheel=e=>{
+    if(pose){
+      pose.zoom=clamp(pose.zoom-e.deltaY*.045,0,100);
+      $('lens').value=pose.zoom;
+    }else if(!first&&!mode)targetDistance=clamp(targetDistance+e.deltaY*.004,1.38,4.85);
+  };
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return;
     const code=e.code;
@@ -436,8 +483,16 @@ function bind(){
     }
     if(mode){
       if(code==='Tab'){
-        const tab=[...overlay.querySelectorAll('button')],ix=tab.indexOf(document.activeElement);
+        const tab=[...overlay.querySelectorAll('button:not([hidden]),input')],ix=tab.indexOf(document.activeElement);
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
+      }
+      if(pose&&!e.repeat){
+        if(/^Digit[1-6]$/.test(code)){pose.id=+code[5]-1;syncStudio(overlay,pose,spring)}
+        if(code==='KeyP')exit();
+        if(code==='KeyL')portraitAction('light');
+        if(code==='KeyR'&&pose){pose.theta=-.15;pose.tilt=.025}
+        if(document.activeElement!==$('lens')&&['ArrowLeft','ArrowRight'].includes(code))
+          portraitAction(code==='ArrowLeft'?'prev':'next');
       }
       if(mode==='book'&&code==='KeyB')exit();
       if(mode==='help'&&code==='KeyH')exit();
@@ -453,6 +508,7 @@ function bind(){
     if(code==='KeyF')full();
     if(code==='KeyH')help();
     if(code==='KeyB')journal();
+    if(code==='KeyP')portrait();
     if(code==='Home')home();
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
@@ -462,6 +518,7 @@ function bind(){
   $('cast').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" aria-label="Play as '+n+'" title="'+n+' · '+roles[i]+' ('+(i+1)+')">'+face(i)+n+'</button>').join('');
   fillFaces($('cast'));refreshCast();
   $('cast').onclick=e=>{const b=e.target.closest('button');if(b)switchTo(+b.dataset.i)};
+  $('portrait').onclick=()=>{if(!emerge)portrait()};
   $('journal').onclick=()=>{if(!emerge)journal()};$('help').onclick=()=>{if(!emerge)help()};$('interact').onclick=interact;
   $('view').onclick=()=>{if(!emerge)changeView()};$('full').onclick=full;
 }
@@ -475,23 +532,23 @@ function tick(stamp){
     if(!emerge)stepFriends(dt);
   }
   range+=(targetDistance-range)*(1-Math.exp(-dt*9));
-  look();chatBubbles();proximity();
+  if(!pose)look();
+  chatBubbles();proximity();
   for(const [i,a] of actors.entries()){
     const p=a.root.position;
     a.shadow.position.set(p.x,.008,p.z);
     a.shadow.visible=a.root.visible;
     a.shadow.material.opacity=.78*clamp(1-p.y,0,1);
-    a.stretch.position.set(p.x-.14,.006,p.z+.33);
-    a.stretch.visible=a.shadow.visible&&p.y<.08;
     const speaking=mode==='chat'?i===focusId&&elapsed<lineEnds:a.speaking;
-    a.update(elapsed,mode||emerge?0:a.speed,speaking,mode==='photo'?[0,4,3].includes(i):!!(emerge&&i===player)||speaking&&Math.sin(elapsed*1.7+i)>.4);
+    a.update(elapsed,mode||emerge?0:a.speed,speaking,mode==='photo'?[0,4,3].includes(i):!!(emerge&&i===player)||speaking&&Math.sin(elapsed*1.7+i)>.4,!!(pose||observer));
   }
   if(flash>0){
     flash=Math.max(0,flash-dt);
     world.style.filter=flash?'brightness('+(1+flash*.85)+')':'';
   }
+  if(pose)look();
   room.step(elapsed);
-  renderer.render(scene,camera);
+  draw();
   requestAnimationFrame(tick);
 }
 async function init(){
@@ -505,18 +562,18 @@ async function init(){
   await frame();room=await makeRoom(scene);
   $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
   await frame();
+  studio=makeStudio(scene,room,renderer);
   actors=names.map((name,i)=>{
-    const a=makeActor(i);
+    const a=makeActor(i,studio.probe);
     a.speed=0;
     a.shadow=room.shadow(0,0,1.01,.64,.78);
-    a.stretch=room.shadow(0,0,.56,1.29,.38);
-    a.stretch.rotation.order='YXZ';a.stretch.rotation.y=-.43;
     const b=document.createElement('button');b.className='bubble';b.hidden=true;
     b.style.setProperty('--c',colours[i]);b.setAttribute('aria-label','Talk to '+name);
     b.onclick=()=>talk(i);$('speech').append(b);a.bubble=b;
     scene.add(a.root);return a;
   });
   $('count').textContent=seen.size+' / 6';
+  room.setCasters(actors);
   bind();home();
   await frame();tick(performance.now());
   await frame();$('loading').remove();document.body.dataset.ready='yes';
