@@ -1,0 +1,21 @@
+{
+  "name": "paperlight-gallery",
+  "version": "1.0.0",
+  "description": "A walkable anime portrait exhibition by the bay",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node build.mjs",
+    "smoke": "node test/browser.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/dm-serif-display": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  },
+  "private": true
+}
