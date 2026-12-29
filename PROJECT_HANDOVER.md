@@ -1,9 +1,36 @@
 # Paperlight handover
 
-Private recovery branch `main`. This is an independent game. The Singapore tour is unchanged. No public deployment.
+Version 1.0.0 on the private [main branch](https://github.com/swc927/paperlight-gallery/tree/main). The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
-## Simulation checkpoint
+## Recover
 
-Run `npm ci` then `npm test`. The core defines metres, Y up, +Z south, an octagonal boundary, planter collisions, third-person camera clearance and rotating social pairings in src/world.js. Dialogue lives in src/script.js. Its indices must match the names in world.js. The three unit tests cover wall and planter clearance, camera orbits, every pairing, choice and reaction.
+1. Clone this repository and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build` and `npm run smoke`. The last check launches installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 
-Next, integrate Three.js meshes, interactive gallery, voice controls, original portraits and offline packaging. Full browser testing still required. Keep source artwork and fonts embedded during packaging. Only use the YouTube reference for visual study.
+## Architecture
+
+| Source | Responsibility |
+| --- | --- |
+| src/world.js | Metres with Y up and Z south. Eight wall planes, circular planters, clipped camera boom and a rotating cast schedule |
+| src/gallery.js and src/decor.js | One detailed room with an arched waterfront view, planter geometry, a flock of origami cranes, reflected floor, wall lighting, six colour portraits and ten graphite placements of six distinct studies |
+| src/actors.js | Six original articulated, shader-driven 3D meshes, face textures and outlines. Use a proxy for pointer picking because the CPU geometry is in local bone coordinates |
+| src/main.js | Movement, touch, casting, camera, speech bubbles, dialogue panels, journal, portrait discovery and photo export |
+| src/reveal.js | Temporary pigment shader and 3D star particles as an artist steps out of a frame |
+| src/script.js and src/voice.js | Thirty ambient exchanges for fifteen duets, eighteen choice branches, thirty-six reactions, optional local speech synthesis |
+| src/index.html and src/style.css | Responsive controls and overlay layout |
+| art and build.mjs | Eight original WebP textures, the graphite atlas, esbuild bundling, embedded fonts, licences and data |
+
+Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. The only download inside the game is the user-triggered group portrait.
+
+## Verification
+
+Unit checks cover collision and camera clearance, narrator combinations and branch data. The offline Chrome walkthrough checks all six keyboard and pointer character controls, walking into talking range, a complete conversation, both views, sketchbook progress, graphite image bounds, full-size inspection, portrait emergence and PNG download. It also drives an emulated 390 × 844 touch viewport and checks for network requests and browser errors.
+
+Visual review covered the entry view, opposite wall, both portrait formats, the window at close range, dialogue framing, the emergence effect and both group-photo layouts. Native Chrome reported local English voices available and entered the speaking state with its test audio muted. No listening assessment or physical phone test was performed.
+
+## Constraints and next steps
+
+The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, browser-dependent voices and timed mouth shapes. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check and listening pass would be useful before expanding the cast or adding more rooms.
+
+For future development, start a feature branch from main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.

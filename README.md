@@ -1,7 +1,39 @@
-# Paperlight
+# Paperlight · Marina Bay Gallery
 
-A small walkable anime portrait exhibition above a fantasy version of Singapore’s bay. Play one of six artist friends, hear their stories and find the sketches behind the paintings.
+Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Walk in as Rin, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
-## Development
+## Play
 
-Use Node 22 or newer and npm. Run `npm ci` and `npm test` for the spatial and narrative checks. The first checkpoint covers simulation rules and dialogue. The playable build is in progress.
+Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits you visited on this device.
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Walk | W A S D, arrows, or click the floor. Hold Shift to run | Drag the left stick or tap the floor |
+| Look around | Drag to orbit, scroll to zoom, Q and R to rotate | Drag the scene |
+| Switch artist | 1–6 or select a face | Tap a face |
+| Talk or inspect | Click a person, speech bubble or drawing. E interacts nearby | Tap the subject or nearby prompt |
+| Switch camera | V | Camera |
+| Open sketchbook | B | Book |
+| Toggle local voices | M | Speaker |
+| Help and reset | H for help, Home to return to the entrance | Question mark, then Return to entrance |
+| Close a panel | Esc | Close |
+| Fullscreen | F | Browser dependent |
+
+Choose **Pencil study** to see the graphite portrait. Select **Bring … to life** to take control of the artist as they step into the room. Find all six portraits and open **Sketchbook → Group photo** to download a PNG of the cast.
+
+## Rebuild and test
+
+Use Node.js 22 or newer with npm. Run these commands from the project directory.
+
+```sh
+npm ci
+npm test
+npm run build
+npm run smoke
+```
+
+The build writes `dist/Paperlight.html`. The browser test expects Google Chrome and accepts a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
+
+The dialogue is scripted. Speech is optional, starts off and uses local English system voices exposed by the browser. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
+
+[Illustration prompts](ART.md) · [Reference and technique notes](REFERENCES.md) · [Project handover](PROJECT_HANDOVER.md)

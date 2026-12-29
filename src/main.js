@@ -1,0 +1,527 @@
+import * as T from 'three';
+import {makeActor} from './actors.js';
+import {art,makeRoom} from './gallery.js';
+import {chats,reactions,scenes} from './script.js';
+import {clamp,boom,start,constrain,stations,socialPlan,names,titles,colours,roles} from './world.js';
+import {releasePortrait} from './reveal.js';
+import {voices} from './voice.js';
+
+const $=id=>document.getElementById(id);
+const svg=id=>'<svg><use href="#'+id+'"/></svg>';
+const pi=Math.PI,V=T.Vector3,up=new V(0,1,0);
+const world=$('world'),overlay=$('overlay'),hud=$('hud');
+const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const positions=['80% 22%','32% 20%','54% 17%','53% 21%','67% 21%','53% 22%'];
+const face=i=>'<span class="face" data-face="'+i+'"></span>';
+const closeButton='<button class="round x" aria-label="Close" data-cmd="close">'+svg('close')+'</button>';
+const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'+cmd+'">'+label+'</button>';
+let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
+let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0,lineEnds=0;
+let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
+const keys=new Set(), stick=new T.Vector2(), projected=new V();
+const seen=new Set();
+try{for(const i of JSON.parse(localStorage.getItem('paperlight-v1')||'[]'))if(names[i])seen.add(i)}catch{}
+function record(i){
+  const previous=seen.size;
+  seen.add(i);
+  $('count').textContent=seen.size+' / 6';
+  try{localStorage.setItem('paperlight-v1',JSON.stringify([...seen]))}catch{}
+  if(previous<6 && seen.size===6)notify('All six portraits found! Open your sketchbook for a group photo.');
+}
+let toastTimer;
+function notify(text){
+  clearTimeout(toastTimer);$('toast').style.display='block';$('toast').textContent=text;
+  toastTimer=setTimeout(()=>$('toast').style.display='none',3200);
+}
+const sound=voices($('voice'),notify);
+function fillFaces(base){
+  base.querySelectorAll('[data-face]').forEach(el=>{
+    const i=Number(el.dataset.face);
+    el.style.backgroundImage='url('+art[i]+')';
+    el.style.backgroundPosition=positions[i];
+  });
+}
+function refreshCast(){
+  for(const [i,b] of [...$('cast').children].entries())b.setAttribute('aria-pressed',String(i===player));
+}
+function openPanel(type,html){
+  mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
+  keys.clear();stick.set(0,0);autowalk=null;sound.stop();
+  overlay.scrollTop=0;fillFaces(overlay);
+  overlay.querySelector('button')?.focus({preventScroll:true});
+}
+function exit(){
+  if(mode==='photo'&&photoRestore){
+    actors.forEach((a,i)=>{a.root.position.copy(photoRestore[i].p);a.root.rotation.y=photoRestore[i].r});
+    photoRestore=null;
+  }
+  lineEnds=0;observer=null;mode='';hud.hidden=false;overlay.hidden=true;overlay.innerHTML='';
+  sound.stop();currentLine='';nearest=null;$('interact').hidden=true;
+}
+function help(){
+  openPanel('help','<section class="panel">'+closeButton+'<div class="caps">Marina Bay Gallery</div><h2>How to play</h2>'+
+    '<p>Find all six portraits to unlock a group photo. You can explore as any of the artists.</p>'+
+    '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
+    '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
+    '<b>Explore</b><span>Click a picture or artist, or move close and press E. Choose what to say.</span>'+
+    '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
+    '<b>Listen</b><span>M toggles local browser voices when available. B opens your sketchbook. Esc closes a panel.</span></div>'+
+    '<div class="actionbar">'+action('close','Back to gallery')+action('home','Return to entrance','secondary')+'</div></section>');
+}
+function journal(){
+  let cards='';
+  names.forEach((name,i)=>{
+    cards+='<button data-cmd="work'+i+'"><img alt="" src="'+art[i]+'"><span class="mark">'+(seen.has(i)?'✓':'0'+(i+1))+'</span>'+name+'<small>'+titles[i]+'</small></button>';
+  });
+  openPanel('book','<section class="panel">'+closeButton+'<div class="caps">'+seen.size+' of 6 portraits found</div><h2>Sketchbook</h2><p>'+
+    (seen.size===6?'Everyone’s here. Gather the artists by the window.':'Choose a portrait to visit its frame. Find all six to take a group photo.')+
+    '</p><div class="grid">'+cards+'</div><div class="actionbar">'+(seen.size===6?action('photo','Group photo '+svg('camera')):'')+action('pencils','Visit the pencil studies','secondary')+'</div></section>');
+}
+function print(i,sketch){
+  if(!sketch)return '<img alt="'+titles[i]+'" src="'+art[i]+'">';
+  return '<span class="study" role="img" aria-label="'+names[i]+' in graphite" style="background-image:url('+art[7]+');background-position:'+(i%3)*50+'% '+Math.floor(i/3)*100+'%"></span>';
+}
+function showArt(i,sketch=false){
+  painting={i,sketch};
+  record(i);
+  openPanel('art','<section class="panel artpanel">'+closeButton+'<button class="print" title="Enlarge artwork" data-cmd="zoom">'+print(i,sketch)+'</button><div class="arttext">'+
+    '<div class="caps">No. 0'+(i+1)+' &nbsp; / &nbsp; '+(sketch?'Graphite study':'Watercolour')+'</div><h2>'+titles[i]+'</h2><p>'+names[i]+' &nbsp;·&nbsp; '+roles[i]+'</p>'+
+    '<div class="quote"><b>'+names[player]+'</b>“'+reactions[player][i]+'”</div><div class="actionbar">'+action('emerge','Bring '+names[i]+' to life '+svg('arrow'))+
+    action('flip',sketch?'See in colour':'Pencil study','secondary')+action('zoom','Enlarge','secondary')+'</div></div></section>');
+  sound.say(player,reactions[player][i]);
+}
+function visit(i){
+  exit();
+  const f=i===-1?room.frames.find(f=>f.sketch&&f.i===1):room.frames.find(f=>!f.sketch&&f.i===i);
+  const dest=f.point.clone().addScaledVector(f.normal,i===-1?3.43:2.24);dest.y=0;
+  constrain(dest);actors[player].root.position.copy(dest);
+  yaw=Math.atan2(f.normal.x,f.normal.z);pitch=-.17;first=true;updateView();
+  if(i!==-1)showArt(i,false);
+  else notify('Select a pencil drawing, then choose See in colour');
+}
+function switchTo(i,fromArt=false){
+  if(emerge)return;
+  exit();
+  const old=actors[player].root, next=actors[i].root;
+  const p=old.position.clone(),angle=old.rotation.y;
+  old.position.copy(next.position);old.rotation.y=next.rotation.y;
+  next.position.copy(p);next.rotation.y=angle;
+  for(const a of actors)a.root.visible=true;
+  player=i;refreshCast();flash=.47;autowalk=null;
+  if(fromArt){
+    const f=room.frames.find(f=>f.i===i&&!f.sketch);
+    const dest=f.point.clone().addScaledVector(f.normal,1.25);dest.y=0;
+    constrain(dest);
+    next.position.copy(f.point).addScaledVector(f.normal,-.34);next.position.y=1.08;
+    next.rotation.y=Math.atan2(f.normal.x,f.normal.z);
+    yaw=next.rotation.y;pitch=.095;first=false;range=targetDistance=3.5;
+    emerge={from:next.position.clone(),to:dest,t:0,reveal:releasePortrait(scene,f,i)};
+    updateView();
+  }
+  schedule(false);
+  notify('Playing as '+names[i]+'  ·  '+roles[i]);
+}
+function talk(i,branch=-1,stage=0){
+  if(i===player)return;
+  const data=scenes[i],pick=data.choices[branch];
+  let line=data.open.replace('{name}',names[player]);
+  if(stage===1)line=pick.reply;
+  if(stage===2)line=pick.end;
+  focusId=i;
+  const actions=stage===0?'<div class="choices">'+data.choices.map((c,k)=>action('pick'+k,c.label+svg('arrow'),'choice')).join('')+'</div>':
+    '<div class="actionbar">'+(stage===1?action('end'+branch,'Continue '+svg('arrow')):action('close','See you around')+action('again','Ask something else','secondary'))+'</div>';
+  openPanel('chat','<section class="panel">'+closeButton+'<div class="dialogrow">'+face(i)+'<div><div class="caps">'+roles[i]+'</div><h2>'+names[i]+'</h2></div></div><p>'+line+'</p>'+actions+'</section>');
+  sound.say(i,line);lineEnds=elapsed+line.length*.057;
+  const a=actors[i],p=a.root.position;
+  if(!observer){
+    const towards=actors[player].root.position.clone().sub(p);
+    towards.y=0;
+    if(towards.length()<.1)towards.z=1;
+    towards.normalize();
+    const cam=p.clone().addScaledVector(towards,2.05);
+    constrain(cam,.22);
+    cam.y=a.height-.12;
+    observer={cam,at:new V(p.x,a.height-.54,p.z)};
+    a.root.rotation.y=Math.atan2(cam.x-p.x,cam.z-p.z);
+  }
+}
+function groupPhoto(){
+  photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
+  openPanel('photo','<div class="actionbar">'+action('save','Save photo '+svg('camera'))+action('close','Back to gallery','secondary')+'</div>');
+}
+function save(){
+  const out=document.createElement('a');
+  renderer.render(scene,camera);
+  out.href=world.toDataURL('image/png');out.download='Paperlight — All six of us.png';out.click();
+  notify('Group photo captured');
+}
+function updateView(){
+  $('view').querySelector('span').textContent=first?'Third person':'First person';
+}
+function changeView(){
+  first=!first;pitch=first?0:.125;updateView();notify(first?'First person':'Third person');
+}
+function home(){
+  exit();$('toast').style.display='none';yaw=0;pitch=.125;first=false;updateView();range=targetDistance=3.75;
+  const root=actors[player].root;root.position.set(start.x,0,start.z);root.rotation.y=pi;
+  schedule(true);
+}
+overlay.addEventListener('click',e=>{
+  const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
+  if(mode==='zoom'){showArt(painting.i,painting.sketch);return}
+  if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
+  if(!cmd)return;
+  if(cmd==='home')home();
+  if(cmd==='photo')groupPhoto();
+  if(cmd==='save')save();
+  if(cmd==='pencils')visit(-1);
+  if(cmd.startsWith('work'))visit(+cmd.at(-1));
+  if(cmd.startsWith('pick'))talk(focusId,+cmd.at(-1),1);
+  if(cmd.startsWith('end'))talk(focusId,+cmd.at(-1),2);
+  if(cmd==='again')talk(focusId);
+  if(cmd==='flip')showArt(painting.i,!painting.sketch);
+  if(cmd==='zoom')openPanel('zoom',closeButton+print(painting.i,painting.sketch));
+  if(cmd==='emerge')switchTo(painting.i,true);
+});
+const separation=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.position);
+function schedule(reset=false) {
+  seats=socialPlan(player,round);
+  const pass=Math.floor(round/10)%2;
+  plan=[0,2].map(j=>chats.filter(([a,b])=>[seats[j],seats[j+1]].includes(a)&&[seats[j],seats[j+1]].includes(b))[pass]);
+  social=reset?5:0;currentLine='';
+  seats.forEach((i,k)=>{
+    const actor=actors[i];
+    const [x,z]=stations[k];
+    actor.goal=new V(x,0,z);
+    if(reset)actor.root.position.copy(actor.goal);
+  });
+  if(reset)seats.forEach((i,k)=>{
+    const a=actors[i].root,b=k===4?actors[player].root:actors[seats[k^1]].root;
+    a.rotation.y=Math.atan2(b.position.x-a.position.x,b.position.z-a.position.z)*.86;
+  });
+}
+function movePlayer(dt) {
+  const a=actors[player],p=a.root.position;
+  if(emerge){
+    emerge.t+=dt;
+    emerge.reveal(emerge.t);
+    const k=clamp((emerge.t-.10)/1.19,0,1);
+    p.lerpVectors(emerge.from,emerge.to,1-(1-k)**2);
+    p.y=emerge.from.y*(1-k*k)+.15*Math.sin(k*pi);
+    if(emerge.t>=1.29)emerge=null;
+    return;
+  }
+  const held=(...codes)=>codes.some(code=>keys.has(code))?1:0;
+  const right=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x;
+  const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y;
+  yaw+=(held('KeyQ')-held('KeyR'))*dt*1.85;
+  const v=new V(right*Math.cos(yaw)-forward*Math.sin(yaw),0,-forward*Math.cos(yaw)-right*Math.sin(yaw));
+  if(v.lengthSq()>.0025)autowalk=null;
+  if(autowalk){
+    v.copy(autowalk).sub(p);v.y=0;
+    if(v.length()<.13){v.set(0,0,0);autowalk=null}
+    else v.normalize();
+  }
+  if(v.lengthSq()>1)v.normalize();
+  const ox=p.x,oz=p.z;
+  p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
+  constrain(p);
+  a.speed=dt?Math.hypot(p.x-ox,p.z-oz)/dt:0;
+  if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
+}
+function stepFriends(dt) {
+  social+=dt;
+  if(social>=36){round++;schedule()}
+  for(const [k,i] of seats.entries()){
+    const a=actors[i],p=a.root.position,b=k===4?actors[player].root.position:actors[seats[k^1]].root.position;
+    const prev=p.clone(),gap=separation(a.goal,p);
+    const offset=a.goal.clone().sub(p);
+    offset.y=0;
+    if(gap>.03)p.addScaledVector(offset,Math.min(1,dt*1.55/gap));
+    for(let j=0;j<6;j++){
+      if(j===i)continue;
+      const q=actors[j].root.position,d=separation(p,q);
+      if(d<.63){
+        const f=(.63-d)*(j===player?1:.54);
+        p.x+=d>.001?f*(p.x-q.x)/d:f;p.z+=d>.001?f*(p.z-q.z)/d:0;
+        if(j!==player&&gap>.2) p.z+=dt*.31*(i>j?1:-1);
+      }
+    }
+    constrain(p);
+    a.speed=dt?Math.min(1.75,separation(prev,p)/dt):0;
+    const walking=gap>.14&&a.speed>.48;
+    let direction=walking?Math.atan2(offset.x,offset.z):Math.atan2(b.x-p.x,b.z-p.z);
+    if(k!==4&&!walking)direction=turn(direction,0,.17);
+    a.root.rotation.y=turn(a.root.rotation.y,direction,1-Math.exp(-dt*7));
+  }
+}
+function look(){
+  const p=actors[player].root.position,aspect=camera.aspect;
+  let fov=clamp(58+Math.max(0,1.45-aspect)*18,54,79);
+  actors.forEach(a=>a.root.visible=true);
+  if(observer){
+    camera.position.copy(observer.cam);camera.lookAt(observer.at);actors[player].root.visible=false;
+    for(const [i,a] of actors.entries())if(i!==focusId)a.root.visible=false;
+    fov=51;
+  }else if(emerge){
+    const k=emerge.t/1.29;
+    const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
+    const perp=new V(dir.z,0,-dir.x);
+    camera.position.copy(emerge.to).addScaledVector(dir,3.5+.19*Math.sin(k*pi)).addScaledVector(perp,Math.sin(k*pi)*.67);
+    camera.position.y=1.875+.75*(1-k);
+    camera.lookAt(emerge.to.x,1.54+.72*(1-k),emerge.to.z);
+    actors.forEach((a,i)=>{if(i!==player&&separation(a.root.position,emerge.to)<3.5)a.root.visible=false});
+  }else if(mode==='photo'){
+    if(aspect<.92){
+      [3,1,5,2,0,4].forEach((i,k)=>{
+        actors[i].root.position.set((k%3-1)*.85,0,k<3?-3.6:-1.65);
+        actors[i].root.rotation.y=-(k%3-1)*.12;
+      });
+      camera.position.set(0,3.67,Math.min(5.5,2.69/aspect-1.35));camera.lookAt(0,1,-2.27);
+      fov=clamp(2*Math.atan(1.57/aspect/(camera.position.z+1.65))*180/pi,41,88);
+    }else{
+      [3,2,0,1,4,5].forEach((i,k)=>{
+        actors[i].root.position.set((k-2.5)*.72,0,-2.48+Math.abs(k-2.5)*.125);
+        actors[i].root.rotation.y=-(k-2.5)*.123;
+      });
+      camera.position.set(0,1.41,Math.max(3.31,6.18/aspect)-2.15);camera.lookAt(0,1.02,-2.4);fov=45;
+    }
+  }else{
+    const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
+    const head=actors[player].height-.18;
+    const dist=boom(p,dir.x,dir.z,range*Math.cos(pitch));
+    const hidden=first||dist<.91;
+    const y=hidden?head:Math.min(5.14,Math.max(.31,1.46+p.y*.55+dist*Math.tan(pitch)));
+    actors[player].root.visible=!hidden;
+    camera.position.set(p.x,y,p.z).addScaledVector(dir,hidden?0:dist);
+    camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0);
+    if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
+    for(let i=0;i<6;i++){
+      if(i===player)continue;
+      if(separation(actors[i].root.position,camera.position)<.44)actors[i].root.visible=false;
+    }
+  }
+  if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
+  camera.updateMatrixWorld();
+}
+function screen(p,y){
+  projected.set(p.x,y,p.z).project(camera);
+  const x=(projected.x*.5+.5)*innerWidth,v=(-projected.y*.5+.5)*innerHeight;
+  return {x,y:v,visible:projected.z>0&&projected.z<1&&x>0&&x<innerWidth&&v>0&&v<innerHeight};
+}
+function chatBubbles(){
+  const small=innerWidth<780;
+  let activeLine='',toSay;
+  for(const a of actors){a.speaking=false;a.bubble.hidden=true}
+  if(mode||emerge)return;
+  for(let k=0;k<2;k++){
+    const exchange=plan[k];
+    const line=Math.floor((social-5)/3.8)-k*4;
+    if(line<0||line>3)continue;
+    const i=exchange[line%2],a=actors[i];
+    const loc=screen(a.root.position,a.height+.095);
+    a.speaking=true;
+    if(!loc.visible||loc.y<100||!a.root.visible)continue;
+    const text=exchange[line+2],el=a.bubble;
+    if(a.text!==text){el.innerHTML='<b>'+names[i]+'</b>'+text;a.text=text}
+    el.hidden=false;
+    const limit=small?Math.min(112,innerWidth*.2+3):113;
+    const place=clamp(loc.x,limit,innerWidth-limit);
+    el.style.left=place+'px';el.style.top=loc.y+'px';el.style.setProperty('--tail','calc(50% + '+(loc.x-place)+'px)');
+    activeLine=i+' '+text;toSay=[i,text];
+  }
+  if(currentLine!==activeLine){currentLine=activeLine;if(toSay)sound.say(...toSay)}
+}
+function proximity(){
+  if(mode||emerge){$('interact').hidden=true;nearest=null;return}
+  const position=actors[player].root.position;
+  let best=Infinity,found=null;
+  function consider(type,i,p,y,range,source){
+    const d=separation(position,p),s=screen(p,y);
+    if(!s.visible||d>range)return;
+    const score=d+Math.abs(s.x/innerWidth-.5)*1.7+Math.abs(s.y/innerHeight-.5);
+    if(score<best){best=score;found={type,i,source}}
+  }
+  actors.forEach((a,i)=>{if(i!==player&&a.root.visible)consider('talk',i,a.root.position,a.height*.76,2.1,a)});
+  for(const f of room.frames)consider('art',f.i,f.point,f.point.y,2.56,f);
+  if(nearest?.source===found?.source)return;
+  nearest=found;
+  $('interact').hidden=!found;
+  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+names[found.i]:'View '+titles[found.i]);
+}
+function interact(){
+  if(!nearest||mode)return;
+  if(nearest.type==='talk')talk(nearest.i);
+  else showArt(nearest.i,nearest.source.sketch);
+}
+const ray=new T.Raycaster(),ground=new T.Plane(up,0);
+function pick(x,y,hover=false){
+  if(mode||emerge)return;
+  ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera);
+  let best=null,min=Infinity;
+  for(const [i,a] of actors.entries()){
+    if(i===player||!a.root.visible)continue;
+    const p=a.root.position;
+    for(const height of [.14,.34,.55,.76,.9]){
+      const q=ray.ray.intersectSphere(new T.Sphere(new V(p.x,a.height*height,p.z),.272),new V());
+      if(q&&q.distanceTo(camera.position)<min){best=i;min=q.distanceTo(camera.position)}
+    }
+  }
+  if(best!==null){
+    if(!hover)talk(best);
+    return true;
+  }
+  const hit=ray.intersectObjects(room.frames.map(f=>f.mesh),false)[0];
+  if(hit){
+    if(!hover)showArt(hit.object.userData.i,hit.object.userData.sketch);
+    return true;
+  }
+  if(!hover){
+    const pt=ray.ray.intersectPlane(ground,new V());
+    if(pt&&Math.abs(pt.z)<6.5&&Math.abs(pt.x)<5.4)autowalk=constrain(pt);
+  }
+  return false;
+}
+function resize(){
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(3200000/(innerWidth*innerHeight))));
+  renderer.setSize(innerWidth,innerHeight,false);
+}
+function full(){
+  if(document.fullscreenElement)document.exitFullscreen?.();
+  else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>notify('Fullscreen is unavailable'));
+  else notify('Fullscreen is unavailable');
+}
+function bind(){
+  const pad=$('pad'),knob=pad.firstElementChild;
+  let drag=null,stickId=null;
+  function release(){drag=null;stickId=null;knob.style.transform='';stick.set(0,0);keys.clear()}
+  function padMove(e){
+    if(e.pointerId!==stickId)return;
+    const rect=pad.getBoundingClientRect(),r=rect.width/2;
+    stick.set(e.clientX-rect.left-r,e.clientY-rect.top-r).divideScalar(r*.65).clampLength(0,1);
+    knob.style.transform='translate('+stick.x*r*.6+'px,'+stick.y*r*.6+'px)';
+  }
+  pad.onpointerdown=e=>{stickId=e.pointerId;pad.setPointerCapture(e.pointerId);padMove(e)};
+  pad.onpointermove=padMove;
+  pad.onlostpointercapture=()=>{stickId=null;knob.style.transform='';stick.set(0,0)};
+  world.onpointerdown=e=>{
+    if(mode||emerge||e.button!==0)return;
+    world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch};
+  };
+  world.onpointermove=e=>{
+    if(drag&&e.pointerId===drag.id){
+      yaw=drag.yaw-(e.clientX-drag.x)*.0055;
+      pitch=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
+      world.style.cursor='grabbing';
+    }else if(!drag)world.style.cursor=pick(e.clientX,e.clientY,true)?'pointer':'grab';
+  };
+  world.onpointerup=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    const isClick=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6;
+    drag=null;world.style.cursor='grab';if(isClick)pick(e.clientX,e.clientY);
+  };
+  world.onlostpointercapture=()=>drag=null;
+  world.onwheel=e=>{if(!first&&!mode)targetDistance=clamp(targetDistance+e.deltaY*.004,1.38,4.85)};
+  window.addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey)return;
+    const code=e.code;
+    if(e.key==='Escape'){
+      if(mode==='zoom')showArt(painting.i,painting.sketch);
+      else if(mode)exit();
+      else autowalk=null;
+      return;
+    }
+    if(mode){
+      if(code==='Tab'){
+        const tab=[...overlay.querySelectorAll('button')],ix=tab.indexOf(document.activeElement);
+        e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
+      }
+      if(mode==='book'&&code==='KeyB')exit();
+      if(mode==='help'&&code==='KeyH')exit();
+      return;
+    }
+    if(emerge)return;
+    keys.add(code);
+    if(e.repeat)return;
+    if(/^Digit[1-6]$/.test(code))switchTo(+code[5]-1);
+    if(code==='KeyE')interact();
+    if(code==='KeyV')changeView();
+    if(code==='KeyM')sound.toggle();
+    if(code==='KeyF')full();
+    if(code==='KeyH')help();
+    if(code==='KeyB')journal();
+    if(code==='Home')home();
+  });
+  window.addEventListener('keyup',e=>keys.delete(e.code));
+  window.addEventListener('blur',release);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){release();sound.stop()}});
+  window.addEventListener('resize',resize);
+  $('cast').innerHTML=names.map((n,i)=>'<button data-i="'+i+'" aria-label="Play as '+n+'" title="'+n+' · '+roles[i]+' ('+(i+1)+')">'+face(i)+n+'</button>').join('');
+  fillFaces($('cast'));refreshCast();
+  $('cast').onclick=e=>{const b=e.target.closest('button');if(b)switchTo(+b.dataset.i)};
+  $('journal').onclick=()=>{if(!emerge)journal()};$('help').onclick=()=>{if(!emerge)help()};$('interact').onclick=interact;
+  $('view').onclick=()=>{if(!emerge)changeView()};$('full').onclick=full;
+}
+let lastTime=0;
+function tick(stamp){
+  const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
+  lastTime=stamp;
+  elapsed+=dt;
+  if(!mode){
+    movePlayer(dt);
+    if(!emerge)stepFriends(dt);
+  }
+  range+=(targetDistance-range)*(1-Math.exp(-dt*9));
+  look();chatBubbles();proximity();
+  for(const [i,a] of actors.entries()){
+    const p=a.root.position;
+    a.shadow.position.set(p.x,.008,p.z);
+    a.shadow.visible=a.root.visible;
+    a.shadow.material.opacity=.78*clamp(1-p.y,0,1);
+    a.stretch.position.set(p.x-.14,.006,p.z+.33);
+    a.stretch.visible=a.shadow.visible&&p.y<.08;
+    const speaking=mode==='chat'?i===focusId&&elapsed<lineEnds:a.speaking;
+    a.update(elapsed,mode||emerge?0:a.speed,speaking,mode==='photo'?[0,4,3].includes(i):!!(emerge&&i===player)||speaking&&Math.sin(elapsed*1.7+i)>.4);
+  }
+  if(flash>0){
+    flash=Math.max(0,flash-dt);
+    world.style.filter=flash?'brightness('+(1+flash*.85)+')':'';
+  }
+  room.step(elapsed);
+  renderer.render(scene,camera);
+  requestAnimationFrame(tick);
+}
+async function init(){
+  scene=new T.Scene();scene.background=new T.Color(0xffeebc);
+  camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.034,90);
+  renderer=new T.WebGLRenderer({canvas:world,antialias:true,powerPreference:'high-performance'});
+  resize();
+  const key=new T.DirectionalLight(0xffecd4,1.65);key.position.set(-3,6,-2);
+  scene.add(key,new T.HemisphereLight(0xfff8f0,0xddd9ea,1.85));
+  await Promise.all([document.fonts.load('400 36px Display'),document.fonts.load('700 15px Nunito')]);
+  await frame();room=await makeRoom(scene);
+  $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
+  await frame();
+  actors=names.map((name,i)=>{
+    const a=makeActor(i);
+    a.speed=0;
+    a.shadow=room.shadow(0,0,1.01,.64,.78);
+    a.stretch=room.shadow(0,0,.56,1.29,.38);
+    a.stretch.rotation.order='YXZ';a.stretch.rotation.y=-.43;
+    const b=document.createElement('button');b.className='bubble';b.hidden=true;
+    b.style.setProperty('--c',colours[i]);b.setAttribute('aria-label','Talk to '+name);
+    b.onclick=()=>talk(i);$('speech').append(b);a.bubble=b;
+    scene.add(a.root);return a;
+  });
+  $('count').textContent=seen.size+' / 6';
+  bind();home();
+  await frame();tick(performance.now());
+  await frame();$('loading').remove();document.body.dataset.ready='yes';
+}
+init().catch(err=>{
+  console.error(err);$('loading').querySelector('small').textContent='Please open this file in Chrome with WebGL 2 enabled.';
+  $('loading').querySelector('.bar').remove();
+});

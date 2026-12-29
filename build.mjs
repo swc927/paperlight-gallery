@@ -1,0 +1,17 @@
+import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
+import {build} from 'esbuild';
+const text = path=>read(path,'utf8');
+const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
+const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
+const licenses = ['three',...fonts].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
+const result=await build({entryPoints:['src/main.js'],bundle:true,minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
+const css=text('src/style.css')
+.replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
+.replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
+const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
+const doc=text('src/index.html').replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+.replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
+.replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
+mkdirSync('dist',{recursive:true});
+write('dist/Paperlight.html',doc);
+console.log('Built self-contained gallery',Math.round(Buffer.byteLength(doc)/1024)+' KiB');

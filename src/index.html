@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#39283a">
+<title>Paperlight · Marina Bay Gallery</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg aria-hidden="true" style="display:none"><defs>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5c-3-1-7-1-10 1zM12 6v14"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 2v10H2V9q0-2 1-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="question" viewBox="0 0 24 24"><path d="M8 8a4.2 4.2 0 1 1 6 3.7c-2 1-2 2-2 3.3M12 19h.01" stroke-width="2.5"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M11.5 4v16L6 15H2V9h4zM16 10l5 5m-5 0 5-5"/></symbol>
+<symbol id="speak" viewBox="0 0 24 24"><path d="M11.5 4v16L6 15H2V9h4zM15 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12m0-12L6 18"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+<symbol id="move" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M6 8l-4 4 4 4m12-8 4 4-4 4M8 6l4-4 4 4m-8 12 4 4 4-4"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="cranelogo" viewBox="0 0 66 56"><g stroke="none"><path fill="#ffdfaf" d="M0 13l35 10-10 18z"/><path fill="#fa8a7a" d="M5 1l34 22-9 18z"/><path fill="#fff6df" d="M30 41L58 0 43 37z"/><path fill="#ffb897" d="M25 41l26-21 9 0-14 12-5 12-20 10z"/><path fill="#ffecdb" d="M50 23l10-3 6 7-8-3-16 17z"/><path fill="#eb6a5c" d="M0 13l30 28-14-7z"/></g></symbol>
+</defs></svg>
+<canvas id="world" aria-label="Three-dimensional gallery. Move with W A S D. Drag to look around."></canvas>
+<div id="shading"></div>
+<div id="hud">
+  <header><svg class="logo"><use href="#cranelogo"/></svg><div><h1>Paperlight</h1><small>MARINA BAY GALLERY</small></div></header>
+  <nav>
+    <button id="journal" title="Sketchbook (B)"><svg><use href="#book"/></svg><span>Sketchbook</span><b id="count">0 / 6</b></button>
+    <button id="voice" class="round" title="Turn on voices (M)" aria-label="Turn on voices" aria-pressed="false"><svg><use href="#silent"/></svg></button>
+    <button id="help" title="How to play (H)" aria-label="How to play" class="round"><svg><use href="#question"/></svg></button>
+  </nav>
+  <div id="speech"></div>
+  <div id="controls"><span><kbd>W A S D</kbd> Move</span><span><svg><use href="#mouse"/></svg> Drag to look</span><span><kbd>E</kbd> Interact</span></div>
+  <div id="cast" aria-label="Switch characters"></div>
+  <div id="perspective"><button id="view" title="Switch view (V)"><svg><use href="#camera"/></svg><span>First person</span><kbd>V</kbd></button><button class="round" title="Fullscreen (F)" aria-label="Fullscreen" id="full"><svg><use href="#expand"/></svg></button></div>
+  <div id="pad"><span><svg><use href="#move"/></svg></span></div>
+  <button id="interact" hidden></button>
+</div>
+<div id="overlay" hidden role="dialog" aria-modal="true" aria-label="Gallery"></div>
+<div id="toast" role="status"></div>
+<div id="loading"><svg class="logo"><use href="#cranelogo"/></svg><h1>Paperlight</h1><small>OPENING THE GALLERY</small><div class="bar"></div></div>
+<script type="application/json" id="textures">ASSET_DATA</script>
+<script>/*BUNDLE*/</script>
+<!--LICENSES-->
+</body></html>

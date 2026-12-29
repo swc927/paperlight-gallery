@@ -39,3 +39,15 @@ test('Collision, stations and full camera orbits',()=>{
     }
   }
 });
+test('All active characters have an introduction and an idle partner for every round',()=>{
+  for(let player=0;player<names.length;player++) {
+    for(let r=0;r<20;r++){
+      const seats=socialPlan(player,r);
+      assert.equal(new Set(seats).size,5);
+      for(const k of [0,2]){
+        const lines=chats.filter(([a,b])=>[seats[k],seats[k+1]].includes(a)&&[seats[k],seats[k+1]].includes(b));
+        assert.ok(lines[Math.floor(r/10)]);
+      }
+    }
+  }
+});
