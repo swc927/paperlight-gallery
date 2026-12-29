@@ -92,3 +92,35 @@
  .labelText button{min-height:34px}
  .pager{margin-top:7px}
 }
+#salonBar [data-trip=show]{background:linear-gradient(125deg,#ffe7b3,#ffb970);color:#392033;gap:4px;padding-right:14px}
+#salonBar [data-trip=show]:hover{background:#ffefca}
+#salonBar [data-trip=show] svg{width:13px}
+#overlay.showtime{pointer-events:none;backdrop-filter:none;background:linear-gradient(#08061755,transparent 19%,transparent 76%,#0e071bbb);align-items:flex-end;padding:0 0 var(--bottom)}
+.showtime .x{position:fixed;top:var(--space);right:var(--space);border-color:#ffda934d;color:#ffefda;background:#1d1629a8}
+.showBrand{position:fixed;left:var(--space);top:var(--space);color:#ffdfa4;display:flex;align-items:center;gap:16px;text-shadow:0 2px 8px #181020}
+.showBrand span{font:400 27px/1 Display,serif}
+.showBrand small{padding-left:16px;border-left:1px solid #f5d58d99}
+.cinemaRail,.showAngles,.showLook{display:flex;align-items:center;justify-content:center}
+.cinemaRail{pointer-events:auto;padding:6px;gap:5px;border:1px solid #fce4af54;border-radius:30px;background:#160e21de;box-shadow:0 3px 20px #17061461}
+.cinemaRail button,.cinemaRail select{font:850 14px Nunito,sans-serif;cursor:pointer;min-height:38px;color:#fff3de;background:transparent;border:0;box-shadow:none;padding:0 13px;transition:none}
+.cinemaRail button:hover{background:#fff2;transform:none}
+.cinemaRail select{padding:0 5px;border-radius:7px;background-color:#241c2c}
+.cinemaRail select:focus-visible{outline:2px solid #ffc67a}
+.cinemaRail [data-cmd=playTour]{color:#37202f;background:#ffdc9b;min-width:107px}
+.cinemaRail [data-cmd=playTour]:hover{background:#fff2d6}
+.cinemaRail [data-cmd=motion]{color:#ffda9b;min-width:114px}
+.showAngles{position:relative}.showAngles button{padding:0 8px}
+.showAngles svg,.showLook svg{width:17px}
+.showLook{gap:5px;color:#ffcc84}
+.showAngles [data-cmd=rewind]{transform:rotate(180deg)}
+.shotTime{position:absolute;bottom:0;left:23%;width:54%;background:#ffc079;height:2px;transform-origin:left}
+@media(max-width:610px){
+ .cinemaRail{display:grid;grid-template-columns:auto auto;border-radius:23px;padding:5px;gap:1px}
+ .cinemaRail button,.cinemaRail select{font-size:13px;min-height:34px}
+ .showLook svg{display:none}.showBrand small{display:none}
+}
+.showtime .cleanFrame{position:fixed;top:var(--space);right:calc(var(--space) + 47px);width:36px;min-height:36px;color:#ffefda;border-color:#ffda934d;background:#1d1629a8}
+.showtime .cleanFrame svg{width:17px}
+.showtime .restoreFrame,#overlay.showtime.clean>:not(.restoreFrame){display:none}
+#overlay.showtime.clean{background:none}
+.showtime.clean .restoreFrame{display:block;position:fixed;inset:0;width:100%;height:100%;background:none;box-shadow:none;border:0;border-radius:0;transform:none;outline:none;cursor:zoom-out}

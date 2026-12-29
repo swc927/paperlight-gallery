@@ -1,13 +1,13 @@
 # Paperlight handover
 
-Version 1.5.0 on the private [feature/bear-company branch](https://github.com/swc927/paperlight-gallery/tree/feature/bear-company). Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.6.0 on the private [feature/celestial-theatre branch](https://github.com/swc927/paperlight-gallery/tree/feature/celestial-theatre). Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
-1. Clone this repository, run `git switch feature/bear-company` and use native Node.js 22 or newer. Run `npm ci`.
-2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon` and `npm run bears`. The last six checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
+1. Clone this repository, run `git switch feature/celestial-theatre` and use native Node.js 22 or newer. Run `npm ci`.
+2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon`, `npm run bears` and `npm run show`. The last seven checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
-4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon` and `npm run bears`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
+4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon`, `npm run bears` and `npm run show`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
 
 ## Architecture
 
@@ -15,6 +15,10 @@ Version 1.5.0 on the private [feature/bear-company branch](https://github.com/sw
 | --- | --- |
 | collector-input.mjs and build.mjs | Local input validation, whitelisted display fields and safe JSON embedding. No marketplace or account API |
 | src/salon.js and src/recital-piano.js | Procedural tribute theatre, lacquered grand, 12 changeable frames, floor reflector, brass fittings, spotlights, blossoms and clock |
+| src/celestial-vault.js | Two recessed painted star domes, moving orreries, crystal pendants and glints |
+| src/stage-lights.js and src/theatre-craft.js | Eight articulated fixtures, one follow spot, projected patterns, embroidered curtains, brass wings, moving clockwork, lanterns and petals |
+| src/night-scroll.js and src/picture-lights.js | Original scenic skyline and balcony panoramas, carved picture mouldings, glazing and sconces |
+| src/show.js and src/show-controls.js | Light cues, independent camera tracks, palette and motion controls |
 | src/print-wall.js and src/print-plan.js | Contact sheet, merged rear planes, wall geometry, bounds, frame layouts and trait matching |
 | src/collection-view.js and src/salon.css | Theatre controls, print search, local details, enlargement and side-wall placement |
 | src/companions.js | Original identities and palettes, group assignments, filtering and invitation rules |
@@ -41,6 +45,14 @@ Version 1.5.0 on the private [feature/bear-company branch](https://github.com/sw
 | art and build.mjs | Eight original lobby textures including the graphite atlas, 48 wing works, six MP3 tracks, esbuild bundling, embedded fonts, licences and data |
 
 Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and artwork. The browser may store the six portrait indices under `paperlight-v1` and the wing collection under `paperlight-wings`. Rooms and cast positions are reset when the file reopens. Speech defaults to off. C starts a two-shot and enables playback on that gesture unless M or the speaker control was already used. Players can save individual or group PNGs. The spring variation stays in memory for the session. It swaps only Sora’s render rig and preserves the conversation and movement state.
+
+## Light show
+
+The show uses the existing salon scene and the player’s renderer. The seven moving shots use metre coordinates and vertical fields of view. The camera tour and room motion have independent controls. `main.js` passes a clamped frame delta to the active room. `showClock` advances only while room motion is active. The automatic light colour cycles in 54 seconds. Each of the seven views lasts seven seconds. Choosing a single view parks the camera at its midpoint. Returning to the tour resumes from that point. A cast and its shadow are hidden during the tour, then restored at their previous positions.
+
+The personal pictures stay on the original selection meshes. The decorative glass and frames are separate instanced meshes, excluded from picking. The rear frames are generated once the atlas arrives. The first-person print view pulls back enough to leave room for its plaque. The stage plane accepts clicks only after cast and artwork picking. The piano remains an exhibit.
+
+The ceiling and scenery are procedural illustrations. The stage uses analytic haze and light pools, a real spotlight, simulated velvet and crystal highlights and the existing planar reflection pass. This is a fictional interior. No commercial music or likeness is used. The footage and screenshots from a personal edition contain collection imagery and must stay outside Git.
 
 ## Bear mode
 
@@ -90,10 +102,12 @@ Version 1.4 added seven unit checks for room space, the rear grid, page coverage
 
 The bear checks cover the full roster, all 8,010 ordered invitations, exact number matching, distinct outfit combinations, reply branches and audio cues. `npm run bears` exercises the offline menu, all 90 keyboard switches, active speaker changes with non-silent Web Audio, player responses, portrait controls, walking between halls, switching back to artists and print links. The phone checks emulate touch in portrait and landscape. A plain build exercises the album with default serial numbers.
 
+Version 1.6 adds camera projection checks for six viewport shapes, the colour cycle and the reduced-motion clock. The `show` browser test compares sampled WebGL pixels while moving and frozen. It exercises the seven views, three palettes and automatic playback, hidden controls, keyboard and touch input, resize, stage picking, walking to the rear wall and switching players. Verify this alongside `salon` and `bears` after changes to the theatre. Use the standard build and a local personal rebuild to exercise both atlas layouts.
+
 ## Constraints and next steps
 
 The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, six synthesized English voices with some changes of timbre between takes and approximate lip sync. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check would be useful before expanding the cast or adding more rooms.
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue the gallery on feature/bear-company. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the gallery on feature/celestial-theatre. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.

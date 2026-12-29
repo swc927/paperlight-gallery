@@ -2,10 +2,16 @@
 // Only the twelve reversible prints carry data from the collection.
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
+import {vault} from './celestial-vault.js';
+import {stageLights} from './stage-lights.js';
+import {pictureLights} from './picture-lights.js';
+import {skyline,scrolls} from './night-scroll.js';
+import {showClock} from './show.js';
+import {mechanism,velvet,wings,lanterns,blossom,petals} from './theatre-craft.js';
 import {makePiano} from './recital-piano.js';
 
 const PI=Math.PI,TAU=PI*2,H=PI/2,sides=[-1,1],v=(...p)=>new T.Vector3(...p);
-const gold=0xd99a51,shine=0xffdb8e,light=0xfff2c3,teal=0x163044,black=0x100f1b,wood=0x4c2131;
+const bronze=0x9b6133,gold=0xd99a51,shine=0xffdb8e,light=0xfff2c3,teal=0x163044,black=0x100f1b,wood=0x4c2131;
 function seed(n){return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)}
 function paint(w,h,draw){
   const el=document.createElement('canvas');el.width=w;el.height=h;
@@ -60,7 +66,7 @@ function fittings(scene){
   const post=(c,x,y,z,r,h)=>add(rod,c,x,y,z,r,h,r);
   const gem=(c,x,y,z,r,h)=>add(ball,c,x,y,z,r,h,r,0,0,0,false);
   function finish(){
-    const metal=new T.MeshPhongMaterial({specular:0x392532,shininess:26});
+    const metal=new T.MeshPhongMaterial({specular:0x574145,shininess:39});
     const unlit=new T.MeshBasicMaterial();
     for(const {g,lit,instances} of cache.values()){
       const items=new T.InstancedMesh(g,lit?metal:unlit,instances.length);
@@ -162,28 +168,6 @@ function floor(scene){
 
 function moon(scene,kit){
   const {add,box,lamp,gem}=kit,Y=4.88,Z=-13.31;
-  const landscape=paint(1536,1152,(c,w,h)=>{
-    const random=seed(962);
-    fill(c,'#090e23',0,0,w,h);
-    glow(c,w/2,h*.5,w*.47,h*.55,'#236c96');
-    glow(c,w/2,h*.72,w*.4,h*.25,'#a9e9ef99');
-    stars(c,w,h,1284);
-    for(let k=0;k<2;k++){
-      for(let x=0;x<w;){
-        const a=13+random()*67,y=h*(.60+k*.1+random()*.19),col=k?'#070e20':'#142942';
-        fill(c,col,x,y,a,h-y);
-        fill(c,col,x+a*.27,y-a*.23,a*.46,a*.27);
-        if(random()<.21)fill(c,col,x+a*.47,y-a*1.9,3,2*a);
-        for(let i=x+4;i<x+a-4;i+=7)for(let j=y+5;j<h;j+=11){
-          if(random()<.56)fill(c,random()<.7?'#fbc687af':'#effffbbc',i,j,3,5);
-        }
-        x+=a;
-      }
-    }
-    glow(c,w/2,h*.92,w*.34,h*.22,'#65abbbac');
-  });
-  panel(scene,landscape,0,5,-14,14.3,10.2);
-
   const dial=paint(1024,1024,(c,w,h)=>{
     c.translate(512,512);
     const g=c.createRadialGradient(0,-40,104,0,0,510);
@@ -262,13 +246,17 @@ function moon(scene,kit){
     }
     for(let j=-21;j<=21;j++)gem(light,j*.164,8.42+a*.987,z,.036,.036);
   }
-  return t=>{hands[2].rotation.z=2.71-t*TAU/60;hands[1].rotation.z=1.04-t*TAU/3600};
+  return t=>{
+    hands[0].rotation.z=-1.04-t*TAU/43200;
+    hands[1].rotation.z=1.04-t*TAU/3600;
+    hands[2].rotation.z=2.71-t*TAU/60;
+  };
 }
 
 // Sew the drapes as folded meshes. A tighter gathering at the tie changes
 // both the width of each pleat and the distance from the stage.
 function curtain(scene,kit){
-  const {box,post,lamp,gem}=kit;
+  const {box,post,lamp,gem}=kit,panels=[];
   function cloth(width,height,sample){
     const g=new T.PlaneGeometry(1,1,width,height),attr=g.attributes.position,rgb=[];
     for(let j=0;j<=height;j++)for(let i=0;i<=width;i++){
@@ -277,7 +265,7 @@ function curtain(scene,kit){
       rgb.push(.045+f*.70,.0017+f*f*.024,.011+f*.044);
     }
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-    scene.add(new T.Mesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})));
+    const mesh=new T.Mesh(g);panels.push(mesh);scene.add(mesh);
   }
   for(const a of sides){
     cloth(112,36,(u,t)=>{
@@ -308,6 +296,7 @@ function curtain(scene,kit){
       gem(shine,x,y-.1,z,.032,.09);
     }
   }
+  return velvet(panels);
 }
 
 // Cobalt on white glaze, turned on a lathe. The branches, tiny flowers and
@@ -337,8 +326,8 @@ function porcelain(scene,kit,halo){
     [.455,.72],[.37,.83],[.23,.92],[.16,.98],[.156,1.25],[.20,1.36],[.28,1.43],
     [.26,1.47],[.18,1.42],[.13,1.19]].map(p=>new T.Vector2(...p)),44);
   const mat=new T.MeshPhongMaterial({map:glaze,shininess:54,specular:0x627498,side:T.DoubleSide,
-    emissiveMap:glaze,emissive:0x989898});
-  const petal=new T.OctahedronGeometry();
+    emissiveMap:glaze,emissive:0x61616b});
+  const petal=blossom();
   for(const a of sides){
     const rnd=seed(179+a),x=3.66*a,z=-11.2;
     post(black,x,1.02,z,.447,.68);
@@ -360,10 +349,10 @@ function porcelain(scene,kit,halo){
             0,0,Math.atan2(sx-px,py-sy));
           for(let j=0;j<5;j++){
             const b=j*TAU/5,t=.034+rnd()*.032;
-            add(petal,[0xff7898,0xffd2cf,0xffa5b9][i%3],px+Math.sin(b)*.047,py+Math.cos(b)*.047,pz,
-              t*.69,t,.024,0,0,-b,false);
+            add(petal,[0xfa507a,0xffc5c7,0xff98ad][i%3],px+Math.sin(b)*.047,py+Math.cos(b)*.047,pz,
+              t*.73,t,.033,.42*Math.cos(b),.34*Math.sin(b),-b,true);
           }
-          gem(light,px,py,pz+.026,.026,.026);
+          gem(shine,px,py,pz+.026,.017,.019);
         }
       }
       if(n>0){
@@ -388,9 +377,31 @@ function stage(scene,kit,halo){
   }
   const top=.679;
   const rug=paint(1024,512,(c,w,h)=>{
-    fill(c,'#3b1726',0,0,w,h);
-    glow(c,512,256,528,259,'#ed9653cc');
-    glow(c,509,256,270,151,'#ffd980b2');
+    // Long walnut boards. Interrupt the grain at the end joints and
+    // sink paired brass inlays into the radial surround.
+    const rnd=seed(527);
+    fill(c,'#230f18',0,0,w,h);
+    for(let j=0;j<25;j++){
+      for(let x=-rnd()*200;x<w;){
+        const len=98+rnd()*182,y=j*21;
+        fill(c,['#4e2324','#5b2422','#522325','#3c1920'][Math.floor(rnd()*4)],x+.6,y+.7,len-.7,20.3);
+        for(let k=0;k<28;k++){
+          const v=y+1+18*rnd(),u=x+len*rnd();
+          c.beginPath();c.moveTo(u,v);c.quadraticCurveTo((x+u)*.5,v+6*rnd()-3,x,v);
+          c.strokeStyle=k%2?'#ffc77d23':'#25051851';c.lineWidth=rnd()*1.13;c.stroke();
+        }
+        x+=len;
+      }
+    }
+    c.save();c.translate(512,256);c.scale(1.88,1);
+    for(let i=0;i<80;i++){
+      c.rotate(TAU/80);c.beginPath();c.moveTo(0,-219);c.quadraticCurveTo(15,-233,0,-241);
+      c.quadraticCurveTo(-15,-233,0,-219);c.strokeStyle='#f1b872c5';c.lineWidth=.92;c.stroke();
+      if(i%4===0)sparkle(c,0,-229,6,'#ffcc81');
+    }
+    ring(c,214,'#dc9c5c',1.4);ring(c,217,'#7a4a33',1.4);c.restore();
+    glow(c,512,256,528,259,'#ed965355');
+    glow(c,509,256,270,151,'#ffd98061');
     for(const y of [240,247]){
       c.beginPath();c.ellipse(512,256,y*2,y,0,0,TAU);
       c.lineWidth=2;c.strokeStyle='#ffdd9b';c.stroke();
@@ -399,20 +410,25 @@ function stage(scene,kit,halo){
     glow(c,532,240,122,96,'#160a14db');
     glow(c,420,354,76,37,'#150515db');
   });
-  const topMesh=new T.Mesh(new T.CircleGeometry(1,96),new T.MeshBasicMaterial({map:rug}));
+  const topMesh=new T.Mesh(new T.CircleGeometry(1,96),new T.MeshPhongMaterial({
+    map:rug,specular:0x695355,shininess:58,emissive:0x775761,emissiveMap:rug
+  }));
   topMesh.scale.set(5.94,2.47,1);topMesh.rotation.x=-H;topMesh.position.set(0,top,-11.48);scene.add(topMesh);
   for(const a of sides)for(let i=1;i<16;i++){
     const x=a*i*.378,z=-11.49+3.263*Math.sqrt(1-(x/6.68)**2);
     gem(light,x,.067,z+.025,.035,.035);
     if(i%3===1)halo(x,.07,z+.06,.49,0xffaf55,.68);
   }
+  const rib=new T.CylinderGeometry(1,1,1,8);
+  for(let j=-52;j<=52;j++){
+    const a=PI*j/112,x=5.967*Math.sin(a),z=-11.48+2.515*Math.cos(a);
+    add(rib,j%4===0?shine:bronze,x,.57,z,.012,.106,.012);
+    if(j%4===0)gem(shine,x,.57,z+.03,.034,.043);
+  }
   const piano=makePiano();
-  piano.rotation.y=-.77;piano.scale.setScalar(1.115);piano.position.set(-.63,top+.004,-10.62);scene.add(piano);
-  const spot=new T.SpotLight(0xffdeb4,91,13,.64,.88,2);
-  spot.position.set(1.6,6,-8.8);spot.target.position.set(.28,1.5,-11);
-  scene.add(spot,spot.target);
-}
+  piano.rotation.y=-.49;piano.scale.setScalar(1.115);piano.position.set(-.63,top+.004,-10.62);scene.add(piano);
 
+}
 
 function boxes(scene,kit,halo){
   const {box,post,lamp,gem}=kit,frames=[];
@@ -423,19 +439,6 @@ function boxes(scene,kit,halo){
     for(let y=18;y<h;y+=42)for(let x=(y%84<42?0:21);x<w;x+=42)sparkle(c,x,y,11,'#dab07e18');
     c.shadowColor='#05041b';c.shadowOffsetY=21;c.shadowBlur=26;
     fill(c,'#0c0d17',95,209,580,582);
-  });
-  const theatre=paint(512,720,(c,w,h)=>{
-    fill(c,'#18091a',0,0,w,h);
-    glow(c,w/2,454,251,255,'#ee412558');
-    for(let x=0;x<w;x++){
-      const s=Math.sin(x/47*TAU),t=Math.cos(x/47*TAU);
-      fill(c,'rgba(10,2,10,'+(.36+s*.3)+')',x,0,1,h);
-      const y=209+102*Math.sin(x*PI/w);
-      fill(c,'rgb('+(103-s*44+t*15)+',13,39)',x,0,1,y);
-      fill(c,'#fcbe67',x,y,1,4);
-      if(!(x%7))fill(c,'#db9343',x,y+4,2,16);
-    }
-    glow(c,w/2,302,304,120,'#ff7b332e');
   });
   const lip=paint(768,128,(c,w,h)=>{
     fill(c,'#551931',0,0,w,h);
@@ -459,7 +462,6 @@ function boxes(scene,kit,halo){
     scene.add(mesh);
   }
   row(wall,3,4,6.99,2);
-  row(theatre,3,4.16,6.98,6.62);
   row(lip,2.99,.438,5.92,4.51);
   const plate=item=>paint(768,154,(c,w,h)=>{
     fill(c,'#191728',0,0,w,h);
@@ -562,60 +564,8 @@ function ceiling(scene,kit,halo){
     lamp(gold,a*6.11,5,9.716,.04,9.97,.054);
     lamp(shine,a*6.88,5,9.716,.04,9.97,.054);
   }
-  const mural=paint(1024,1024,(c,w,h)=>{
-    fill(c,'#0a1227',0,0,w,h);
-    glow(c,512,512,624,480,'#215172');stars(c,w,h,1412);c.translate(512,512);
-    for(const d of [163,180,300,455,464])ring(c,d,'#ffcb8099',1.6);
-    for(let i=0;i<24;i++){
-      c.rotate(TAU/24);c.save();c.translate(0,170);ring(c,261,'#d8b49047',1.5);c.restore();
-      sparkle(c,0,415,i%3?9:23,'#ffcb80cc');
-    }
-  });
-  box(black,0,10.07,-2,14.25,.13,24.3);
-  for(let i=0;i<2;i++){
-    const cap=panel(scene,mural,0,9.978,-4.7+i*9.75,9.7,9.68);cap.rotation.x=H;
-  }
-  for(const a of sides)for(const x of [4.8,5,5.8,6.36]){
-    box(teal,x*a,9.82,0,.13,.29,20);lamp(shine,x*a,9.67,0,.028,.036,20);
-  }
-  for(let i=0;i<7;i++){
-    const z=-9+3*i;
-    for(const a of sides){
-      box(teal,5.4*a,9.23,z,2.45,.224,.26,0,0,-a*.603);
-      lamp(gold,5.353*a,9.14,z,2.45,.04,.23,0,0,-a*.603);
-    }
-    if(i%3!==0)for(const a of sides)post(gold,4.45*a,9.83,z,.112,.34);
-    if(i%3===0){
-      box(teal,0,9.79,z,9.36,.247,.309);
-      for(const a of sides)lamp(gold,0,9.669,z+.152*a,9.48,.03,.04);
-    }
-  }
-  const torus=new T.TorusGeometry(1,.039,6,36);
-  for(const a of sides)for(const z of [-6,0,6]){
-    const x=3.87*a,y=6.68;
-    post(gold,x,y+1.75,z,.032,3.35);
-    for(const [r,h] of [[.18,1.54],[.48,.63],[.79,0],[.49,-.19],[.27,-.45]]){
-      add(torus,shine,x,y+h,z,r,r,r,H,0,0,false);
-    }
-    for(let i=0;i<16;i++){
-      const b=TAU*i/16,s=Math.sin(b),d=Math.cos(b);
-      for(const [r,h] of [[.78,.0],[.45,.62]]){
-        const X=x+s*r,Z=z+d*r;
-        post(gold,X,y+h+.08,Z,.046,.18);
-        gem(light,X,y+h+.235,Z,.063,.166);
-        gem(i%2?light:shine,X,y+h-.155,Z,.043,.165);
-        if(i%2===0)halo(X,y+h+.235,Z,.91,0xffaa54,.69);
-      }
-      for(let j=0;j<9;j++){
-        const h=.36+.14*j,r=.053+.732*(1-j/9)**1.75;
-        gem(j%3?shine:light,x+s*r,y+h,z+d*r,.029,.065);
-      }
-    }
-    gem(shine,x,y-.31,z,.36,.59);gem(light,x,y-.64,z,.15,.41);
-    halo(x,y,z,3.68,0xff9d49,.38);
-  }
+  return vault(scene,kit,halo);
 }
-
 
 // One camera-facing pass for the lights' haloes and drifting gold dust.
 function air(scene){
@@ -672,49 +622,34 @@ function air(scene){
   return {halo,finish};
 }
 
-function beams(scene,kit,halo){
-  for(const a of sides)for(const front of [false,true]){
-    const from=v(a*(front?3.5:5.31),front?8.6:7.88,front?-5.7:-7.8);
-    const to=v(-a*(front?.8:2.9),.66,-11.4);
-    const d=from.distanceTo(to),col=front?0xffcb74:0x9bd6ff;
-    const g=new T.CylinderGeometry(.088,front?1.37:.80,d,32,1,true);
-    const m=new T.ShaderMaterial({
-      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      uniforms:{tint:{value:new T.Color(col)}},
-      vertexShader:`varying float amount;
-        void main(){
-          vec4 p=modelViewMatrix*vec4(position,1.);
-          amount=clamp(dot(normalize(-p.xyz),normalize(normalMatrix*normal)),0.,1.);
-          amount*=.023+.18*pow(uv.y,4.);
-          gl_Position=projectionMatrix*p;
-        }`,
-      fragmentShader:`varying float amount;
-        uniform vec3 tint;
-        void main(){
-          gl_FragColor=vec4(tint,amount);
-          #include <colorspace_fragment>
-        }`
-    });
-    const mesh=new T.Mesh(g,m);mesh.position.lerpVectors(from,to,.5);
-    mesh.quaternion.setFromUnitVectors(v(0,1,0),from.clone().sub(to).normalize());scene.add(mesh);
-    const barrel=new T.Mesh(new T.CylinderGeometry(.24,.18,.68,16),new T.MeshPhongMaterial({color:black}));
-    barrel.quaternion.copy(mesh.quaternion);
-    barrel.position.copy(from).addScaledVector(from.clone().sub(to).normalize(),.34);scene.add(barrel);
-    kit.gem(light,...from.toArray(),.16,.14);
-    halo(...from.toArray(),2.8,col,1.1);
-  }
-}
-
 export function makeSalon(scene){
   scene.background=new T.Color(0x090b21);scene.fog=new T.FogExp2(0x191733,.019);
-  const key=new T.DirectionalLight(0xffecd4,1.14);key.position.set(-2,6,3);
-  scene.add(key,new T.HemisphereLight(0xeaeaff,0xb88394,1.43));
+  const key=new T.DirectionalLight(0xffecd4,1.04);key.position.set(-2,6,3);
+  const ambient=new T.HemisphereLight(0xeaeaff,0xb88394,1.29);
+  scene.add(key,ambient);
   const kit=fittings(scene),dust=air(scene);
   const prints=boxes(scene,kit,dust.halo);
   const clock=moon(scene,kit);
-  ceiling(scene,kit,dust.halo);curtain(scene,kit);stage(scene,kit,dust.halo);porcelain(scene,kit,dust.halo);
-  beams(scene,kit,dust.halo);
+  const roof=ceiling(scene,kit,dust.halo);
+  const folds=curtain(scene,kit);
+  stage(scene,kit,dust.halo);
+  porcelain(scene,kit,dust.halo);
+  const city=skyline(scene),silks=scrolls(scene,kit);
+  const lighting=stageLights(scene,kit,dust.halo);
+  const mounts=pictureLights(scene,kit,prints.frames,dust.halo);
+  const orbits=mechanism(scene,kit,dust.halo),rise=lanterns(scene),fall=petals(scene);
+  wings(kit,dust.halo);
   kit.finish();
-  const drift=dust.finish();
-  return {...prints,...floor(scene),step(t){clock(t);drift(t)}};
+  const drift=dust.finish(),show=showClock(matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const room={...prints,...floor(scene),show,step(elapsed,dt=0){
+    const cue=show.step(dt),t=show.time;
+    const {blue,rose,power}=cue;
+    ambient.color.setRGB(.81-.25*blue,.78-.29*rose,.85+.15*blue);
+    ambient.intensity=1.18+.16*power;
+    key.color.setRGB(1-.36*blue,.82-.23*rose,.63+.37*blue+.14*rose);
+    orbits(t);rise(t,cue);fall(t);folds(t,cue);
+    clock(t);drift(t);roof(t,cue);city(t,cue);silks(t,cue);lighting(t,cue);mounts(t,cue,room.wall);
+  }};
+  room.step(0);
+  return room;
 }

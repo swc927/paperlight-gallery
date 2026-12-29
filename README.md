@@ -18,6 +18,7 @@ Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, 
 | Open sketchbook | B | Book |
 | Galleries | G, then choose any hall. Walk through the arches | Galleries |
 | Collector’s theatre | J to enter, J again for the catalogue. Use [ and ] to change the large frames | Jay Chou, then the collection name |
+| Theatre light show | Click the stage or press T. H hides and restores controls | Tap Light show. Tap the expand icon for a clear view, then tap the scene to restore controls |
 | Scenes | C, then left or right to change scene | Scenes, then Previous or Next |
 | Toggle voices | M | Speaker |
 | Help and reset | H for help, Home to return to the entrance | Question mark, then Return to entrance |
@@ -45,6 +46,17 @@ The personal edition opens inside a Jay Chou fan tribute. The stage features an 
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
 The personal collection is a static offline exhibition. Only the supplied series appears in the theatre. Personal prints open as stills with catalogue details. The 60 original Paperlight works have pencil lessons. The local edition contains the display label, print images and metadata, so keep that file private.
+
+## The theatre light show
+
+Choose **Light show** beside the frame arrows, click the stage or press **T**. Seven camera views take you from the stage to the piano, ceiling, framed paintings, balcony murals, clock and aisle. The full tour loops in about 49 seconds. Press **H** or the expand icon to hide the controls. Tap the picture or press **H** again to restore them. **Esc**, **T** or the close button returns you to your character.
+
+- **Pause tour** holds the camera while the stage keeps moving. Pick a view by name to hold its centre shot. Use the arrow buttons to move between views.
+- **Auto** cycles through amber, moonlight and rose. Select any of the three palettes to keep that colour while exploring on foot.
+- **Freeze lights** holds the lighting, clock, orbits, lanterns, cloth and petals. **Run lights** restarts them. When the device requests reduced motion, both the camera tour and room effects start paused.
+- The room remembers its lighting settings until you reload. Entering a show hides the active cast. Closing it restores the same player and camera position.
+
+The two domes, crystal chandeliers, illustrated mountain panoramas and skyline are original scenery for the fictional theatre. The existing print images remain still behind the new frames. The show adds no music, recording or celebrity appearance.
 
 ## Drawing replay
 
@@ -84,9 +96,10 @@ npm run replay
 npm run collection
 npm run salon
 npm run bears
+npm run show
 ```
 
-The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon` and `npm run bears`. That command reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears` and `npm run show`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
 
 Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
 

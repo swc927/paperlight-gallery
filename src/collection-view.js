@@ -28,11 +28,11 @@ export function salonControls(inside){
     <button data-trip="wall">Full wall</button><button data-trip="stage">Piano</button><button data-trip="entry">Aisle</button></div>
     <div class="hanging"><button aria-label="Previous frames" data-trip="back">${chevron}</button>
     <span class="frameText">Frames <span id="pageLabel" aria-live="polite">${page+1} / ${pages}</span></span>
-    <button aria-label="Next frames" data-trip="forward">${chevron}</button></div>`;
+    <button aria-label="Next frames" data-trip="forward">${chevron}</button><button data-trip="show" title="Watch light show (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9z" style="fill:currentColor;stroke:none"/></svg>Light show</button></div>`;
 }
 export async function fillSalon(scene,room){
   const [wall]=await Promise.all([makeWall(scene,collection),hang(room,0)]);
-  room.wall=wall;
+  room.wall=wall;room.step(0);
 }
 export async function hang(room,to){
   const request=++latest;
