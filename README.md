@@ -24,6 +24,8 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 ## Portrait camera
 
+For the blue-eyed, peach-blonde look, press **P → 5 → Spring look**.
+
 Open **Portrait**, choose an artist and drag to turn the camera around them. Select **Backlight** or **Face window** to turn the artist and camera together. Move **Zoom** to see the reflected windows and paintings in their eyes. **Save** gives you the picture without controls. With Sora selected, **Spring look** changes her hair, ribbon and outfit until you select **Original look** or reload the game. Your position in the gallery stays the same.
 
 ## Rebuild and test

@@ -137,3 +137,10 @@ kbd{font:900 11px/1 Nunito;letter-spacing:.08em;display:inline-flex;align-items:
 @media(max-width:670px){#portrait{width:36px;min-height:36px}}
 @media(max-width:375px){#journal #count,header small{display:none}.strip button{padding:0 8px}.strip{gap:4px}.strip label{font-size:12px}}
 @media(max-height:500px){.studioName div{display:none}.strip{max-width:100%}.strip button{min-height:33px;font-size:12px}.strip label{font-size:0;padding:0}#lens{width:90px}}
+@media(max-width:350px){header .logo{display:none}}
+@media(max-height:600px) and (min-aspect-ratio:5/4){
+ #overlay.chat{justify-content:flex-end;align-items:center;padding:10px}
+ .chat .panel{width:47vw;max-height:calc(100dvh - 20px);padding:15px 18px}
+ .chat .panel h2{font-size:24px}
+ .chat .panel .actionbar{margin-top:10px}
+}

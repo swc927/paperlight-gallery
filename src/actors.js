@@ -1,6 +1,7 @@
 // Original cast. Rigid, articulated cel meshes, each with its own painted expression atlas.
 // Joint transforms are shared between the shaded pass and the inverted outline shell.
 import * as T from 'three';
+import {visibilityGLSL} from './light.js';
 import {makeEyes,sculptFace} from './eyes.js';
 import {styleHair} from './hair.js';
 
@@ -20,9 +21,9 @@ const springPalette=['ffc589','c17054','fff5cf','30bde7','3386a2','b0eff1','3245
 
 function expressionAtlas(hair, boy, idx) {
   const c=document.createElement('canvas');
-  c.width=512; c.height=1536;
+  c.width=c.height=1024;
   const p=c.getContext('2d');
-  p.lineCap=p.lineJoin='round';
+  p.scale(2,2);p.lineCap=p.lineJoin='round';
   function shape(d,color,w=0) {
     const q=new Path2D(d);
     if(w){p.strokeStyle=color;p.lineWidth=w;p.stroke(q)}
@@ -31,23 +32,26 @@ function expressionAtlas(hair, boy, idx) {
   function spot(x,y,w,h,col) {
     p.beginPath();p.ellipse(x,y,w,h,0,0,tau);p.fillStyle=col;p.fill();
   }
-  for(let f=0;f<3;f++) {
-    p.save();p.translate(256,512*f);
-    for(const s of [-1,1]){
-      p.save();p.scale(s,1);
-      const shade=p.createRadialGradient(133,344,0,133,344,74);
-      shade.addColorStop(0,boy?'rgba(251,91,97,.21)':'rgba(251,91,97,.39)');shade.addColorStop(1,'rgba(248,122,123,0)');
-      spot(133,344,74,47,shade);
-      for(let j=0;j<3;j++) shape('M'+(116+j*13)+' 358l6 -12','#c9676d64',1.7);
-      p.translate(98,274);
-      if(boy){p.scale(1,.70);p.rotate(-.115)}
-      shape(boy?'M-62 -83 Q-26 -105 16 -109L69 -97 Q21 -105 -51 -72Z':
-        'M-61 -73 Q-18 -107 59 -82 Q14 -91 -60 -64Z','#'+hair);
-      p.restore();
-    }
-    spot(-3,351,4,1.2,'#cf786568');spot(8,351,2,1.2,'#cf78656a');
-    spot(-3,337,3.4,2.2,'#fff8ecdf');
-    spot(0,424,9,1.7,'#fffcf0d0');
+  p.save();p.translate(256,0);
+  for(const s of [-1,1]){
+    p.save();p.scale(s,1);
+    const shade=p.createRadialGradient(133,344,0,133,344,74);
+    shade.addColorStop(0,boy?'rgba(251,91,97,.17)':'rgba(251,91,97,.30)');shade.addColorStop(1,'rgba(248,122,123,0)');
+    spot(133,344,75,75,shade);
+    for(let j=0;j<3;j++) shape('M'+(116+j*13)+' 358l6 -12','#c9676d64',1.7);
+    p.translate(98,274);
+    if(boy){p.scale(1,.70);p.rotate(-.115)}
+    shape(boy?'M-62 -83 Q-26 -105 16 -109L69 -97 Q21 -105 -51 -72Z':
+      'M-61 -73 Q-18 -107 59 -82 Q14 -91 -60 -64Z','#'+hair);
+    p.restore();
+  }
+  shape('M-2 342 l-2 6 l5 2','#bf705584',1.8);
+  spot(-3,337,3.4,2.2,'#fff8ecdf');
+  spot(-2,423,7,1.6,'#fffcf0d0');
+  p.restore();
+  // Pack the two speech shapes below the chin, instead of tripling the map.
+  for(let f=0;f<3;f++){
+    p.save();p.translate(256+(f===0?0:f===1?-136:136),f===0?0:60);
     if(!f)shape(idx===5?'M-25 410 Q0 406 21 410':'M-29 406 Q-4 419 30 404','#9b5050',3.3);
     else{
       p.save();p.translate(0,409);p.scale(f===1?1:.65, f===1?1:.9);
@@ -93,7 +97,8 @@ const frag=`
   varying float strand,kind;
   uniform sampler2D atlas;
   uniform samplerCube probe;
-  uniform vec2 expression;
+  ${visibilityGLSL}
+  uniform float expression;
   float sat(float x){return clamp(x,0.,1.);}
   void main(){
     #ifdef EDGE
@@ -105,14 +110,17 @@ const frag=`
       float metal=step(1.5,kind);
       float front=0.;
       // Use UV derivatives from the unwrapped face, before mouth tile selection.
-      vec2 dx=dFdx(face)*vec2(1.,.333333),dy=dFdy(face)*vec2(1.,.333333);
+      vec2 dx=dFdx(face),dy=dFdy(face);
       if(face.x>-.01){
         vec2 uv=clamp(face,vec2(.001),vec2(.999));
         vec2 p=(uv-vec2(.5,.532))*.256;
         front=1.-smoothstep(.105,.127,abs(p.x));
-        uv.y=(uv.y+2.-expression.y)/3.;
+        float show=step(.143,uv.y);
+        if(expression>.5 && abs(p.x)<.024 && p.y<-.061 && p.y>-.098){
+          uv+=vec2(expression<1.5?-136.:136.,-60.)/512.;
+        }
         vec4 ink=textureGrad(atlas,uv,dx,dy);
-        base=mix(base,ink.rgb,ink.a*front);
+        base=mix(base,ink.rgb,ink.a*front*show);
         // Soft ambient contact beneath the fringe, brows, lips and eye sockets.
         vec2 f=vec2(abs(p.x),p.y);
         vec2 hollow=(f-vec2(.051,.008))/vec2(.039,.021);
@@ -128,7 +136,8 @@ const frag=`
       vec3 sky=normalize(vec3(0.,2.5,-6.35)-wp);
       vec3 track=normalize(vec3(wp.x<0.?-2.94:2.94,5.27,clamp(floor(wp.z/2.48+.5),-2.,2.)*2.48)-wp);
       float d=dot(N,sun), diffuse=sat(dot(N,sky)*.57+.46);
-      float direct=window*smoothstep(-.09,.14,d);
+      float visibility=contact(wp,N);
+      float direct=window*smoothstep(-.09,.14,d)*visibility;
       float upLight=sat(dot(N,track));
       float edge=1.-sat(dot(N,V));
       float fresnel=edge*edge;
@@ -138,7 +147,9 @@ const frag=`
       tone+=key*direct*(.15+.43*sat(d));
       tone+=vec3(.12,.088,.10)*smoothstep(-.08,.04,d);
       tone=mix(tone,vec3(.63,.45,.49)+tone*.44,skin*.75);
-      tone+=vec3(.12,.135,.11)*front;
+      tone+=vec3(.075,.092,.095)*front;
+      // A peach bounce keeps the small shadows beneath the bangs soft.
+      tone*=mix(vec3(.71,.58,.63),vec3(1.),visibility);
       vec3 outCol=base*tone;
       float rim=fresnel*(.04+.36*sat(d+.42)*(.36+window)+.09*upLight);
       outCol+=vec3(1.,.73,.51)*rim*(.61+base*.58);
@@ -149,22 +160,25 @@ const frag=`
         float band=abs(N.y-(.31+.23*V.y+.13*dot(sky,V)));
         float satin=.40*exp(-band*band*56.)+.34*(1.-smoothstep(.015,.069,band));
         vec3 silk=(.062+sqrt(base)*.37)*(satin*(.4+.72*upLight)+.54*pow(top,18.));
-        outCol+=strand*(silk+key*window*.68*pow(cone,25.)+.21*rim);
+        outCol+=strand*(silk+key*window*.68*visibility*pow(cone,25.)+.21*rim);
       }else if(metal>.5){
         vec3 env=textureCube(probe,reflect(-V,N)).rgb;
         outCol+=base*(.42*env+.29*fresnel)+vec3(1.,.97,.80)*(1.24*pow(top,48.)+1.45*pow(cone,68.)*window);
       }else if(skin>.5){
-        float spec=pow(cone,48.)*window*.11+pow(top,32.)*.080;
+        float spec=pow(cone,48.)*window*.11+pow(top,32.)*.080*visibility;
         outCol+=vec3(1.,.83,.73)*spec;
       }else{
         outCol+=.073*pow(top,11.)*(.25+base)+key*.09*window*pow(cone,22.);
+        // Roll off the brightest cloth highlights so the collar stays legible.
+        vec3 hot=max(outCol-.66,vec3(0.));
+        outCol-=hot-hot/(1.+2.55*hot);
       }
       gl_FragColor=vec4(outCol,1.);
     #endif
     #include <colorspace_fragment>
   }`;
 
-export function makeActor(i,probe=null,spring=false) {
+export function makeActor(i,{probe,shade},spring=false) {
   const [hair,deep,glint,iris,jacket,trim,pants,shoe,skin]=spring?springPalette:palettes[i];
   const boy=i%2===1;
   const [rin,kai,yuna,haru,sora,rei]=[0,1,2,3,4,5].map(n=>i===n);
@@ -195,7 +209,7 @@ export function makeActor(i,probe=null,spring=false) {
     for(const j of geometry.index.array)indices.push(first+j);
   }
   function ball(b,c,x,y,z,w,h,d,rx=0,ry=0,rz=0,ol=.002) {
-    const g=new T.SphereGeometry(1,20,13).scale(w,h,d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
+    const g=new T.SphereGeometry(1,b===head?20:16,b===head?13:10).scale(w,h,d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
     add(b,g,c,ol);
   }
   function grid(m,n,point) {
@@ -246,7 +260,7 @@ export function makeActor(i,probe=null,spring=false) {
   }
 
   add(head,sculptFace(grid),skin,.0017,0,true);
-  const eyes=makeEyes(root,scale,i,iris,probe);
+  const eyes=makeEyes(root,scale,i,iris,probe,shade);
   for(const s of [-1,1]){
     ball(head,skin,s*.119,-.042,0,.023,.036,.021);
     ball(head,'ed9987',s*.122,-.043,.018,.011,.017,.005,0,0,0,0);
@@ -284,7 +298,8 @@ export function makeActor(i,probe=null,spring=false) {
     ball(torso,black,0,.031,.117,.021,.017,.005);
   }
   if(rin||yuna){
-    loft(torso,white,[[.388,.091,.092],[.427,.072,.078],[.45,.059,.061]]);
+    loft(torso,white,[[.388,.101,.096],[.427,.072,.081],[.45,.059,.061],[.451,.048,.05]]);
+    hoop(torso,gold,0,.437,0,.067,.0015,.99,1.12,Math.PI/2);
     for(const s of [-1,1]){
       lock(torso,white,[[.044*s,.428,.071],[.073*s,.391,.099],[.058*s,.323,.128]],.046,.013,[1,0,0],0);
       for(let j=0;j<3;j++)ball(torso,gold,s*.064,.229-j*.058,.104-j*.009,.008,.008,.007);
@@ -317,7 +332,16 @@ export function makeActor(i,probe=null,spring=false) {
     ball(torso,jacket,0,.399,-.048,.151,.058,.104);
     hoop(torso,trim,0,.416,-.055,.113,.013,1.19,1.04,Math.PI/2);
     if(sora){
-      loft(torso,white,[[.403,.073,.082],[.436,.057,.061]]);
+      loft(torso,white,[[.399,.094,.095],[.421,.086,.091],[.454,.064,.072],[.465,.063,.068],[.465,.049,.052]]);
+      hoop(torso,trim,0,.448,0,.068,.0026,1,1.1,Math.PI/2);
+      if(spring){
+        for(const s of [-1,1]){
+          line(torso,gold,[[s*.051,.438,.062],[s*.042,.424,.083],[s*.027,.406,.096],[s*.018,.396,.102],[s*.004,.384,.107]],.00155);
+        }
+        ball(torso,gold,0,.38,.107,.012,.014,.006);
+        ball(torso,'0e8288',0,.38,.111,.008,.010,.005);
+        ball(torso,'b2fffd',-.002,.385,.115,.002,.002,.001,0,0,0,0);
+      }
       for(const s of [-1,1]){
         line(torso,black,[[s*.074,.423,.019],[s*.09,.371,.102],[s*.059,.21,.125]],.009);
       }
@@ -402,8 +426,7 @@ export function makeActor(i,probe=null,spring=false) {
   geometry.boundingSphere=new T.Sphere(new V(0,.89,0),1.12);
   const pose=rig.map(b=>b.matrixWorld);
   while(pose.length<20)pose.push(new T.Matrix4());
-  const face=new T.Vector2();
-  const uniforms={stride:{value:0},pose:{value:pose},probe:{value:probe},atlas:{value:expressionAtlas(deep,boy,i)},expression:{value:face}};
+  const uniforms={...shade,stride:{value:0},pose:{value:pose},probe:{value:probe},atlas:{value:expressionAtlas(deep,boy,i)},expression:{value:0}};
   for(const edge of [false,true]){
     const mat=new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms,defines:edge?{EDGE:1}:{},side:edge?T.BackSide:T.FrontSide});
     const mesh=new T.Mesh(geometry,mat);mesh.scale.setScalar(scale);root.add(mesh);
@@ -418,7 +441,7 @@ export function makeActor(i,probe=null,spring=false) {
     phase+=dt*min(14,abs(speed)*3.34+1.6);
     const idle=1-move, sway=sin(t*1.65), breath=sin(t*2.7);
     const blink=1-T.MathUtils.smoothstep(abs((t%(3.67+i*.11))-.68),.018,.137);
-    face.set(blink,talking?[0,1,2,1,0,2,1,2,0,1][Math.floor(t*10)%10]:0);
+    uniforms.expression.value=talking?[0,1,2,1,0,2,1,2,0,1][Math.floor(t*10)%10]:0;
     uniforms.stride.value=move*(.30+.32*abs(sin(phase)))*(rin ? .86:1.11);
     body.position.y=move*(-.026-.033*cos(2*phase))+.002*breath*idle;
     body.rotation.y=.094*move*sin(phase);

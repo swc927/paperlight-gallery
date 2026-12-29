@@ -1,9 +1,10 @@
 import * as T from 'three';
+import {visibilityGLSL} from './light.js';
 
 // Horizontal sections of the skull, in head-local metres. The eyelid margins
 // and skin are sampled from the same surface, including the orbital hollows.
 const profile=[
-  [-.134,.003,.006,.064],[-.129,.021,.024,.054],[-.118,.041,.047,.042],
+  [-.134,.0001,.0001,.064],[-.129,.021,.024,.054],[-.118,.041,.047,.042],
   [-.098,.072,.075,.025],[-.071,.099,.099,.012],[-.041,.115,.114,.003],
   [0,.120,.120,0],[.04,.123,.12,-.004],[.081,.107,.105,-.006],
   [.113,.07,.072,-.006],[.119,.005,.005,0]
@@ -55,6 +56,7 @@ const fragmentShader=`
   uniform vec3 hue;
   uniform vec2 gaze;
   uniform samplerCube probe;
+  ${visibilityGLSL}
   varying vec3 worldPos,cam,axisX,axisY,axisZ;
   varying vec2 q;
   varying float s;
@@ -73,9 +75,9 @@ const fragmentShader=`
     float opening=max(max(y-top,low-y),abs(x)-1.);
     float lashWidth=(.055+.078*smoothstep(-.88,.66,x))*(1.-boy*.21);
     float upper=edge(abs(y-top-lashWidth*.27)-lashWidth*.56,aa)
-                *smoothstep(-1.02,-.59,x)*(1.-smoothstep(.82,1.01,x));
-    float flick=smoothstep(.53,.84,x)*(1.-smoothstep(.84,1.24,x));
-    float wing=edge(abs(y-(.339+slant+.22*(x-.82)-blink*.48))-.113*flick,aa)*step(.01,flick);
+                *smoothstep(-1.02,-.59,x)*(1.-smoothstep(.79,1.015,x));
+    float flick=smoothstep(.51,.77,x)*(1.-smoothstep(.78,1.24,x));
+    float wing=edge(abs(y-(.332+slant+.10*(x-.8)+1.23*(x-.82)*(x-.82)-blink*.48))-.088*flick,aa)*step(.01,flick);
     float lashes=max(upper,wing);
     for(int j=0;j<3;j++){
       float i=float(j);
@@ -88,6 +90,7 @@ const fragmentShader=`
     float crease=edge(abs(y-top-.235+.044*x)-.014,aa)*smoothstep(-.93,-.51,x)*(1.-smoothstep(.27,.71,x))*(1.-blink);
     float area=edge(opening,aa);
     float alpha=max(max(lashes,area),max(.76*lower,.5*crease));
+    alpha*=smoothstep(-.10,.12,view.z);
     if(alpha<.025) discard;
 
     // The iris lies behind the transparent cornea. Use a small, bounded
@@ -103,18 +106,21 @@ const fragmentShader=`
     float sweep=smoothstep(-.54,.78,-u.y);
     float grain=sin(69.*a+sin(29.*a+6.*r)*1.35)+.55*sin(133.*a-3.*r)+.35*sin(213.*a+7.*r);
     grain*=smoothstep(.36,.72,r)*(1.-smoothstep(.87,1.,r))*(1.-smoothstep(.017,.052,aa));
-    vec3 iris=mix(ink*.65+jewel*.032,jewel*1.25,sweep*sweep);
+    vec3 iris=mix(ink*.65+jewel*.032,jewel*1.05,sweep*sweep);
     iris+=jewel*(.08+.07*grain)*smoothstep(.33,.65,r);
-    iris+=pow(jewel,vec3(.32))*(.37+.11*grain)*exp(-90.*pow(abs(r-.746),2.))*smoothstep(.1,.74,-u.y);
+    iris+=pow(jewel,vec3(.32))*(.28+.10*grain)*exp(-90.*pow(abs(r-.746),2.))*smoothstep(.1,.74,-u.y);
     iris=mix(iris,ink+jewel*.03,smoothstep(.82,.99,r));
-    float pupil=length(u*vec2(1.,.78));
+    float pupil=length(u*vec2(.95,.75));
     iris+=jewel*.26*exp(-450.*pow(abs(pupil-.37),2.))*(.48-.47*u.y);
     iris=mix(iris,vec3(.007,.003,.017),edge(pupil-.337,aa*1.3));
     iris*=1.-shade*.57;
-    iris+=vec3(1.,.92,.65)*(.68*oval(u-vec2(.40,-.56),vec2(.06,.093),aa)
-                             +.88*sparkle(u-vec2(-.34,-.615),.046,aa)
+    iris+=vec3(1.,.92,.65)*(.68*oval(u-vec2(.44,-.49),vec2(.06,.093),aa)
+                             +.88*sparkle(u-vec2(-.34,-.615),.034,aa)
                              +.65*sparkle(u-vec2(.23,-.68),.027,aa));
     vec3 col=mix(sclera,iris,edge(r-1.,aa*1.6));
+    // The inner rim catches the warm light along the lower lid.
+    float rim=edge(abs(y-low-.021)-.009,aa)*smoothstep(.04,.45,x)*(1.-smoothstep(.68,.89,x));
+    col+=vec3(.87,.70,.53)*rim*.38;
 
     // Local optical axes stay parallel, even on the curved side of the face.
     vec2 p=vec2(x*s,y)*vec2(.63,.76);
@@ -122,16 +128,18 @@ const fragmentShader=`
     vec3 V=normalize(cameraPosition-worldPos);
     vec3 R=reflect(-V,N);
     vec3 env=textureCube(probe,R).rgb;
+    float lit=contact(worldPos,axisZ);
     float fresnel=.042+.54*pow(1.-clamp(dot(V,N),0.,1.),4.);
-    col+=env*(fresnel+.19*max(0.,R.y)+.38*smoothstep(.63,1.,env.r))*smoothstep(.0,.14,top-y);
+    col*=.75+.25*lit;
+    col+=env*(fresnel+.14*max(0.,R.y)+.21*smoothstep(.60,1.,env.r))*smoothstep(.0,.14,top-y);
     vec3 key=normalize(vec3(0.,2.5,-6.35)-worldPos);
     float arch=dot(key,R);
-    col+=vec3(1.,.85,.65)*(.70*smoothstep(.943,.949,arch)+.16*pow(max(0.,arch),23.));
+    col+=vec3(1.,.85,.65)*(.12*lit*pow(max(0.,arch),58.));
     // Broad studio fill and two softbox pinlights over the reflective layer.
-    vec2 light=vec2(x*s,y)-view.xy*vec2(.70,.56)+vec2(.225,-.215);
-    float catchlight=oval(light,vec2(.104,.108),aa)+.90*sparkle(light-vec2(-.125,-.122),.038,aa);
+    vec2 light=vec2(x*s,y)-view.xy*vec2(.63,.48)+vec2(.205,-.198);
+    float catchlight=oval(light,vec2(.091,.101),aa)+.90*sparkle(light-vec2(-.125,-.122),.038,aa);
     col+=vec3(1.,.95,.88)*(.23*exp(-32.*dot(light,light))+1.55*catchlight);
-    col+=vec3(.8,.92,1.)*sparkle(light-vec2(.515,-.46),.051,aa);
+    col+=vec3(.8,.92,1.)*sparkle(light-vec2(.555,-.50),.039,aa);
     col+=vec3(1.,.8,.64)*edge(abs(y-low-.036)-.015,aa)*smoothstep(.45,.82,x)*.64;
     col=mix(col,vec3(.26,.085,.066),crease);
     col=mix(col,vec3(.102,.024,.034),lower);
@@ -141,9 +149,9 @@ const fragmentShader=`
     #include <colorspace_fragment>
   }`;
 
-export function makeEyes(root,scale,i,iris,probe){
+export function makeEyes(root,scale,i,iris,probe,shade){
   const boy=i%2, pos=[],uv=[],side=[],indices=[],dome=[];
-  const width=boy?.035:.036, h=width*[1,.76,.95,.81,1.04,.73][i];
+  const width=boy ? .035 : .036, h=width*[1,.76,.95,.81,1.04,.73][i];
   const nx=48,ny=32;
   for(const s of [-1,1]){
     for(let j=0;j<=ny;j++){
@@ -165,7 +173,7 @@ export function makeEyes(root,scale,i,iris,probe){
   for(const [key,values,size] of [['position',pos,3],['uv',uv,2],['side',side,1],['dome',dome,1]])
     g.setAttribute(key,new T.Float32BufferAttribute(values,size));
   g.setIndex(indices);
-  const uniforms={blink:{value:0},boy:{value:boy},slant:{value:[.051,.155,.015,.061,.087,.18][i]},
+  const uniforms={...shade,blink:{value:0},boy:{value:boy},slant:{value:[.051,.155,.015,.061,.087,.18][i]},
     hue:{value:new T.Color('#'+iris)},gaze:{value:new T.Vector2()},focus:{value:0},probe:{value:probe||null}};
   const mesh=new T.Mesh(g,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide,transparent:true}));
   mesh.material.forceSinglePass=true;

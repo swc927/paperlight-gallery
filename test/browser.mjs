@@ -82,7 +82,9 @@ async function portrait(page,mobile=false){
   await press('next');
   await subject(4);
   await press('outfit');
+  assert.equal(await cmd(page,'outfit').getAttribute('aria-pressed'),'true');
   await press('light');
+  assert.equal(await cmd(page,'light').getAttribute('aria-pressed'),'true');
   const lens=editor.locator('input[type=range]#lens');
   const box=await inView(page,lens,'Portrait lens');
   const initial=await lens.inputValue();
@@ -121,6 +123,14 @@ async function portrait(page,mobile=false){
   assert.ok(image.length>30000 && image.readUInt32BE(16)>=300 && image.readUInt32BE(20)>=300);
   await page.keyboard.press('Escape');
   await editor.waitFor({state:'hidden'});
+  await page.locator('#hud').waitFor();
+  await activate(page.locator('#portrait'));
+  await page.keyboard.press('5');
+  await subject(4);
+  assert.equal(await cmd(page,'outfit').getAttribute('aria-pressed'),'true');
+  await press('outfit');
+  assert.equal(await cmd(page,'outfit').getAttribute('aria-pressed'),'false');
+  await press('close');
   await page.locator('#hud').waitFor();
   console.log('PASS '+prefix+' navigation, outfit and lighting controls, lens, orbit gesture, export and exit');
 }

@@ -53,6 +53,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  if(camera.view?.enabled)camera.clearViewOffset();
   if(photoRestore){
     actors.forEach((a,i)=>{a.root.position.copy(photoRestore[i].p);a.root.rotation.y=photoRestore[i].r});
     photoRestore=null;
@@ -145,12 +146,20 @@ function talk(i,branch=-1,stage=0){
     constrain(cam,.22);
     cam.y=a.height-.149;
     observer={cam,at:new V(p.x,a.height-.392,p.z)};
+    frameDialogue();
     a.root.rotation.y=Math.atan2(cam.x-p.x,cam.z-p.z);
   }
 }
+function frameDialogue(){
+  // On landscape phones the conversation sits beside the speaker.
+  const split=innerHeight<=600 && innerWidth/innerHeight>=1.25;
+  const x=split ? .223:0;
+  const y=split ? -.125 : innerWidth<520 ? .088:clamp((880-innerHeight)*.00039,0,.083);
+  camera.setViewOffset(innerWidth,innerHeight,x*innerWidth,y*innerHeight,innerWidth,innerHeight);
+}
 function portrait(){
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
-  pose={id:player,theta:-.15,tilt:.025,lit:true,zoom:28};
+  pose={id:player,theta:-.15,tilt:.025,lit:true,zoom:22};
   openPanel('portrait',portraitControls(closeButton,svg));
   syncStudio(overlay,pose,spring);
   $('lens').oninput=()=>pose.zoom=Number($('lens').value);
@@ -159,7 +168,7 @@ function portrait(){
 function changeOutfit(){
   // Swap the render rig only. Keep the movement, interaction and social state.
   const a=actors[4];
-  if(!alternate)alternate=makeActor(4,studio.probe,true);
+  if(!alternate)alternate=makeActor(4,studio,true);
   const {root,update,height,headPoint}=a;
   alternate.root.position.copy(root.position);
   alternate.root.rotation.copy(root.rotation);
@@ -305,6 +314,7 @@ function look(){
     camera.position.copy(observer.cam);camera.lookAt(observer.at);actors[player].root.visible=false;
     for(const [i,a] of actors.entries())if(i!==focusId)a.root.visible=false;
     fov=clamp(46+Math.max(0,.76-aspect)*48,46,72);
+    if(innerHeight<=600&&aspect>=1.25)fov=35;
   }else if(emerge){
     const k=emerge.t/1.29;
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
@@ -352,7 +362,6 @@ function screen(p,y){
   return {x,y:v,visible:projected.z>0&&projected.z<1&&x>0&&x<innerWidth&&v>0&&v<innerHeight};
 }
 function chatBubbles(){
-  const small=innerWidth<780;
   let activeLine='',toSay;
   for(const a of actors){a.speaking=false;a.bubble.hidden=true}
   if(mode||emerge)return;
@@ -367,7 +376,7 @@ function chatBubbles(){
     const text=exchange[line+2],el=a.bubble;
     if(a.text!==text){el.innerHTML='<b>'+names[i]+'</b>'+text;a.text=text}
     el.hidden=false;
-    const limit=small?Math.min(112,innerWidth*.2+3):113;
+    const limit=el.offsetWidth*.5+6;
     const place=clamp(loc.x,limit,innerWidth-limit);
     el.style.left=place+'px';el.style.top=loc.y+'px';el.style.setProperty('--tail','calc(50% + '+(loc.x-place)+'px)');
     activeLine=i+' '+text;toSay=[i,text];
@@ -426,6 +435,7 @@ function pick(x,y,hover=false){
 }
 function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  if(observer)frameDialogue();
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(3200000/(innerWidth*innerHeight))));
   renderer.setSize(innerWidth,innerHeight,false);
 }
@@ -564,7 +574,7 @@ async function init(){
   await frame();
   studio=makeStudio(scene,room,renderer);
   actors=names.map((name,i)=>{
-    const a=makeActor(i,studio.probe);
+    const a=makeActor(i,studio);
     a.speed=0;
     a.shadow=room.shadow(0,0,1.01,.64,.78);
     const b=document.createElement('button');b.className='bubble';b.hidden=true;
