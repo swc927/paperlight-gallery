@@ -32,6 +32,8 @@ Click a framed artwork, use E beside a picture or choose a portrait from the ske
 2. Pause, drag the timeline or choose a speed from 0.25× to 4×. Toggle the hand to check the drawing underneath. **View final** skips to the original. The circular arrow restarts from blank paper.
 3. Click the paper or choose **Enlarge** for the original at full size. Press Esc or tap to return at the same point. Close the drawing to resume the gallery.
 
+For a first example, open **Galleries → Street Spirits**, turn left and click **Ritsu**. The local drawing walkthrough shows that route and his full replay.
+
 The player respects the device’s reduced-motion preference by starting paused. With focus outside the slider and speed menu, Space toggles playback and the left and right arrows seek two seconds. If you need more room on a small phone, scroll the artwork panel to reach all controls.
 
 ## The promenade

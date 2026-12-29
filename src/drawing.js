@@ -89,7 +89,6 @@ export function mountDrawing(panel,id,url){
     }
     panel.dataset.step=done?'final':String(k+1);
     range.value=String(at);
-    range.style.setProperty('--progress',at/end*100+'%');
     get('.seek span').textContent=timestamp(at)+' / '+timestamp(end);
     drawing?.frame(k,(at-checkpoints[k])/(checkpoints[k+1]-checkpoints[k]),at,done,show);
   }

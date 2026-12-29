@@ -140,25 +140,25 @@ function hatching(w,h,pass,guide,rand){
   // Warp the seams in page space, so they remain shared by neighbouring
   // patches without forming straight borders as the page fills.
   const bend=(x,y)=>{
-    const a=x+.047*s*sin(y*7.4/s+pass*2.3)+.014*s*cos(y*17/s);
-    const b=y+.055*s*sin(a*6.9/s-pass)+.009*s*sin(a*15/s);
+    const a=x+s*sin(PI*x/w)*(.047*sin(y*7.4/s+pass*2.3)+.014*cos(y*17/s));
+    const b=y+s*sin(PI*y/h)*(.055*sin(a*6.9/s-pass)+.009*sin(a*15/s));
     return [clamp(a,0,w),clamp(b,0,h)];
   };
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
     const left=x*dx,top=y*dy;
     const rank=hypot((x+.5)/cols-face[0]/100,(y+.5)/rows-face[1]/100)+rand()*.18;
     const points=[],skew=rand()*.27+.15,side=rand()>.5?1:-1,vertical=(x+y+pass)%2===0;
-    const steps=pass===3?9:8;
-    for(let j=0;j<=steps+2;j++){
+    const steps=pass===3?11:10;
+    for(let j=0;j<=steps;j++){
       const reverse=j%2===1;
       for(let k=0;k<=10;k++){
         const u=reverse?1-k/10:k/10;
-        const v=(j-1)/steps+side*skew*(u-.5)+.022*sin(u*PI*2+j*.4)+(rand()-.5)*.012;
-        const a=u+(rand()-.5)*.065+.027*cos(j*1.5);
-        const px=left+dx*(vertical?v:a),py=top+dy*(vertical?a:v);
-        // Extend outer runs to the trimmed paper edge.
-        const [xx,yy]=bend(px,py);
-        points.push([px<=dx*.045?0:px>=w-dx*.045?w:xx,py<=dy*.045?0:py>=h-dy*.045?h:yy]);
+        // Taper the tilt towards each seam. The first and last strokes
+        // now trace the exact curved boundary shared by both patches.
+        const t=j/steps;
+        const v=t+sin(PI*t)*(side*skew*.62*(u-.5)+.018*sin(u*PI*2+j*.4)+(rand()-.5)*.01);
+        const a=u+sin(PI*u)*((rand()-.5)*.045+.027*cos(j*1.5));
+        points.push(bend(left+dx*(vertical?v:a),top+dy*(vertical?a:v)));
       }
     }
     out.push({rank,points});

@@ -59,6 +59,8 @@ The collection test decodes all six audio tracks from the built HTML in Chrome. 
 
 The version 1.3 collection check exercised all six colour portraits, all six graphite crops and all 48 wing works. It sampled each stage, checked that intermediate sketches differ and compared each final sheet to its own source at replay resolution. These checks use work identifiers and the in-game artwork controls. They do not simulate clicking every separate wall placement. The replay test used offline Chrome on desktop and with a 390 × 844 emulated touch display. It checked hand visibility, identical ink after seek and zoom, step stops, 4× speed, blank-paper restoration, reduced motion and returning to the gallery.
 
+The shading, pigment and finish runs taper their bend at shared boundaries. A separate Chrome mask check rendered all three passes across the 60 plans at their working dimensions and found no uncovered pixels at the 50% opacity threshold. The recorded Ritsu example opens through Street Spirits, plays at normal speed and ends on the enlarged artwork.
+
 ## Constraints and next steps
 
 The gallery and its sunset skyline are fictional. See [the study notes](REFERENCES.md) and [art register](ART.md). The game has authored conversations, six synthesized English voices with some changes of timbre between takes and approximate lip sync. WebGL 2 is required. File storage can be unavailable in private browsing. The renderer trades detail for speed in reflections and soft shadows. A real phone performance check would be useful before expanding the cast or adding more rooms.
