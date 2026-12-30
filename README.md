@@ -2,7 +2,7 @@
 
 **[Play the Jay Chou fan gallery on GitHub Pages](https://swc927.github.io/paperlight-gallery/)**
 
-The public game opens inside the theatre with 90 PhantaBear prints. Choose **Full wall** for the entire set or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** for the 162 m walk, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -64,11 +64,18 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 Both the public and personal editions open inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 90-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
-1. Choose **Full wall** for the complete collection. Click a print to read its details and choose **Enlarge** to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
+1. Choose **Full wall** for the complete collection. Click a print to read its details and tap its image to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
 The public display is a fixed selection of 90 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
+
+## Grand lightbox hall
+
+1. Open **90 Lightboxes** or press **L**. The first visit can take several seconds while the glass hall loads. All 90 works have permanent, numbered lightboxes along a continuous 162 m floor, with 45 on each side. The original theatre keeps its twelve rotating frames and compact overview wall.
+2. Walk down the centre or use the **Bay** arrows or **[** and **]** to move between nine bays. Each has five prints per side. **Aisle** returns to the start of the current bay. **Theatre** returns to the stage room.
+3. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
+4. Choose **Find lightbox** from the theatre, or **See in room** inside the hall, to move directly to that print. Tap the picture to enlarge it. Friends can meet at the same frame through their room roster.
 
 ## Lightboxes and glass
 
@@ -76,12 +83,21 @@ Each side print sits in a deep brass and green enamel frame with an illuminated 
 
 ## Music in the theatre
 
-The theatre plays three original solo piano pieces made with OpenAI Sound. **Porcelain Waltz** (0:55), **Lanterns on the Bay** (1:27) and **After the Last Visitor** (1:29) play in order and repeat offline. They are independent of the tribute. No Jay Chou recording, cover or YouTube playback is included.
+The theatre plays three original solo piano pieces made with OpenAI Sound. **Porcelain Waltz** (0:55), **Lanterns on the Bay** (1:27) and **After the Last Visitor** (1:29) play in order and repeat offline. They are independent of the tribute. The public soundtrack contains these three pieces. The short spoken print effect is separate.
 
 1. If the browser waits for a gesture, tap the gallery or press **Music → Play**. Open **Music** or press **U** to select a title, change tracks with the arrows, pause, seek or adjust volume. Close the panel to walk.
-2. Music continues through the light show. It pauses during a conversation, in other rooms and while the tab is hidden. A manual pause is respected when you return.
+2. Music continues through the light show and the lightbox hall. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
 3. **Add your song** opens a local file and loops that recording. Use the title menu to switch between it and the piano playlist. **Change song** checks a replacement before discarding the previous song.
-4. A personal recording stays in this tab unless you select **Keep a copy in this browser**. A saved recording takes priority on the next visit. Clear the checkbox to forget the saved copy while listening. **Remove** clears the personal recording and returns to the first piano piece. Your original file stays on your device. Nothing you choose is uploaded or added to the HTML.
+4. A personal recording stays in this tab unless you select **Keep a copy in this browser**. A saved recording takes priority on the next visit. Clear the checkbox to forget the saved copy while listening. **Remove** clears the personal recording and returns to the offline soundtrack if present, otherwise the first piano piece. Your original file stays on your device. Nothing you choose is uploaded or added to the HTML.
+
+For a private offline edition with a default MP3, run the following in the source directory after installing dependencies.
+
+```sh
+npm run build -- --collection /path/to/saved/Paperlight.html --soundtrack /path/to/recording.mp3
+npm run lightboxes
+```
+
+Keep `dist/Paperlight.html` with `dist/media/soundtrack.mp3` when moving this edition. The build copies the MP3 unchanged. It repeats and the title menu still offers the piano playlist. A missing media file falls back to piano. The public build rejects `--soundtrack`. Run `npm run music` against the ordinary piano build.
 
 ## The theatre light show
 

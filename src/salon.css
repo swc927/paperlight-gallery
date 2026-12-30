@@ -207,3 +207,34 @@
  #musicDesk .songButtons,#musicDesk .trackPicker{margin-block:2px}
  #musicDesk .songActions{margin-top:4px;padding-top:4px}
 }
+
+/* A replay and a persistent speaker switch on the print label. */
+#printCue{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#printCue button{min-height:36px;padding:0 13px;background:#fcca8410;gap:10px;color:#ffd48f}
+#printCue button:hover,#printCue.sounding [data-cmd=printPlay]{background:#ffcf7e25;border-color:#fece89}
+#printCue [data-cmd=printMute]{width:36px;padding:0}
+#printCue svg{width:17px;height:17px}
+#printCue small{color:#efc685;font-size:11px;letter-spacing:0}
+#printCue small:empty{display:none}
+.wave{display:flex;align-items:center;gap:2px;height:18px}
+.wave i{height:5px;width:2px;border-radius:3px;background:currentColor}
+.wave i:nth-child(even){height:11px;animation-delay:-.32s}
+.wave i:nth-child(3){height:16px;animation-delay:-.19s}
+@keyframes printSpeech{to{transform:scaleY(.3)}}
+@media(prefers-reduced-motion:no-preference){
+ .sounding .wave i{animation-name:printSpeech;animation-duration:.42s;animation-iteration-count:infinite;animation-direction:alternate}
+}
+.collector #printCue+dl{margin-top:12px}
+@media(max-width:670px) and (orientation:portrait){
+ .collector:has(#printCue) .plaqueImage{width:min(100%,38dvh)}
+ .collector #printCue+dl{margin-top:8px}
+}
+
+#salonBar [data-trip=arcade],#salonBar [data-trip=theatre]{background:linear-gradient(120deg,#ffdfa3,#efb76a);color:#302032}
+#salonBar [data-trip=arcade]:hover,#salonBar [data-trip=theatre]:hover{background:#ffebbb;color:#281833}
+@media(max-width:540px){
+ #salonBar div:first-child button{padding-inline:clamp(5px,1.95vw,10px)}
+}
+@media(max-width:385px){
+ #salonBar div:first-child button{padding-inline:5px;font-size:10px}
+}

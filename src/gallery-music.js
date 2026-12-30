@@ -1,7 +1,8 @@
 // Embedded piano pieces play in order. An optional personal recording
 // stays separate and only goes into browser storage on a deliberate save.
 const byId=id=>document.getElementById(id);
-const stamp=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
+const two=n=>String(Math.floor(n)).padStart(2,'0');
+const stamp=s=>(s>=3600?Math.floor(s/3600)+':'+two(s%3600/60):Math.floor(s/60))+':'+two(s%60);
 function storage(action,record){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open('paperlight-theatre',1);
@@ -21,10 +22,26 @@ function storage(action,record){
 }
 export function galleryMusic(notify){
   const piano=JSON.parse(byId('piano-recordings').textContent);
+  const local=!__PAGES__&&JSON.parse(byId('local-soundtrack')?.textContent??'null');
+  const tracks=local?.src==='media/soundtrack.mp3'?[...piano,local]:piano;
+  const initial=tracks.length>piano.length?piano.length:0;
   let index=0,personal=null;
   const audio=document.createElement('audio');
-  audio.id='salonAudio';audio.preload='auto';audio.volume=.48;
+  let level=.48,gain=1,ramp=0;
+  audio.id='salonAudio';audio.volume=level;
   document.body.append(audio);
+  // The print voice briefly lowers the soundtrack, preserving the volume slider.
+  function duck(active){
+    cancelAnimationFrame(ramp);
+    const from=gain,to=active ? .18 : 1,start=performance.now();
+    function fade(t){
+      const k=Math.min(1,Math.max(0,(t-start)/(active?85:270)));
+      gain=k===1?to:from+(to-from)*k;
+      audio.volume=level*gain;
+      if(k<1)ramp=requestAnimationFrame(fade);
+    }
+    fade(start);
+  }
   let track=null,url='',inside=false,quiet=false,wanted=false,waiting=false;
   let restored=false,kept=false,busy=false,revision=0,attempt=0,note='';
   const ready=()=>track&&wanted&&inside&&!quiet&&!document.hidden;
@@ -46,30 +63,38 @@ export function galleryMusic(notify){
     const panel=byId('musicDesk');
     if(!panel)return;
     panel.classList.toggle('spinning',playing());
-    const custom=index===piano.length;
+    const custom=index===tracks.length;
     const catalog=byId('pianoSelect');
-    if(!catalog.length)for(const item of piano)catalog.add(new Option(item.title));
-    if(personal&&catalog.length===piano.length)catalog.add(new Option(personal.title));
-    else if(!personal&&catalog.length>piano.length)catalog.remove(piano.length);
-    if(personal)catalog.options[piano.length].text=personal.title;
+    if(!catalog.length)for(const item of tracks)catalog.add(new Option(item.title));
+    if(personal&&catalog.length===tracks.length)catalog.add(new Option(personal.title));
+    else if(!personal&&catalog.length>tracks.length)catalog.remove(tracks.length);
+    if(personal)catalog.options[tracks.length].text=personal.title;
     catalog.selectedIndex=index;
     catalog.disabled=byId('songPrev').disabled=byId('songNext').disabled=busy;
     byId('songTitle').textContent=track?.title||piano[0].title;
     byId('songTitle').title=byId('songTitle').textContent;
-    byId('songIntro').textContent=custom?'YOUR RECORDING · REPEAT':'SOLO PIANO · '+(index+1)+' / '+piano.length;
+    byId('songIntro').textContent=custom?'YOUR RECORDING · REPEAT':track?.src?'LOCAL MP3 · REPEAT':'SOLO PIANO · '+(index+1)+' / '+piano.length;
     byId('songToggle').textContent=playing()?'Pause':'Play';
     byId('songToggle').disabled=!track;
     byId('songChoose').textContent=personal?'Change song':'Add your song';
-    byId('songVolume').value=audio.volume;
+    byId('songVolume').value=level;
     byId('saveMusic').hidden=!custom;
     byId('songKeep').checked=kept;
     byId('songKeep').disabled=busy;
     byId('songChoose').disabled=busy;
     byId('songClear').disabled=busy;byId('songClear').hidden=!custom;
-    byId('songStatus').textContent=note||(waiting?'Press Play to start the music.':!custom?
+    byId('songStatus').textContent=note||(waiting?'Press Play to start the music.':track?.src?
+      'Playing from this device. Select the title to switch to piano.':!custom?
       'Three original piano pieces play in rotation.':kept?'Saved in this browser.':'This song stays in this tab only.');
     progress();
   }
+  function fallback(){
+    if(!track?.src)return;
+    select(0);
+    note='Local MP3 unavailable. Keep the media folder beside the gallery to play it.';
+    paint();
+  }
+  audio.onerror=fallback;
   function resume(){
     const id=++attempt;
     if(!ready()){
@@ -84,6 +109,8 @@ export function galleryMusic(notify){
       if(error.name==='NotAllowedError'){
         waiting=true;
         if(!byId('musicDesk'))notify('Tap the gallery to start the music.');
+      }else if(track.src){
+        return fallback();
       }else{
         wanted=false;note='This file could not play. Choose another recording.';
       }
@@ -111,11 +138,14 @@ export function galleryMusic(notify){
   function select(i){
     detach();
     index=i;
-    const local=index===piano.length;
-    track=local?personal:piano[index];
-    audio.loop=local;note='';wanted=true;
-    if(local){
+    const custom=index===tracks.length;
+    track=custom?personal:tracks[index];
+    audio.preload=track.src?'metadata':'auto';
+    audio.loop=custom||!!track.src;note='';wanted=true;
+    if(custom){
       url=URL.createObjectURL(track.blob);audio.src=url;
+    }else if(track.src){
+      audio.src=track.src;
     }else{
       audio.src='data:audio/mpeg;base64,'+track.audio;
     }
@@ -123,13 +153,13 @@ export function galleryMusic(notify){
   }
   function load(record,saved){
     personal=record;kept=saved;
-    select(piano.length);
+    select(tracks.length);
   }
   function skip(step){
-    const n=piano.length;
+    const n=tracks.length;
     select(index===n?(step>0?0:n-1):(index+step+n)%n);
   }
-  audio.onended=()=>{if(wanted&&index<piano.length)skip(1)};
+  audio.onended=()=>{if(wanted&&index<piano.length)select((index+1)%piano.length)};
   async function choose(file){
     if(!file||busy)return;
     ++revision;busy=true;note='Opening your recording…';paint();
@@ -163,8 +193,8 @@ export function galleryMusic(notify){
       '<select id="pianoSelect" aria-label="Select music"></select></div>'+
       '<div id="songTransport">'+
       '<div class="songTime"><input type="range" id="songSeek" min="0" step=".1" aria-label="Song position"><output id="songClock"></output></div>'+
-      '<div class="songButtons"><button id="songPrev" aria-label="Previous piano piece"><svg><use href="#arrow"/></svg></button>'+
-      '<button id="songToggle">Play</button><button id="songNext" aria-label="Next piano piece"><svg><use href="#arrow"/></svg></button></div>'+
+      '<div class="songButtons"><button id="songPrev" aria-label="Previous track"><svg><use href="#arrow"/></svg></button>'+
+      '<button id="songToggle">Play</button><button id="songNext" aria-label="Next track"><svg><use href="#arrow"/></svg></button></div>'+
       '<div class="songLevels"><label for="songVolume">Volume</label><input id="songVolume" type="range" min="0" max="1" step=".01"></div>'+
       '<label class="saveMusic" id="saveMusic" hidden><input type="checkbox" id="songKeep"> Keep a copy in this browser</label></div>'+
       '<div class="songActions"><input id="songFile" type="file" accept="audio/*,.m4a,.mp3,.wav,.flac,.ogg" hidden>'+
@@ -179,11 +209,11 @@ export function galleryMusic(notify){
     byId('songChoose').onclick=()=>input.click();
     byId('songToggle').onclick=()=>{wanted=!playing();note='';resume()};
     byId('songKeep').onchange=e=>persist(e.target.checked);
-    byId('songVolume').oninput=e=>{audio.volume=+e.target.value};
+    byId('songVolume').oninput=e=>{level=+e.target.value;audio.volume=level*gain};
     byId('songSeek').oninput=e=>{audio.currentTime=+e.target.value;progress()};
     byId('songClear').onclick=async()=>{
       if(kept&&!await persist(false))return;
-      ++revision;personal=null;select(0);
+      ++revision;personal=null;select(initial);
     };
     paint();
     (track?byId('songToggle'):byId('songChoose')).focus({preventScroll:true});
@@ -199,7 +229,7 @@ export function galleryMusic(notify){
       storage('read').catch(()=>null).then(record=>{
         if(id!==revision)return;
         if(record?.blob instanceof Blob)load(record,true);
-        else select(0);
+        else select(initial);
       });
     }
     if(changed)resume();
@@ -213,5 +243,5 @@ export function galleryMusic(notify){
   document.addEventListener('click',retry,true);
   document.addEventListener('keydown',retry,true);
   document.addEventListener('visibilitychange',resume);
-  return {open,sync};
+  return {open,sync,duck};
 }

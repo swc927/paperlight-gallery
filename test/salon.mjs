@@ -10,6 +10,15 @@ const matches=(actual,expected,step)=>assert.ok(isDeepStrictEqual(actual,expecte
 async function tour(touch){
   const width=touch?390:1366,height=touch?844:820;
   const p=await browser.newPage({offline:true,viewport:{width,height},isMobile:touch,hasTouch:touch});
+  // Capture print requests instead of speaking 90 times during the wall sweep.
+  await p.addInitScript(()=>{
+    window.printLines=0;
+    const start=HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play=function(){
+      if(this.id==='printAudio'){window.printLines++;this.muted=true}
+      return start.call(this);
+    };
+  });
   p.setDefaultTimeout(18000);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -44,6 +53,8 @@ async function tour(touch){
   if(await el('#overlay.printView,#overlay.showtime').isVisible())await close();
   await el('#hud').waitFor();
   const n=personal?.length??48;
+  const phanta=await el('#prints').evaluate(node=>JSON.parse(node.textContent)?.series==='PhantaBear');
+  const countLines=()=>p.evaluate(()=>printLines);
   await trip('list');
   const titles=await el('.mini').evaluateAll(nodes=>nodes.map(b=>b.getAttribute('aria-label')));
   assert.equal(titles.length,n);
@@ -66,11 +77,25 @@ async function tour(touch){
     }
     await filter(personal.at(-1).number);
   }else await search.fill('');
+  const before=await countLines();
   await cmd('collect-'+(n-1));
+  assert.equal(await countLines(),before+Number(phanta));
+  if(phanta){
+    await cmd('printPlay');
+    await cmd('printMute');
+    assert.equal(await countLines(),before+2);
+    await cmd('newer');
+    assert.equal(await countLines(),before+2);
+    await cmd('older');
+    await cmd('printMute');
+    assert.equal(await countLines(),before+3);
+  }
   matches(await el('.labelText h2').textContent(),titles.at(-1),'Last catalogue selection');
   await click('.plaqueImage');
   await el('.fullPrint').evaluate(img=>img.decode());
-  await close();await cmd('shelves');
+  await close();
+  assert.equal(await countLines(),before+(phanta?3:0),'Returning from zoom must stay quiet');
+  await cmd('shelves');
   matches(await search.inputValue(),personal?.at(-1).number??'','Restored search term');
   await search.fill('');await cmd('collect-0');
   if(touch)await cmd('older');else await key('ArrowLeft');
@@ -96,14 +121,17 @@ async function tour(touch){
     // Project each centre independently to exercise actual ray picking.
     const {slots}=planWall(n),pitch=Math.atan(1.91/8.6);
     const s=Math.sin(pitch),c=Math.cos(pitch),f=height/2/Math.tan(29*Math.PI/180);
+    const baseline=await countLines();
     for(const [i,pos] of slots.entries()){
       const y=pos.y-2.61,depth=8.6*c+y*s;
       await point(width/2-pos.x*f/depth,height/2-(y*c-8.6*s)*f/depth);
       const title=await el('.labelText h2').textContent();
       matches(title,titles[i],`Wall position ${i}`);
+      assert.equal(await countLines(),baseline+(phanta?i+1:0),'One reaction per bear print');
       if(personal)matches(await el('dd').allTextContents(),Object.values(personal[i].traits),`Traits at position ${i}`);
       await close();
     }
+    if(phanta)assert.ok(await p.evaluate(()=>Math.abs(document.getElementById('printAudio').duration-.902)<.002));
     console.log('PASS all',n,'rear wall selections, catalogue order and detail labels');
   }
   await trip('stage');await trip('entry');

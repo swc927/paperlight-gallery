@@ -4,7 +4,7 @@ import {halls} from './plan.js';
 
 const byId=id=>document.getElementById(id);
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8M18 14q4 1 4 6"/></svg>';
-const where=w=>w===6?'Jay Chou Theatre':w<0?'Marina Bay Lobby':halls[w];
+const where=w=>w===7?'Grand lightbox hall':w===6?'Jay Chou Theatre':w<0?'Marina Bay Lobby':halls[w];
 const displayCode=s=>s.match(/.{4}/g).join(' ');
 const fromLink=()=>location.hash.startsWith('#room=')?readCode(location.hash):'';
 const shareURL=code=>(location.protocol==='file:'?'https://swc927.github.io/paperlight-gallery/':

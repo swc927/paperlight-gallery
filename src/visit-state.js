@@ -1,3 +1,4 @@
+import {arcadeWidth,arcadeLength} from './arcade-plan.js';
 export const capacity=6;
 const bearCount=90,turn=2*Math.PI;
 const validId=id=>typeof id==='string'&&/^[a-z0-9]{1,16}$/.test(id);
@@ -9,8 +10,8 @@ const fields=['x','z','yaw','speed','wing'];
 export function pose(value){
   if(!value||typeof value!=='object'||Array.isArray(value)||!fields.every(k=>Object.hasOwn(value,k)))return null;
   const {x,z,yaw,speed,wing}=value;
-  if(!Number.isInteger(wing)||wing< -1||wing>6||![x,z,yaw,speed].every(Number.isFinite))return null;
-  const [width,near,far]=wing===-1?[5.3,-6.4,6.4]:wing===6?[6.52,-8.4,9.6]:[12,-96,0];
+  if(!Number.isInteger(wing)||wing< -1||wing>7||![x,z,yaw,speed].every(Number.isFinite))return null;
+  const [width,near,far]=wing===-1?[5.3,-6.4,6.4]:wing===6?[6.52,-8.4,9.6]:wing===7?[arcadeWidth,-arcadeLength,0]:[12,-96,0];
   let angle=yaw%turn;
   if(angle>Math.PI)angle-=turn;
   if(angle< -Math.PI)angle+=turn;

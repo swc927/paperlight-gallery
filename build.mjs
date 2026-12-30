@@ -1,11 +1,13 @@
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
 import {collectorInput,packPrints} from './collector-input.mjs';
 import {build} from 'esbuild';
+import {localSoundtrack} from './local-soundtrack.mjs';
 import {pagesCollection,pagesTemplate} from './pages-edition.mjs';
 const text = path=>read(path,'utf8');
 const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
 const arg=process.argv.indexOf('--collection');
 const pages=process.argv.includes('--pages');
+const soundtrack=localSoundtrack(process.argv.slice(2));
 const input=collectorInput(arg<0?'':text(process.argv[arg+1]));
 const prints=pages?pagesCollection(input):input;
 const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
@@ -24,7 +26,9 @@ const cues=JSON.parse(text('voice/timing.json'));
 const template=text('src/index.html');
 const doc=(pages?pagesTemplate(template):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
+.replace('PRINT_VOICE',()=>url('voice/print.wav','audio/wav'))
 .replace('PIANO_DATA',()=>JSON.stringify(piano))
+.replace('<!--LOCAL_SOUNDTRACK-->',()=>soundtrack?.markup??'')
 .replace('PRIVATE_PRINTS',()=>packPrints(prints))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
@@ -34,6 +38,7 @@ if(pages){
   write('dist/pages/index.html',doc);
 }else{
   mkdirSync('dist',{recursive:true});
+  soundtrack?.install('dist');
   write('dist/Paperlight.html',doc);
 }
-console.log('Built self-contained gallery',Math.round(Buffer.byteLength(doc)/1024)+' KiB');
+console.log(soundtrack?'Built offline gallery with media/soundtrack.mp3':'Built self-contained gallery',Math.round(Buffer.byteLength(doc)/1024)+' KiB');

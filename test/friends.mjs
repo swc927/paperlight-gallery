@@ -126,6 +126,21 @@ async function main(){
     await host.page.keyboard.press('Escape');await host.el('#hud').waitFor();
     pass();
 
+    stage='meet a friend beyond the old theatre bounds at lightbox bay nine';
+    await host.press('[data-trip=arcade]');
+    await host.el('[data-trip=theatre]').waitFor();
+    await host.press('[data-trip=back]');
+    await host.el('#pageLabel').filter({hasText:'9 / 9'}).waitFor();
+    await guest.friends();
+    await guest.el('[data-guest=host]').filter({hasText:'Grand lightbox hall'}).waitFor();
+    await guest.press('[data-meet=host]');
+    await guest.el('#pageLabel').filter({hasText:'9 / 9'}).waitFor();
+    await guest.el('[data-friend=host]:visible').waitFor();
+    await host.friends();
+    await host.el('#visitRoster [data-guest]').filter({hasText:'Grand lightbox hall'}).nth(1).waitFor();
+    await host.back();
+    pass();
+
     stage='guest departure and remote actor cleanup';
     await host.friends();await guest.friends();await guest.press('#leaveVisit');
     await host.roster(1,[owner]);await host.back();
