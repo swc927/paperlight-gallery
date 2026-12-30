@@ -16,7 +16,7 @@ const guest={id:'a1',bear:0,...start};
 
 test('Every room clamps its coordinates, speed and heading',()=>{
   for(let wing=-1;wing<=7;wing++){
-    const [x,low,high]=wing===-1?[5.3,-6.4,6.4]:wing===6?[6.52,-8.4,9.6]:wing===7?[6.32,-162,0]:[12,-96,0];
+    const [x,low,high]=wing===-1?[5.3,-6.4,6.4]:wing===6?[6.52,-8.4,9.6]:wing===7?[33,-66,0]:[12,-96,0];
     const p={wing,x:100,z:100,speed:12,yaw:Math.PI*1.5};
     assert.deepEqual(pose(p),{wing,x,z:high,speed:4.3,yaw:-Math.PI/2});
     assert.deepEqual(pose({...p,x:-100,z:-200,speed:-1,yaw:-p.yaw}),{wing,x:-x,z:low,speed:0,yaw:Math.PI/2});

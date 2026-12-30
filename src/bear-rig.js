@@ -101,7 +101,7 @@ function lipSurface(chin,u,collection=false){
 export function makeBear(spec,studio){
   const {seed,coat,accent,fur,iris}=spec;
   const root=new T.Group(),body=joint(root,0,.68,0),head=joint(body,0,.561,0);
-  root.name=spec.name;root.userData.bear=true;
+  root.name=spec.name;root.userData.bear=true;root.userData.bearNumber=spec.number;
   const u={
     blink:{value:0},jaw:{value:0},rounding:{value:0},smile:{value:.5},width:{value:0},
     gaze:{value:new T.Vector2()},iris:{value:new T.Color(iris)},probe:{value:studio?.probe??null}

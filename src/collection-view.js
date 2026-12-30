@@ -41,11 +41,11 @@ export function salonControls(inside,hall=false){
     return;
   }
   bar.innerHTML=`<div><button data-trip="list" title="Browse collection (J)">${name} · ${items.length}</button>
-    ${hall?'<button data-trip="theatre">Theatre</button>':printNumbers.length?'<button data-trip="arcade" title="Explore the 162 m hall (L)">90 Lightboxes</button>':''}
-    <button data-trip="wall">Full wall</button>${hall?'':'<button data-trip="stage">Piano</button>'}<button data-trip="entry">Aisle</button></div>
-    <div class="hanging"><button aria-label="Previous ${hall?'bay':'frames'}" data-trip="back">${chevron}</button>
-    <span class="frameText">${hall?'Bay':'Frames'} <span id="pageLabel" aria-live="polite">${hall?'1 / 9':(page+1)+' / '+pages}</span></span>
-    <button aria-label="Next ${hall?'bay':'frames'}" data-trip="forward">${chevron}</button><button data-trip="show" title="Watch light show (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9z" style="fill:currentColor;stroke:none"/></svg>Light show</button>
+    ${hall?'<button data-trip="theatre">Theatre</button>':printNumbers.length?'<button data-trip="arcade" title="Explore nine salons (L)">90 Lightboxes</button>':''}
+    <button data-trip="wall">Full wall</button>${hall?'':'<button data-trip="stage">Piano</button>'}<button data-trip="entry">${hall?'Entrance':'Aisle'}</button></div>
+    <div class="hanging"><button aria-label="Previous ${hall?'room':'frames'}" data-trip="back">${chevron}</button>
+    ${hall?'<button class="frameText" data-trip="map" aria-haspopup="dialog" title="Choose a salon">Map <span id="pageLabel" aria-live="polite">1 / 9</span></button>':'<span class="frameText">Frames <span id="pageLabel" aria-live="polite">'+(page+1)+' / '+pages+'</span></span>'}
+    <button aria-label="Next ${hall?'room':'frames'}" data-trip="forward">${chevron}</button><button data-trip="show" title="Watch light show (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l14-9z" style="fill:currentColor;stroke:none"/></svg>Light show</button>
     <button data-trip="music" title="Gallery music (U)" aria-label="Music" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17" rx="3" ry="2.4"/><ellipse cx="18" cy="15" rx="3" ry="2.4"/></svg><span>Music</span></button>
     <button data-trip="shine" title="Toggle glass reflections" aria-label="Art shine" aria-pressed="${!!glassFinish.value}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3ZM19 1V8M15.5 4.5h7"/></svg><span>Shine</span></button></div>`;
 }

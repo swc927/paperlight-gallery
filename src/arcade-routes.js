@@ -1,27 +1,41 @@
+import {salons,placements,readersPerRoom as perRoom,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const facing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
-const sections=15,visible=8,span=10.8;
-const limit=p=>{
-  p.x=clamp(p.x,-5.98,5.98);
-  p.z=clamp(p.z,-161.24,-.76);
-};
+const inner=4.1,outer=8.5;
 
-// One reader per wall for each group of three pictures. Read the middle
-// picture from a different distance on the way back. No return-leg jumps.
-function itinerary(frames,section,side){
-  return [0,1,2,1].map((offset,j)=>{
-    const frame=45*side+3*section+offset,point=frames[frame].point;
-    const seed=section*4.7+side*2.3+j*1.92;
-    const depth=2.66+.67*Math.sin(seed);
-    return {frame,point,x:point.x-Math.sign(point.x)*depth,z:point.z+.54*Math.cos(seed*1.7)};
+// Follow the physical hanging, including the two chamfers, independent of
+// catalogue order. Alternate circulation between rooms, never within a room.
+function tour(room,frames){
+  const direction=room.i%2?-1:1;
+  const stops=placements.filter(box=>box.room===room.i).map(({i})=>{
+    const point=frames[i].point;
+    return {frame:i,point,angle:facing(room,point)};
+  }).sort((a,b)=>direction*(a.angle-b.angle));
+  const people=Array.from({length:perRoom},(_,k)=>{
+    const seed=room.i*perRoom+k,pace=1.04+.049*((seed*5)%8);
+    // Enough separation for a pause at the closer pairs of pictures.
+    const route=stops.map((stop,j)=>({
+      ...stop,angle:stop.angle+.03*Math.sin(2.7*j+seed),
+      radius:7.43+.42*Math.cos(1.8*j+seed*3.5)
+    }));
+    for(const [j,a] of route.entries()){
+      const b=route[(j+1)%route.length];
+      a.arc=delta(a.angle,b.angle);
+      a.dr=b.radius-a.radius;
+      a.bow=.28*Math.sin(seed*3.1+2.3*j);
+      a.duration=.38+Math.hypot(a.arc*(a.radius+b.radius)/2,a.dr)/pace;
+    }
+    return {route,seed,offset:k*route.length/perRoom+room.i*.763+.11*Math.sin(seed*2.16),
+      before:{},goal:{},visit:{}};
   });
+  return {room,people,nearby:[],period:9.35+.23*(room.i*4%7)};
 }
 
-// Ease into and out of each stride, with a constant pace between the ramps.
+// Smooth acceleration and braking, with a steady pace in the middle.
 function stride(t,length){
   const ramp=.38;
   if(t<=0)return 0;
@@ -32,123 +46,128 @@ function stride(t,length){
   return (t-ramp/2)/d;
 }
 
-// Keep a passing side until clear of the nearest person. A player arriving
-// from the aisle should make the reader step along the wall, not through it.
-function steer(s,p,player,friends,dt){
-  const q=s.goal;
-  let near=player;
-  for(const f of friends)if(distance(q,f)<distance(q,near))near=f;
-  if(distance(q,near)>2.1)s.axis=null;
-  else{
-    if(!s.axis){
-      const axis=s.axis=Math.abs(p.x-near.x)>Math.abs(p.z-near.z)?'z':'x';
-      s.sign=Math.sign(p[axis]-near[axis])||1;
-      if(axis==='x'&&Math.abs(near.x)>4.6)s.sign=-Math.sign(near.x);
-      if(axis==='z'&&near.z>-2.1)s.sign=-1;
-      if(axis==='z'&&near.z< -159.9)s.sign=1;
-    }
-    const axis=s.axis,along=axis==='x'?'z':'x';
-    const room=1.29*(1-smooth(Math.abs(q[along]-near[along])/2.1));
-    if(Math.abs(q[axis]-near[axis])<room)q[axis]=near[axis]+room*s.sign;
+function aim(s,group,time){
+  const {room,period}=group,{route,seed,goal}=s;
+  const leg=time/period+s.offset+.06*Math.sin(time*.175+seed);
+  const j=Math.floor(leg)%route.length,a=route[j],b=route[(j+1)%route.length];
+  const t=(leg%1)*period-.66,u=stride(t,a.duration);
+  const theta=a.angle+u*a.arc,r=a.radius+u*a.dr+a.bow*Math.sin(Math.PI*u);
+  const x=Math.sin(theta),z=Math.cos(theta);
+  goal.x=room.x+x*r;goal.z=room.z+z*r;
+  s.heading=theta+Math.atan2(r*a.arc,a.dr+Math.PI*a.bow*Math.cos(Math.PI*u));
+  s.stop=u<.5?a:b;
+  s.attention=1-smooth((t+.66)/.83)+smooth((t-a.duration+.17)/.83);
+
+  // Bow around people watching a print. Pick the inner lane unless they
+  // stand closer to the lounge, in which case leave room on the outside.
+  for(const other of group.nearby){
+    const dx=other.x-goal.x,dz=other.z-goal.z;
+    if(dx*dx+dz*dz>5.29)continue;
+    const across=x*dx+z*dz,along=z*dx-x*dz;
+    const width=1.45*(1-smooth(Math.abs(along)/2.3));
+    if(Math.abs(across)>=width)continue;
+    const shift=across+(distance(other,room)<6.75?width:-width);
+    goal.x+=x*shift;goal.z+=z*shift;
   }
-  const k=Math.min(1,dt*1.92/(distance(p,q)||1e-9));
-  p.x+=(q.x-p.x)*k;p.z+=(q.z-p.z)*k;
-  limit(p);
 }
 
-// Resolve a direct collision after steering. Only spectators can be moved.
-function separate(a,b,both=false){
-  const dx=a.x-b.x,dz=a.z-b.z,r=both?1.36:1.15;
-  if(dx*dx+dz*dz>=r*r-1e-7)return false;
-  const d=Math.hypot(dx,dz),k=(r-d)*(both?.5:1);
-  const x=d?dx/d:-Math.sign(a.x)||1,z=d?dz/d:0;
-  a.x+=x*k;a.z+=z*k;
-  if(both){b.x-=x*k;b.z-=z*k;limit(b)}
-  const beforeX=a.x,beforeZ=a.z;
-  limit(a);
-  if(!both&&(a.x!==beforeX||a.z!==beforeZ)){
-    const axis=a.x!==beforeX?'z':'x',other=axis==='x'?'z':'x';
-    const reach=Math.sqrt(Math.max(0,r*r-(a[other]-b[other])**2));
-    const side=Math.sign(a[axis]-b[axis])||1;
-    a[axis]=b[axis]+side*reach;limit(a);
-    if(distance(a,b)<r-.001){a[axis]=b[axis]-side*reach;limit(a)}
+// Even when crowded, leave the upholstered island and every doorway clear.
+// When pressed against the edge, sidestep to the nearest point on the ring
+// that still clears the player, instead of crossing a wall or moving them.
+function limit(p,room,other,space){
+  const dx=p.x-room.x,dz=p.z-room.z,r2=dx*dx+dz*dz;
+  if(r2>=inner*inner&&r2<=outer*outer)return;
+  const r=r2<inner*inner?inner:outer;
+  if(other){
+    const d=distance(room,other),x=(other.x-room.x)/d,z=(other.z-room.z)/d;
+    const along=(r*r+d*d-space*space)/(2*d);
+    const side=(dx*z-dz*x<0?-1:1)*Math.sqrt(Math.max(0,r*r-along*along));
+    p.x=room.x+x*along+z*side;p.z=room.z+z*along-x*side;
+  }else{
+    const k=r/Math.sqrt(r2);
+    p.x=room.x+k*dx;p.z=room.z+k*dz;
   }
+  arcadeConstrain(p,.5);
+}
+
+function separate(a,b,room,both=false){
+  const dx=a.x-b.x,dz=a.z-b.z,space=both?1.37:1.18;
+  if(dx*dx+dz*dz>=space*space-1e-7)return false;
+  const d=Math.hypot(dx,dz),step=(space-d)*(both?.5:1);
+  const x=d?dx/d:1,z=d?dz/d:0;
+  a.x+=x*step;a.z+=z*step;
+  if(both){
+    b.x-=x*step;b.z-=z*step;
+    limit(a,room);limit(b,room);
+  }else limit(a,room,b,space);
   return true;
 }
 
-export function makeArcadeRoutes(frames){
-  const paths=Array.from({length:sections*2},(_,i)=>itinerary(frames,i>>1,i%2));
-  const readers=Array.from({length:visible*2},(_,i)=>({
-    pair:i>>1,side:i%2,visit:{},goal:{},before:{},
-    period:9.12+.21*(i*7%11),pace:1.04+.045*(i*5%7),
-    offset:(1.78+i*1.493)%4
-  }));
+function move(group,actors,time,dt,initial){
+  const {room,people,nearby}=group;
+  for(const s of people){
+    const p=s.p=actors[s.id].root.position,{goal,before}=s;
+    before.x=p.x;before.z=p.z;
+    aim(s,group,time);
+    // Cap the return to a route after stepping around a player.
+    const k=initial?1:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
+    p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
+    limit(p,room);
+  }
+  // Eight readers per room. Check 28 pairs locally, never every spectator
+  // against the entire gallery. Only repeat when a collision actually moved one.
+  for(let pass=0;pass<16;pass++){
+    let changed=false;
+    for(let i=0;i<people.length;i++){
+      const p=people[i].p;
+      for(let j=0;j<i;j++)if(separate(p,people[j].p,room,true))changed=true;
+      for(const q of nearby)if(separate(p,q,room))changed=true;
+    }
+    if(!changed)break;
+  }
+  for(const s of people){
+    const {p,visit,stop,attention,before,seed}=s,actor=actors[s.id],rotation=actor.root.rotation;
+    const moved=distance(p,before);
+    actor.speed=dt&&moved>1e-6?Math.min(2.4,moved/dt):0;
+    const travel=actor.speed?facing(before,p):s.heading,look=facing(p,stop.point);
+    const yaw=look+(1-attention)*delta(look,travel);
+    rotation.y=initial?yaw:rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt);
+    visit.frame=stop.frame;
+    visit.phase=actor.speed?'walk':attention===1&&Math.abs(delta(rotation.y,look))<.01?'view':'turn';
+    visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,distance(p,stop.point));
+    visit.lookX=attention*(.115*Math.sin(.89*time+2.7*seed)+.05*Math.cos(1.4*time+seed));
+    visit.lookY=clamp(.78*visit.tilt+.045*attention*Math.sin(1.2*time+seed),-.2,.34);
+    actor.visit=visit;
+  }
+}
+
+export function makeArcadeRoutes(frames=placements){
+  const groups=salons.map(room=>tour(room,frames));
+  const readers=groups.flatMap(group=>group.people);
   let previousPlayer,time=0;
-  function update(dt,actors,player,friends=[]){
+  function update(dt,actors,player,initial,friends=[]){
     const user=actors[player].root.position;
-    // Wrap just the pair at the far edge. A boundary lies 43.2 m from
-    // each section centre, so both stops are beyond the 36 m fog cutoff.
-    const first=clamp(Math.round(-user.z/span-visible/2),0,sections-visible);
-    for(const s of readers){
-      const section=s.pair+(s.pair<first?visible:0);
-      const route=paths[section*2+s.side];
-      const leg=time/s.period+s.offset,j=Math.floor(leg)%4;
-      const from=route[j],to=route[(j+1)%4];
-      const t=(leg%1)*s.period-.64,length=distance(from,to)/s.pace+.38;
-      const u=stride(t,length);
-      const q=s.goal,p=s.p=actors[s.id].root.position;
-      s.before.x=p.x;s.before.z=p.z;
-      q.x=from.x+(to.x-from.x)*u+.21*Math.sin(Math.PI*u)*(s.side?1:-1);
-      q.z=from.z+(to.z-from.z)*u;
-      s.stop=u<.5?from:to;
-      s.heading=facing(from,to);
-      s.attention=1-smooth((t+.64)/.81)+smooth((t-length+.17)/.81);
-      s.placed=s.section!==section;
-      s.section=section;
-      if(s.placed){s.axis=null;p.x=q.x;p.z=q.z}
-      else if(dt)steer(s,p,user,friends,dt);
-      p.y=0;
-    }
-    for(let pass=0;pass<18;pass++){
-      let changed=false;
-      for(let i=0;i<readers.length;i++){
-        const {p}=readers[i];
-        for(let j=0;j<i;j++)if(separate(p,readers[j].p,true))changed=true;
-        for(const f of friends)if(separate(p,f))changed=true;
-        if(separate(p,user))changed=true;
-      }
-      if(!changed)break;
-    }
-    for(const [i,s] of readers.entries()){
-      const {p,visit,stop,attention,before}=s,actor=actors[s.id],rotation=actor.root.rotation;
-      const moved=distance(p,before);
-      actor.speed=dt&&!s.placed&&moved>1e-6?Math.min(2.4,moved/dt):0;
-      const travel=actor.speed?facing(before,p):s.heading,look=facing(p,stop.point);
-      const yaw=look+(1-attention)*delta(look,travel);
-      rotation.y=s.placed?yaw:rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt);
-      visit.frame=stop.frame;
-      visit.phase=actor.speed?'walk':attention===1&&Math.abs(delta(rotation.y,look))<.01?'view':'turn';
-      visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,distance(p,stop.point));
-      visit.lookX=attention*(.115*Math.sin(.89*time+2.7*i)+.05*Math.cos(1.4*time+i));
-      visit.lookY=clamp(.78*visit.tilt+.045*attention*Math.sin(1.2*time+i),-.2,.34);
-      actor.visit=visit;
-    }
+    for(const g of groups)g.nearby.length=0;
+    groups[bayFor(user)].nearby.push(user);
+    for(const f of friends)groups[bayFor(f)].nearby.push(f);
+    for(const g of groups)move(g,actors,time,dt,initial);
   }
   return {
     count:readers.length,
     place(actors,player){
+      const initial=previousPlayer===undefined;
       for(const [k,s] of readers.entries()){
-        if(previousPlayer===undefined)s.id=k<player?k:k+1;
+        if(initial)s.id=k<player?k:k+1;
         else if(s.id===player)s.id=previousPlayer;
       }
       previousPlayer=player;
       actors[player].visit=null;
-      update(0,actors,player);
+      update(0,actors,player,initial);
     },
     step(dt,actors,player,friends){
       if(!dt)return;
       time+=dt;
-      update(dt,actors,player,friends);
+      update(dt,actors,player,false,friends);
     }
   };
 }

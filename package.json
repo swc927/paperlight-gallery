@@ -1,6 +1,6 @@
 {
   "name": "paperlight-gallery",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "description": "A walkable anime portrait exhibition by the bay",
   "scripts": {
     "test": "node --test test/*.test.js",

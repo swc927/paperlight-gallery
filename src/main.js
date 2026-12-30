@@ -18,21 +18,23 @@ import {halls,stops,stride,bayAt,hallBoom,hallConstrain} from './plan.js';
 import {makePromenade} from './promenade.js';
 import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
-import {galleryGuests} from './gallery-guests.js';
+import {galleryGuests,makeAudience} from './gallery-guests.js';
 import {makeVisitorRoutes} from './visitor-route.js';
 import {glassFinish} from './print-glass.js';
 import {galleryMusic} from './gallery-music.js';
 import {printVoice} from './print-voice.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
+import {furnishSalons} from './arcade-lounge.js';
 import {makeArcade} from './arcade-room.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
-import {arcadeConstrain,arcadeBoom,arcadeLength,bayFor,bayEntry,bays} from './arcade-plan.js';
+import {arcadeConstrain,arcadeBoom,arcadeSight,arcadePath,salons,arcadeWidth,arcadeLength,bayFor,bayEntry,bays} from './arcade-plan.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
 import {printCount,printNumbers,printImage,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,fillArcade,printTitle,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
 const SALON=halls.length,ARCADE=SALON+1;
+const showVisitors=()=>!studyView||!!studyView.seat;
 const inTribute=()=>wing===SALON||wing===ARCADE;
 let arcade,bay=-1;
 const bears=companions(printNumbers,wardrobe);
@@ -44,7 +46,7 @@ const role=i=>bearMode?'Companion #'+bearAt(i).number:roles[i];
 let cinema=null,studyView=null,salon,lobby,promenade,wing=-1,episode=0,turnIndex=0;
 const constrain=(p,r)=>(wing<0?lobbyConstrain:wing===SALON?salonConstrain:wing===ARCADE?arcadeConstrain:hallConstrain)(p,r);
 const boom=(...args)=>(wing<0?lobbyBoom:wing===SALON?salonBoom:wing===ARCADE?arcadeBoom:hallBoom)(...args);
-const stageZ=()=>wing<0?-2.9:wing===SALON ? .45 : wing===ARCADE ? -9 : -8-stride*wing;
+const stageZ=()=>wing<0?-2.9:wing===SALON ? .45 : wing===ARCADE ? -5.5 : -8-stride*wing;
 
 const $=id=>document.getElementById(id);
 const svg=id=>'<svg><use href="#'+id+'"/></svg>';
@@ -87,7 +89,9 @@ function showAccessory(){
   gesture=(gesture+1)%256;
 }
 const fullHouse=printNumbers.length===90&&bears.every(b=>b.traits);
-const galleryCast=()=>patrons?actors.concat(patrons.guests):actors;
+const audience=fullHouse?makeAudience(bears.length):null;
+const gallerySeat=()=>wing===ARCADE?0:player;
+const galleryCast=()=>wing===ARCADE?[actors[player],...patrons.guests]:patrons?actors.concat(patrons.guests):actors;
 function musicState(){
   music.sync(inTribute(),mode==='duet'||mode==='chat');
 }
@@ -187,7 +191,7 @@ async function meetFriend(id,arrival=false){
   if(!target)return;
   if(!arrival)exit();
   if(wing!==target.wing){
-    if(target.wing===ARCADE)await enterArcade(bayFor(target.z));
+    if(target.wing===ARCADE)await enterArcade(bayFor(target));
     else if(target.wing===SALON)await enterSalon();
     else if(target.wing<0)home();
     else await travel(target.wing);
@@ -204,6 +208,7 @@ async function meetFriend(id,arrival=false){
   for(let k=0;k<spots.length;k++){
     const [dx,dz]=spots[(k+seat)%spots.length];
     const q=new V(row.x+dx,0,row.z+dz);constrain(q);
+    if(wing===ARCADE&&(bayFor(row)!==bayFor(q)||!arcadeSight(row,q)))continue;
     const gap=Math.min(...others.map(o=>separation(q,o)));
     if(gap>best){best=gap;p.copy(q)}
     if(gap>1.14)break;
@@ -230,7 +235,7 @@ function syncWalk(dt){
   visit.move(walkState());
   const privateView=pose||observer||cinema||mode==='photo'||mode==='duet';
   if(!privateView)actors.forEach((a,i)=>{if(i!==player)a.root.visible=false});
-  remote.step({guests:visit.others(),scene,wing,camera,dt,elapsed,show:!privateView&&!studyView,
+  remote.step({guests:visit.others(),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
     shadow:actors[player].shadow,host:'host'});
 }
 function soloAgain(){
@@ -304,7 +309,7 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
-    (fullHouse?'<b>Lightboxes</b><span>Press L for the 162 m hall. Walk past all 90 works or use [ and ] to jump between bays. Open a print for its voice button.</span>':'')+
+    (fullHouse?'<b>Lightboxes</b><span>Press L to see all 90 works. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
     '<b>Music</b><span>Select a recording or the three-piece piano playlist. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
@@ -349,21 +354,22 @@ function recitalSpot(view){
   else standAt(Math.min(1.26,camera.aspect*.93),5.86,0,-.15,false);
 }
 function updateBay(){
-  const next=bayFor(actors[player].root.position.z);
+  const next=bayFor(actors[player].root.position);
   if(next===bay)return;
   bay=next;
+  $('location').textContent=salons[bay].name.toUpperCase();
   $('pageLabel').textContent=(bay+1)+' / '+bays;
 }
 async function enterArcade(index=0,print=-1){
   if(!fullHouse)return;
   if(!arcade){
-    openPanel('building','<div class="panel"><div class="caps">Grand lightbox hall · 162 m</div><h2>Lighting all 90 prints…</h2></div>');
+    openPanel('building','<div class="panel"><div class="caps">Nine salons · 90 lightboxes</div><h2>Lighting all 90 prints…</h2></div>');
     await frame();
     try{
-      const hall=new T.Scene(),space=makeArcade(hall);
+      const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
       const pictures=await fillArcade(hall);
-      arcade={scene:hall,room:{...space,frames:pictures.frames,step(time,dt){
-        space.step(time,dt);pictures.step(time,camera);
+      arcade={scene:hall,room:{...space,seats:lounge.seats,frames:pictures.frames,step(time,dt){
+        lounge.step(time,camera);space.step(time,dt,camera);pictures.step(time,camera);
       }}};
     }catch(error){
       console.error(error);exit();notify('Could not open the lightbox hall. Please retry.');return;
@@ -372,7 +378,10 @@ async function enterArcade(index=0,print=-1){
   exit();
   if(wing!==ARCADE)moveTo(arcade,ARCADE);
   if(print>=0)facePrint(room.frames[print]);
-  else standAt(Math.min(1.26,camera.aspect*.93),bayEntry(index),0,-.095,false);
+  else {
+    const start=bayEntry(index);
+    standAt(start.x,start.z,0,-.12,false);
+  }
   updateBay();schedule(true);flash=.22;
 }
 async function enterSalon(view='entry'){
@@ -404,7 +413,7 @@ async function toFrame(){
 }
 function facePrint(f){
   const hall=wing===ARCADE;
-  const p=f.point.clone().addScaledVector(f.normal,hall?Math.min(10,Math.max(4.15,2.66/camera.aspect)):Math.max(3.45,2.03/camera.aspect));
+  const p=f.point.clone().addScaledVector(f.normal,hall?Math.min(7.3,Math.max(4.15,2.66/camera.aspect)):Math.max(3.45,2.03/camera.aspect));
   const tilt=hall?-Math.atan2(f.point.y-1.5,p.distanceTo(f.point)):-.105;
   standAt(p.x,p.z,Math.atan2(f.normal.x,f.normal.z),tilt);
   studyView='side';
@@ -416,11 +425,23 @@ async function turnPage(delta){
     if(studyView==='wall'&&!mode)recitalSpot('entry');
   }
 }
+function salonMap(){
+  // North is up, matching the view on arrival. Names match the door signs.
+  const tiles=[6,7,8,5,4,3,0,1,2].map(i=>{
+    const {color,name}=salons[i];
+    return `<button data-cmd="salon-${i}" aria-current="${i===bay}" style="--ink:#${color.toString(16).padStart(6,'0')}">
+      <span>0${i+1}</span><strong>${name}</strong><small>${i===bay?'You are here':(10*i+1)+' – '+(10*i+10)}</small></button>`;
+  }).join('');
+  openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
+    '<div class="caps">90 lightboxes · 9 rooms</div><h2>Choose a salon</h2>'+
+    '<div class="salonGrid">'+tiles+'</div></section>');
+}
 function trip(cmd){
   if(mode||emerge)return;
   if(cmd==='arcade')return enterArcade();
   if(!inTribute())return enterSalon();
   if(wing===ARCADE){
+    if(cmd==='map')return salonMap();
     if(cmd==='entry')return enterArcade(bay);
     if(['stage','wall','show','theatre'].includes(cmd))return enterSalon(cmd);
   }
@@ -761,6 +782,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='previewBear')return previewBear();
   if(cmd==='buddy')return playBear(currentPrint());
   if(cmd==='salon')return enterSalon();
+  if(cmd?.startsWith('salon-'))return enterArcade(Number(cmd.slice(6)));
   if(cmd==='findBox')return enterArcade(0,currentPrint());
   if(cmd==='locate')return toFrame();
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
@@ -794,12 +816,12 @@ const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.pos
 function schedule(reset=false) {
   if(inTribute()){
     plan=[];currentLine='';sound.stop();
-    if(reset||!visitors)visitors=wing===ARCADE?makeArcadeRoutes(room.frames):makeVisitorRoutes(room.frames,printCount,fullHouse);
+    if(!visitors||(reset&&wing!==ARCADE))visitors=wing===ARCADE?makeArcadeRoutes(room.frames):makeVisitorRoutes(room.frames,printCount,fullHouse);
     if(fullHouse){
-      patrons??=galleryGuests(scene,studio,bears,actors[player].shadow,visitors.count-5);
+      patrons??=galleryGuests(scene,studio,bears,actors[player].shadow,visitors.count-(wing===ARCADE?0:5),audience,wing===ARCADE);
       patrons.reserve(members,visit?.rows??[]);
     }
-    visitors.place(galleryCast(),player);
+    visitors.place(galleryCast(),gallerySeat());
     return;
   }
   seats=socialPlan(player,round);
@@ -835,15 +857,17 @@ function movePlayer(dt) {
   const held=(...codes)=>codes.some(code=>keys.has(code))?1:0;
   const right=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x;
   const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y;
-  yaw+=(held('KeyQ')-held('KeyR'))*dt*1.85;
+  const spin=(held('KeyQ')-held('KeyR'))*dt*1.85;
+  if(studyView?.seat)studyView.yaw+=spin;
+  else yaw+=spin;
   const v=new V(right*Math.cos(yaw)-forward*Math.sin(yaw),0,-forward*Math.cos(yaw)-right*Math.sin(yaw));
   if(v.lengthSq()>.0025)autowalk=null;
   if(autowalk){
     v.copy(autowalk).sub(p);v.y=0;
-    if(v.length()<.13){v.set(0,0,0);autowalk=null}
+    if(v.length()<.13){v.set(0,0,0);autowalk=autowalk.next??null}
     else v.normalize();
   }
-  if(studyView&&(v.lengthSq()>.0025||held('KeyQ','KeyR')))studyView=null;
+  if(studyView&&(v.lengthSq()>.0025||!studyView.seat&&spin))studyView=null;
   if(v.lengthSq()>1)v.normalize();
   const ox=p.x,oz=p.z;
   p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
@@ -854,7 +878,7 @@ function movePlayer(dt) {
 function stepFriends(dt) {
   if(inTribute()){
     const nearby=visit?.active?visit.others().filter(g=>g.wing===wing):[];
-    return visitors.step(dt,galleryCast(),player,nearby);
+    return visitors.step(dt,galleryCast(),gallerySeat(),nearby);
   }
   social+=dt;
   if(social>=36){round++;schedule()}
@@ -910,6 +934,11 @@ function look(dt=0){
       const span=Math.max(1.37/opening,1.3/(aspect*(split?.49:1)));
       fov=clamp(360/pi*Math.atan(span/(2*observer.cam.distanceTo(observer.at))),35,100);
     }
+  }else if(studyView?.seat&&mode!=='photo'){
+    // Camera-only view. Leave the shared walking position outside the furniture.
+    actors.forEach(a=>a.root.visible=false);
+    camera.position.copy(studyView.seat.eye);
+    camera.rotation.set(-studyView.pitch,studyView.yaw,0,'YXZ');
   }else if(emerge){
     const k=emerge.t/1.29;
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
@@ -962,7 +991,7 @@ function look(dt=0){
     if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
     for(let i=0;i<6;i++){
       if(i===player)continue;
-      if(separation(actors[i].root.position,camera.position)<(patrons ? .79 : .44))actors[i].root.visible=false;
+      if(wing===ARCADE||separation(actors[i].root.position,camera.position)<(patrons ? .79 : .44))actors[i].root.visible=false;
     }
   }
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
@@ -1005,22 +1034,39 @@ function proximity(){
   let best=Infinity,found=null;
   function consider(type,i,p,y,range,source){
     const d=separation(position,p),s=screen(p,y);
-    if(!s.visible||d>range)return;
+    if(!s.visible||d>range||wing===ARCADE&&!arcadeSight(position,p))return;
     const score=d+Math.abs(s.x/innerWidth-.5)*1.7+Math.abs(s.y/innerHeight-.5);
     if(score<best){best=score;found={type,i,source}}
   }
   if(!inTribute())actors.forEach((a,i)=>{if(i!==player&&a.root.visible)consider('talk',i,a.root.position,a.height*.76,2.1,a)});
   for(const f of room.frames)consider('art',f.i,f.point,f.point.y,2.56,f);
+  if(wing===ARCADE){
+    if(studyView?.seat)found={type:'leaveSeat',source:studyView};
+    else for(const seat of room.seats){
+      const d=separation(position,seat.eye);
+      if(d<2.72&&d<best){best=d;found={type:'seat',source:seat}}
+    }
+  }
   if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
   if(nearest?.source===found?.source)return;
   nearest=found;
   $('interact').hidden=!found;
-  if(found)$('interact').innerHTML='<kbd>E</kbd> '+(found.type==='talk'?'Talk to '+actorName(found.i):found.type==='prints'?'Browse prints':found.type==='lobby'?'Return to lobby':'View '+(wing<0?titles[found.i]:wing===SALON?slotName(found.i):wing===ARCADE?printTitle(found.i):works[found.i].title));
+  if(!found)return;
+  const actions={seat:'View from seat',leaveSeat:'Return to walk',prints:'Browse prints',lobby:'Return to lobby'};
+  const i=found.i;
+  const label=actions[found.type]??(found.type==='talk'?'Talk to '+actorName(i):
+    'View '+(wing<0?titles[i]:wing===SALON?slotName(i):wing===ARCADE?printTitle(i):works[i].title));
+  $('interact').innerHTML='<kbd>E</kbd> '+label;
 }
 function interact(){
   if(!nearest||mode)return;
-  if(nearest.type==='prints')openCollection();
+  if(nearest.type==='seat'){
+    const seat=nearest.source;
+    studyView={seat,yaw:seat.yaw,pitch:-.085};
+    autowalk=null;meetView=null;
+  }else if(nearest.type==='leaveSeat')studyView=null;
+  else if(nearest.type==='prints')openCollection();
   else if(nearest.type==='lobby')home();
   else if(nearest.type==='talk')talk(nearest.i);
   else showArt(nearest.i,nearest.source.sketch);
@@ -1050,7 +1096,7 @@ function pick(x,y,hover=false){
     }
   }
   const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||inTribute()||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
-  if(hit){
+  if(hit&&(wing!==ARCADE||arcadeSight(camera.position,hit.point))){
     if(!hover)showArt(hit.object.userData.i,hit.object.userData.sketch);
     return true;
   }
@@ -1064,7 +1110,12 @@ function pick(x,y,hover=false){
   }
   if(!hover){
     const pt=ray.ray.intersectPlane(ground,new V());
-    if(pt&&(wing<0?Math.abs(pt.z)<6.5&&Math.abs(pt.x)<5.4:wing===SALON?Math.abs(pt.x)<7&&pt.z<10&&pt.z>-9:wing===ARCADE?Math.abs(pt.x)<6.8&&pt.z<0&&pt.z>-arcadeLength:pt.z<0&&pt.z>-96&&Math.abs(pt.x)<12))autowalk=constrain(pt);
+    if(pt&&wing===ARCADE){
+      if(Math.abs(pt.x)<arcadeWidth&&pt.z<0&&pt.z>-arcadeLength&&arcadeSight(camera.position,pt)){
+        const path=arcadePath(actors[player].root.position,constrain(pt));
+        autowalk=path.reduceRight((next,p)=>Object.assign(new V(p.x,0,p.z),{next}),null);
+      }
+    }else if(pt&&(wing<0?Math.abs(pt.z)<6.5&&Math.abs(pt.x)<5.4:wing===SALON?Math.abs(pt.x)<7&&pt.z<10&&pt.z>-9:pt.z<0&&pt.z>-96&&Math.abs(pt.x)<12))autowalk=constrain(pt);
   }
   return false;
 }
@@ -1096,12 +1147,17 @@ function bind(){
   pad.onlostpointercapture=()=>{stickId=null;knob.style.transform='';stick.set(0,0)};
   world.onpointerdown=e=>{
     if((mode&&!pose)||emerge||e.button!==0)return;
-    tap=null;world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw,pitch,theta:pose?.theta,tilt:pose?.tilt};
+    tap=null;world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:studyView?.yaw??yaw,pitch:studyView?.pitch??pitch,theta:pose?.theta,tilt:pose?.tilt};
   };
   world.onpointermove=e=>{
     if(drag&&e.pointerId===drag.id){
       if(pose){if(drag.theta!=null)orbit(pose,drag,e);return}
       if(mode||drag.theta!=null)return;
+      if(studyView?.seat){
+        studyView.yaw=drag.yaw-(e.clientX-drag.x)*.0055;
+        studyView.pitch=clamp(drag.pitch+(e.clientY-drag.y)*.004,-1.13,1.04);
+        return;
+      }
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)studyView=null;
       yaw=drag.yaw-(e.clientX-drag.x)*.0055;
       pitch=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
@@ -1230,7 +1286,7 @@ function tick(stamp){
   lastTime=stamp;
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
-  const desk=['art','zoom','printView','printZoom','catalogue','bears'].includes(mode);
+  const desk=['art','zoom','printView','printZoom','catalogue','bears','salonMap'].includes(mode);
   if(desk&&still&&flash===0){requestAnimationFrame(tick);return}
   still=desk;
   elapsed+=dt;
@@ -1249,7 +1305,7 @@ function tick(stamp){
   }
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
-  patrons?.step(elapsed,!mode,!studyView&&!cinema&&!observer&&!pose&&mode!=='duet',camera.position);
+  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position);
   chatBubbles();proximity();
   for(const [i,a] of actors.entries()){
     const p=a.root.position;

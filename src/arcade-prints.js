@@ -1,4 +1,5 @@
-// Permanent, double-sided hanging. One print per frame, ordered from the entrance.
+import {placements} from './arcade-plan.js';
+// Permanent hanging with ten catalogue entries per salon.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {glassFinish,glazingFrag} from './print-glass.js';
@@ -194,18 +195,17 @@ export async function hangArcade(scene,{items}){
   const plaques=canvas(5*360,Math.ceil(items.length/5)*64);
   const planes=[],labels=[];
   const frames=items.map((item,i)=>{
-    const side=i<45?-1:1;
-    const point=new T.Vector3(side*6.5,2.25,-1.8-3.6*(i%45));
-    const normal=new T.Vector3(-side,0,0);
+    const spot=placements[i];
+    const point=new T.Vector3().copy(spot.point),normal=new T.Vector3().copy(spot.normal);
     const mesh=new T.Mesh(detail,new T.MeshBasicMaterial({fog:false,toneMapped:false}));
-    mesh.position.copy(point);mesh.rotation.y=-side*Math.PI/2;mesh.updateMatrix();
+    mesh.position.copy(point);mesh.rotation.y=Math.atan2(normal.x,normal.z);mesh.updateMatrix();
     mesh.name=item.title;mesh.userData.i=i;mesh.visible=false;scene.add(mesh);
     const x=i%5*360,y=Math.floor(i/5)*64;
     plaques.save();plaques.translate(x,y);plate(plaques,item,i,items.length);plaques.restore();
     labels.push(tile(2,.35,x+1,y+1,358,62,plaques.canvas).translate(0,plaqueY,plaqueZ).applyMatrix4(mesh.matrix));
     planes.push(tile(face,face,i%columns*cell+4,Math.floor(i/columns)*cell+4,cell-8,cell-8,prints.canvas)
       .translate(0,0,-.003).applyMatrix4(mesh.matrix));
-    return {i,mesh,point,normal};
+    return {i,mesh,point,normal,room:spot.room};
   });
   async function thumbnail({image},i){
     const x=i%columns*cell,y=Math.floor(i/columns)*cell,s=cell-8;

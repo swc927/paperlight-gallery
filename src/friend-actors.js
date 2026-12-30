@@ -1,6 +1,7 @@
 import {Vector3} from 'three';
 import {makeBear} from './bear-rig.js';
 import {halls,hallBoom} from './plan.js';
+import {arcadeSight} from './arcade-plan.js';
 import {clamp} from './world.js';
 
 // The six bays belong to one continuous promenade. Crossing an arch should
@@ -99,6 +100,7 @@ export function friendActors(bears,studio){
       // Project just above the tallest hat, without following the gait bob.
       anchor.set(p.x,actor.height+.29,p.z).project(camera);
       if(!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||
+         wing===7&&!arcadeSight(eye,p)||
          promenade(wing)&&hallBoom(eye,dx/distance,dz/distance,distance)<distance-.05){
         tag.hidden=true;
         continue;

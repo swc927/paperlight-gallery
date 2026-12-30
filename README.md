@@ -2,7 +2,7 @@
 
 **[Play the Jay Chou fan gallery on GitHub Pages](https://swc927.github.io/paperlight-gallery/)**
 
-The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** for the 162 m walk, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** for nine connected salons, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -70,12 +70,21 @@ Both the public and personal editions open inside a Jay Chou fan tribute. The st
 
 The public display is a fixed selection of 90 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
 
-## Grand lightbox hall
+## The nine lightbox salons
 
-1. Open **90 Lightboxes** or press **L**. The first visit can take several seconds while the glass hall loads. All 90 works have permanent, numbered lightboxes along a continuous 162 m floor, with 45 on each side. The original theatre keeps its twelve rotating frames and compact overview wall.
-2. Walk down the centre or use the **Bay** arrows or **[** and **]** to move between nine bays. Each has five prints per side. **Aisle** returns to the start of the current bay. **Theatre** returns to the stage room.
-3. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
-4. Choose **Find lightbox** from the theatre, or **See in room** inside the hall, to move directly to that print. Tap the picture to enlarge it. Friends can meet at the same frame through their room roster.
+1. Open **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. Each room has ten permanently mounted prints.
+2. Choose **Map** to travel directly to any salon. The arrows and **[** or **]** follow the numbered route. **Entrance** returns to the start of your current room. **Theatre** returns to the stage.
+3. Walk close to a sofa or stool and choose **View from seat** or press **E**. Drag to look around, then move or press **E** to return. The seat changes your camera locally. Friends still see your bear where you stopped.
+4. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
+5. Choose **Find lightbox** from the theatre or **See in room** in the salons to visit that print. Tap the picture to enlarge it. The Friends roster names the salon each friend is visiting.
+
+| West | Centre | East |
+| --- | --- | --- |
+| 07 Tea Room · 61–70 | 08 Blue Atelier · 71–80 | 09 Moon Garden · 81–90 |
+| 06 Clay Studio · 51–60 | 05 Lotus Garden · 41–50 | 04 Reading Room · 31–40 |
+| 01 Sakura Court · 1–10 | 02 Ink Studio · 11–20 | 03 Sunroom · 21–30 |
+
+These ranges are catalogue positions. The collection numbers on the plaques stay unchanged. Each salon has eight distinct PhantaBear visitors. Their 72 identities are separate from the theatre audience and from active players. If you pick a viewer’s bear, another available bear takes its place. Friends share the same set of visitors in each room. Each browser animates their walks locally.
 
 ## Lightboxes and glass
 
@@ -86,7 +95,7 @@ Each side print sits in a deep brass and green enamel frame with an illuminated 
 The theatre plays three original solo piano pieces made with OpenAI Sound. **Porcelain Waltz** (0:55), **Lanterns on the Bay** (1:27) and **After the Last Visitor** (1:29) play in order and repeat offline. They are independent of the tribute. The public soundtrack contains these three pieces. The short spoken print effect is separate.
 
 1. If the browser waits for a gesture, tap the gallery or press **Music → Play**. Open **Music** or press **U** to select a title, change tracks with the arrows, pause, seek or adjust volume. Close the panel to walk.
-2. Music continues through the light show and the lightbox hall. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
+2. Music continues through the light show and all nine salons. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
 3. **Add your song** opens a local file and loops that recording. Use the title menu to switch between it and the piano playlist. **Change song** checks a replacement before discarding the previous song.
 4. A personal recording stays in this tab unless you select **Keep a copy in this browser**. A saved recording takes priority on the next visit. Clear the checkbox to forget the saved copy while listening. **Remove** clears the personal recording and returns to the offline soundtrack if present, otherwise the first piano piece. Your original file stays on your device. Nothing you choose is uploaded or added to the HTML.
 

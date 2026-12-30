@@ -1,5 +1,6 @@
 // Exercise the actual image targets in the 90-print build, without network or room services.
 import assert from 'node:assert/strict';
+import {salons} from '../src/arcade-plan.js';
 import {chromium} from 'playwright';
 const url=new URL('../dist/Paperlight.html#lightboxes',import.meta.url).href;
 const browser=await chromium.launch({headless:true,args:['--mute-audio','--autoplay-policy=no-user-gesture-required'],
@@ -13,6 +14,18 @@ async function tour(touch){
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('network request')});
   await page.addInitScript(()=>{
     window.starts=0;
+    const dev=window.__THREE_DEVTOOLS__=new EventTarget();
+    dev.addEventListener('observe',({detail:scene})=>{
+      if(!scene.isScene)return;
+      const draw=scene.onAfterRender;
+      scene.onAfterRender=function(renderer,world,...rest){
+        draw.call(this,renderer,world,...rest);
+        if(renderer.getRenderTarget())return;
+        window.seats=world.children.filter(o=>o.visible&&o.userData.collection).map(o=>({
+          number:o.userData.bearNumber,reader:!!o.userData.spectator,x:o.position.x,z:o.position.z
+        }));
+      };
+    });
     document.addEventListener('playing',e=>{if(e.target.id==='printAudio')starts++},true);
   });
   const click=s=>touch?page.tap(s):page.click(s);
@@ -20,8 +33,47 @@ async function tour(touch){
   await page.goto(url);
   await page.locator('body[data-ready]').waitFor({state:'attached',timeout:120000});
   assert.equal(await page.locator('[data-trip=theatre]').count(),1,'Build with the 90-print collection first');
+  await page.keyboard.down('w');
+  try{await page.locator('#interact').filter({hasText:'View from seat'}).waitFor({timeout:8000})}
+  finally{await page.keyboard.up('w')}
+  await click('#interact');
+  await page.locator('#interact').filter({hasText:'Return to walk'}).waitFor();
+  await page.waitForFunction(()=>seats.length>=8&&seats.every(r=>r.reader));
+  await click('#interact');
+  await page.waitForFunction(()=>seats.some(r=>!r.reader));
   await trip('back');assert.equal(await page.textContent('#pageLabel'),'9 / 9');
   await trip('forward');assert.equal(await page.textContent('#pageLabel'),'1 / 9');
+  // Count the actual models per room, including a viewer chosen as the player.
+  const audience=new Set();
+  const current=room=>page.evaluate(({x,z})=>seats.filter(r=>r.reader&&Math.hypot(r.x-x,r.z-z)<9).map(r=>r.number),room);
+  for(const room of salons){
+    await trip('map');
+    assert.equal(await page.locator('.salonGrid button').count(),9);
+    await cmd('salon-'+room.i);
+    await page.locator('#hud').waitFor();
+    await page.waitForFunction(({x,z})=>seats.some(r=>!r.reader&&Math.hypot(r.x-x,r.z-z)<9),room);
+    assert.equal(await page.textContent('#location'),room.name.toUpperCase());
+    const group=await current(room);
+    assert.equal(group.length,8);
+    for(const n of group)audience.add(n);
+  }
+  assert.equal(audience.size,72);
+  await trip('theatre');
+  await page.waitForFunction(()=>seats.length===17);
+  const company=await page.evaluate(()=>seats.map(r=>r.number));
+  assert.equal(new Set([...audience,...company]).size,89);
+  await trip('arcade');
+  await page.waitForFunction(()=>document.querySelector('[data-trip=map]')&&seats.some(r=>r.x< -12));
+  const selected=[...audience][0];
+  const index=await page.evaluate(n=>JSON.parse(document.getElementById('prints').textContent).items.findIndex(b=>b.number===n),selected);
+  assert.ok(index>=0);
+  await trip('list');await cmd('collect-'+index);await cmd('buddy');
+  await page.waitForFunction(n=>seats.some(r=>!r.reader&&r.number===n),selected);
+  const remaining=await current(salons[0]);
+  assert.equal(remaining.length,8);
+  assert.ok(!remaining.includes(selected));
+  await page.waitForFunction(()=>printAudio.paused);
+  await page.evaluate(()=>{window.starts=0});
   await trip('list');await cmd('collect-0');
   await page.waitForFunction(()=>!printAudio.paused&&salonAudio.volume<.16);
   await page.waitForFunction(()=>printAudio.ended&&salonAudio.volume===.48);
@@ -44,7 +96,7 @@ async function tour(touch){
     await cmd('locate');
     await page.locator('#hud').waitFor();
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
-    assert.equal(await page.textContent('#pageLabel'),(Math.floor(i%45/5)+1)+' / 9');
+    assert.equal(await page.textContent('#pageLabel'),(Math.floor(i/10)+1)+' / 9');
     if(touch)await page.touchscreen.tap(width/2,height/2);else await page.mouse.click(width/2,height/2);
     await page.locator('.plaqueImage').waitFor();
     assert.ok(await page.evaluate(i=>{
@@ -57,7 +109,7 @@ async function tour(touch){
   await page.locator('[data-trip=theatre]').waitFor();
   assert.equal(await page.textContent('#pageLabel'),'9 / 9');
   assert.deepEqual(errors,[]);
-  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets, nine bays, print voice, mute, music restore and room changes');
+  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets, 72 salon and 16 theatre visitors, seat view, switching, print voice, mute, music restore and room changes');
   await page.close();
 }
 try{await tour(false);await tour(true)}finally{await browser.close()}

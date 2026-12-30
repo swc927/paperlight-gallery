@@ -13,6 +13,22 @@ async function visitor(browser,touch){
     viewport:touch?{width:390,height:844}:{width:1280,height:800},isMobile:touch,hasTouch:touch
   });
   const page=await context.newPage();
+  await page.addInitScript(()=>{
+    const dev=window.__THREE_DEVTOOLS__=new EventTarget();
+    dev.addEventListener('observe',({detail:scene})=>{
+      if(!scene.isScene)return;
+      const draw=scene.onAfterRender;
+      scene.onAfterRender=function(renderer,world,...rest){
+        draw.call(this,renderer,world,...rest);
+        if(renderer.getRenderTarget())return;
+        const roots=world.children.filter(o=>o.visible&&o.userData.collection);
+        const ids=roots.map(o=>o.userData.bearNumber);
+        if(ids.length!==new Set(ids).size)window.duplicateBear=true;
+        window.moonReaders=roots.filter(o=>o.userData.spectator&&
+          Math.hypot(o.position.x-22,o.position.z+55)<9).map(o=>o.userData.bearNumber).sort();
+      };
+    });
+  });
   page.setDefaultTimeout(30000);
   page.on('pageerror',()=>{failed=true});
   const el=s=>page.locator(s),press=s=>touch?el(s).first().tap():el(s).first().click();
@@ -126,19 +142,28 @@ async function main(){
     await host.page.keyboard.press('Escape');await host.el('#hud').waitFor();
     pass();
 
-    stage='meet a friend beyond the old theatre bounds at lightbox bay nine';
+    stage='meet a friend beyond the old theatre bounds at Moon Garden';
     await host.press('[data-trip=arcade]');
     await host.el('[data-trip=theatre]').waitFor();
     await host.press('[data-trip=back]');
     await host.el('#pageLabel').filter({hasText:'9 / 9'}).waitFor();
     await guest.friends();
-    await guest.el('[data-guest=host]').filter({hasText:'Grand lightbox hall'}).waitFor();
+    await guest.el('[data-guest=host]').filter({hasText:'Lightboxes · Moon Garden'}).waitFor();
     await guest.press('[data-meet=host]');
     await guest.el('#pageLabel').filter({hasText:'9 / 9'}).waitFor();
     await guest.el('[data-friend=host]:visible').waitFor();
     await host.friends();
-    await host.el('#visitRoster [data-guest]').filter({hasText:'Grand lightbox hall'}).nth(1).waitFor();
+    await host.el('#visitRoster [data-guest]').filter({hasText:'Lightboxes · Moon Garden'}).nth(1).waitFor();
     await host.back();
+    pass();
+
+    stage='eight matching Moon Garden viewers and distinct player bears on both screens';
+    const ids=await Promise.all([host,guest].map(async viewer=>{
+      await viewer.page.waitForFunction(()=>window.moonReaders?.length===8);
+      check(!await viewer.page.evaluate(()=>window.duplicateBear));
+      return viewer.page.evaluate(()=>window.moonReaders.join(','));
+    }));
+    check(ids[0]===ids[1]);
     pass();
 
     stage='guest departure and remote actor cleanup';
