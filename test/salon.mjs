@@ -54,6 +54,14 @@ async function tour(touch){
   await el('#hud').waitFor();
   const n=personal?.length??48;
   const phanta=await el('#prints').evaluate(node=>JSON.parse(node.textContent)?.series==='PhantaBear');
+  async function checkLink(i){
+    const link=el('.openSeaLink');
+    if(!phanta){assert.equal(await link.count(),0);return}
+    const address='https://opensea.io/item/ethereum/0x67d9417c9c3c250f61a83c7e8658dac487b56b09/';
+    matches(await link.getAttribute('href'),address+personal[i].number,'OpenSea item matches the actual print');
+    assert.equal(await link.getAttribute('target'),'_blank');
+    assert.equal(await link.getAttribute('rel'),'noopener noreferrer');
+  }
   const countLines=()=>p.evaluate(()=>printLines);
   await trip('list');
   const titles=await el('.mini').evaluateAll(nodes=>nodes.map(b=>b.getAttribute('aria-label')));
@@ -91,8 +99,15 @@ async function tour(touch){
     assert.equal(await countLines(),before+3);
   }
   matches(await el('.labelText h2').textContent(),titles.at(-1),'Last catalogue selection');
+  await checkLink(n-1);
+  if(phanta){
+    await el('[data-cmd=printMute]').focus();
+    await key('Tab');
+    assert.equal(await el('.openSeaLink:focus').count(),1);
+  }
   await click('.plaqueImage');
   await el('.fullPrint').evaluate(img=>img.decode());
+  await checkLink(n-1);
   await close();
   assert.equal(await countLines(),before+(phanta?3:0),'Returning from zoom must stay quiet');
   await cmd('shelves');
@@ -100,9 +115,11 @@ async function tour(touch){
   await search.fill('');await cmd('collect-0');
   if(touch)await cmd('older');else await key('ArrowLeft');
   matches(await el('.labelText h2').textContent(),titles.at(-1),'Previous print wraparound');
+  await checkLink(n-1);
   await cmd('locate');await el('#hud').waitFor();await render();
   await point(width/2,height/2);
   matches(await el('.labelText h2').textContent(),titles.at(-1),'Located side print');
+  await checkLink(n-1);
   await close();
   const total=Math.ceil(n/batch);
   const page=async k=>el('#pageLabel').filter({hasText:k+' / '+total}).waitFor();
@@ -126,6 +143,7 @@ async function tour(touch){
       const y=pos.y-2.61,depth=8.6*c+y*s;
       await point(width/2-pos.x*f/depth,height/2-(y*c-8.6*s)*f/depth);
       const title=await el('.labelText h2').textContent();
+      await checkLink(i);
       matches(title,titles[i],`Wall position ${i}`);
       assert.equal(await countLines(),baseline+(phanta?i+1:0),'One reaction per bear print');
       if(personal)matches(await el('dd').allTextContents(),Object.values(personal[i].traits),`Traits at position ${i}`);

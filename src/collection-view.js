@@ -4,6 +4,7 @@ import {batch,printPage,matches} from './print-plan.js';
 import {makeWall} from './print-wall.js';
 import {hangArcade} from './arcade-prints.js';
 import {phrase} from './print-voice.js';
+import {openSeaItem} from './opensea.js';
 
 const payload=JSON.parse(document.getElementById('prints').textContent);
 export const personal=!!payload;
@@ -18,11 +19,18 @@ const collection=payload??{
   items:works.map((w,i)=>({image:w.url,number:String(i+1),title:w.title,traits:{Style:w.caption}}))
 };
 const {label,series,items}=collection;
-const printCue=series==='PhantaBear'?`<div id="printCue">
+function marketplace(item){
+  const href=openSeaItem(series,item.number);
+  if(!href)return '';
+  return `<a class="openSeaLink" href="${href}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+    aria-label="View on OpenSea, PhantaBear #${item.number} (opens in a new tab)" title="Check availability on OpenSea in a new tab">
+    View on OpenSea<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M7 6h11v11"/></svg></a>`;
+}
+const printCue=item=>series==='PhantaBear'?`<div id="printCue">
   <button data-cmd="printPlay" title="Replay print voice" aria-label="Replay print voice">
     <span aria-hidden="true" class="wave"><i></i><i></i><i></i><i></i><i></i></span><span lang="zh-Hans">${phrase}</span></button>
   <button data-cmd="printMute"><svg aria-hidden="true"><use href="#speak"/></svg></button>
-  <small role="status"></small></div>`:'';
+  ${marketplace(item)}<small role="status"></small></div>`:'';
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const name=escape(series),owner=escape(label);
 export const printCount=items.length;
@@ -72,7 +80,11 @@ export async function hang(room,to){
 export const changeFrames=(room,delta)=>hang(room,requested+delta);
 export const slotName=i=>escape(items[slots[i]].title);
 export const slotIndex=i=>slots[i];
-export const zoomPrint=()=>`<img class="fullPrint" alt="${escape(items[active].title)}" src="${items[active].image}">`;
+export function zoomPrint(){
+  const item=items[active],link=marketplace(item);
+  const photo=`<img class="fullPrint" alt="${escape(item.title)}" src="${item.image}">`;
+  return link?`<div class="enlargedPrint">${photo}${link}</div>`:photo;
+}
 export async function locate(room){
   const target=active;
   if(!slots.includes(target)&&!await hang(room,Math.floor(target/batch)))return null;
@@ -111,7 +123,7 @@ export function showPrint(i,open,close,fromWall=false){
   open('printView',`<section class="panel collector">${close}
     <button class="plaqueImage" data-cmd="magnify" title="Enlarge"><img alt="${title}" src="${item.image}"></button>
     <div class="labelText"><div class="caps">${owner} &nbsp; · &nbsp; ${order.indexOf(i)+1} of ${order.length}</div>
-    <h2>${title}</h2>${printCue}<dl>${details}</dl>
+    <h2>${title}</h2>${printCue(item)}<dl>${details}</dl>
     <div class="printActions">${printNumbers.length?'<button class="primary" data-cmd="previewBear">3D preview</button><button data-cmd="buddy">Play companion</button>':''}<button data-cmd="locate">See in room</button>
     ${printNumbers.length&&!bar.querySelector('[data-trip=theatre]')?'<button data-cmd="findBox">Find lightbox</button>':'<button data-cmd="magnify">Enlarge</button>'}</div>
     <div class="pager"><button data-cmd="older" aria-label="Previous print">${chevron}</button>

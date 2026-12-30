@@ -101,7 +101,9 @@ async function tour(touch){
     await page.locator('.plaqueImage').waitFor();
     assert.ok(await page.evaluate(i=>{
       const item=JSON.parse(document.getElementById('prints').textContent).items[i];
-      return document.querySelector('.labelText h2').textContent===item.title&&document.querySelector('.plaqueImage img').src===item.image;
+      const link=document.querySelector('.openSeaLink');
+      return link?.href==='https://opensea.io/item/ethereum/0x67d9417c9c3c250f61a83c7e8658dac487b56b09/'+item.number&&
+        document.querySelector('.labelText h2').textContent===item.title&&document.querySelector('.plaqueImage img').src===item.image;
     },i),'Wrong physical print at index '+i);
   }
   await cmd('close');await trip('theatre');await page.locator('[data-trip=arcade]').waitFor();
@@ -109,7 +111,7 @@ async function tour(touch){
   await page.locator('[data-trip=theatre]').waitFor();
   assert.equal(await page.textContent('#pageLabel'),'9 / 9');
   assert.deepEqual(errors,[]);
-  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets, 72 salon and 16 theatre visitors, seat view, switching, print voice, mute, music restore and room changes');
+  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets and OpenSea links, 72 salon and 16 theatre visitors, seat view, switching, print voice, mute, music restore and room changes');
   await page.close();
 }
 try{await tour(false);await tour(true)}finally{await browser.close()}

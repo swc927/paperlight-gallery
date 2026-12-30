@@ -250,3 +250,30 @@
 .salonGrid small{font-size:11px;color:#ffecd4}
 .salonGrid button:hover,.salonGrid button[aria-current=true]{outline:2px solid #ffdfa8;outline-offset:2px;background:#644052}
 @media(max-width:480px){#salonBar [data-trip=entry]{padding-inline:7px}}
+
+/* The outbound link stays separate from zoom and playback controls. */
+.openSeaLink{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 15px;border:1px solid #c6ecff;border-radius:24px;background:linear-gradient(115deg,#bbebff,#87cbff);color:#10264a;font:900 14px/1.2 Nunito,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer}
+.openSeaLink:hover{background:#e0f6ff}
+.openSeaLink:focus-visible{outline:3px solid #ffdb96;outline-offset:3px}
+.openSeaLink svg{width:17px;height:17px;stroke-width:2.4}
+#printCue .openSeaLink{margin-left:auto}
+.enlargedPrint{display:flex;flex-direction:column;align-items:center;gap:12px}
+.enlargedPrint .fullPrint{max-width:min(96vw,calc(100vw - 26px));max-height:calc(100dvh - 98px)}
+/* Size the controls to the label column, including split-screen and landscape. */
+.labelText{container-type:inline-size}
+@container (max-width:390px){
+ #printCue .openSeaLink{font-size:13px;gap:4px;padding-inline:10px}
+ #printCue button[data-cmd=printPlay]{font-size:13px;padding-inline:9px;gap:6px}
+}
+@container (max-width:334px){
+ #printCue .wave{display:none}
+ #printCue{gap:5px}
+ #printCue .openSeaLink{font-size:12px;gap:1px;padding-inline:7px}
+}
+@container (max-width:290px){
+ #printCue button[data-cmd=printPlay]{font-size:12px;padding-inline:4px}
+ #printCue .openSeaLink{padding-inline:5px}
+}
+@container (max-width:262px){
+ #printCue .openSeaLink{width:100%}
+}

@@ -70,6 +70,14 @@ Both the public and personal editions open inside a Jay Chou fan tribute. The st
 
 The public display is a fixed selection of 90 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
 
+## Visit a bear on OpenSea
+
+1. Select a PhantaBear in the catalogue, on the theatre wall or in a lightbox.
+2. Choose **View on OpenSea** beside the voice controls or below the enlarged image. The button opens the exact bear in a separate tab. Use the number in the title to check the match.
+3. Check availability on OpenSea. Each item can have different purchase or offer options. Closing that tab returns you to the same artwork in the gallery.
+
+The gallery does not list items, request wallet access or handle orders. Only the external page needs internet access in the offline edition.
+
 ## The nine lightbox salons
 
 1. Open **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. Each room has ten permanently mounted prints.

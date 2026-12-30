@@ -760,6 +760,7 @@ function home(){
   schedule(true);
 }
 overlay.addEventListener('click',e=>{
+  if(e.target.closest('a[href]'))return;
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(mode==='building')return;
   if(mode==='printZoom')return inspect(currentPrint(),false,false);
@@ -1209,7 +1210,7 @@ function bind(){
       if(mode==='printView'&&['ArrowLeft','ArrowRight'].includes(code))return inspect(offsetPrint(code==='ArrowLeft'?-1:1));
       if(mode==='art')replay?.key(e);
       if(code==='Tab'){
-        const tab=[...overlay.querySelectorAll('button,input,select')].filter(el=>!el.disabled&&el.getClientRects().length);
+        const tab=[...overlay.querySelectorAll('button,input,select,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
         if(!tab.length)return;
         const ix=tab.indexOf(document.activeElement);
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
