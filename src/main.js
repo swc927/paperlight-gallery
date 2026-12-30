@@ -24,11 +24,11 @@ import {galleryMusic} from './gallery-music.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
-import {printCount,printNumbers,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
+import {printCount,printNumbers,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
 const SALON=halls.length;
-const bears=companions(printNumbers);
+const bears=companions(printNumbers,wardrobe);
 let artists,album,members=party(bears.length),bearMode=false,chats=artistChats,groupStart=0;
 const bearAt=i=>bears[members[i]];
 const actorName=i=>bearMode?bearAt(i).name:names[i];
@@ -158,6 +158,7 @@ function visitUpdate({first:arrived,switched,me}){
   }
   partyFaces();
   if(mode==='bears')album.refresh();
+  if(pose?.preview)previewStatus();
 }
 async function meetFriend(id,arrival=false){
   if(!visit?.active)return;
@@ -212,6 +213,7 @@ function syncWalk(dt){
 }
 function soloAgain(){
   remote.clear();meetView=null;
+  if(pose?.preview)previewStatus();
   if(mode==='bears'||mode==='duet'||observer)exit();
   castButtons();schedule(true);
 }
@@ -256,6 +258,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  pose?.preview?.dispose();
   disposeDrawing();
   if(camera.view?.enabled)camera.clearViewOffset();
   if(photoRestore){
@@ -566,6 +569,31 @@ function portrait(){
   $('lens').oninput=()=>pose.zoom=Number($('lens').value);
   $('toast').style.display='none';
 }
+// Previewing a number must never move the caller or claim a guest's seat.
+// One temporary rig shares the portrait camera and the room light probe.
+function previewStatus(){
+  const button=$('wearPreview'),taken=!!visit?.taken(pose.id);
+  button.disabled=taken;button.textContent=taken?'In use':'Play as '+bears[pose.id].name;
+  overlay.querySelector('.studioName small').textContent='3D companion · '+(pose.id+1)+' / '+bears.length;
+}
+function loadPreview(id){
+  pose.preview?.dispose();
+  pose.id=id;pose.preview=makeBear(bears[id],studio);
+  syncStudio(overlay,pose,spring);previewStatus();
+}
+function previewBear(){
+  pose={id:0,z:stageZ(),theta:-.24,tilt:.06,lit:true,zoom:13,
+    bears:bears.map(b=>b.name+' #'+b.number)};
+  openPanel('portrait',portraitControls(closeButton,svg));
+  const play=overlay.querySelector('[data-cmd=save]');
+  play.id='wearPreview';play.dataset.cmd='wearPreview';play.removeAttribute('aria-label');
+  overlay.querySelector('[data-cmd=prev]').setAttribute('aria-label','Previous bear');
+  overlay.querySelector('[data-cmd=next]').setAttribute('aria-label','Next bear');
+  $('lens').oninput=()=>pose.zoom=Number($('lens').value);
+  $('toast').style.display='none';
+  loadPreview(currentPrint());
+}
+function backToPrint(){exit();inspect(currentPrint())}
 function changeOutfit(){
   // Swap the render rig only. Keep the movement, interaction and social state.
   const a=actors[4];
@@ -580,15 +608,25 @@ function changeOutfit(){
   room.setCasters(actors);
 }
 function portraitAction(cmd){
+  if(pose.preview){
+    if(cmd==='wearPreview'){
+      const id=pose.id;
+      exit();return playBear(id);
+    }
+    if(cmd==='prev'||cmd==='next')return loadPreview((pose.id+(cmd==='prev'?-1:1)+bears.length)%bears.length);
+  }
   if(cmd==='save')return save();
   if(cmd==='prev'||cmd==='next')pose.id=(pose.id+(cmd==='prev'?5:1))%6;
-  if(cmd==='light')pose.lit=!pose.lit;
+  if(cmd==='light'){
+    pose.lit=!pose.lit;
+    if(pose.bears)pose.theta=0;
+  }
   if(!bearMode&&cmd==='outfit'&&pose.id===4)changeOutfit();
   syncStudio(overlay,pose,spring);
 }
 function draw(){
   if(mode==='duet')studio.shoot(camera,actors[chats[episode][0]],.28,actors[chats[episode][1]]);
-  else if(pose||observer)studio.shoot(camera,actors[pose?pose.id:focusId],pose?pose.zoom/100:0);
+  else if(pose||observer)studio.shoot(camera,pose?.preview??actors[pose?pose.id:focusId],pose?pose.zoom/100:0);
   else renderer.render(scene,camera);
 }
 function groupPhoto(){
@@ -619,6 +657,7 @@ overlay.addEventListener('click',e=>{
   if(mode==='building')return;
   if(mode==='printZoom')return inspect(currentPrint());
   if(mode==='zoom'){returnToArt();return}
+  if(cmd==='close'&&pose?.preview)return backToPrint();
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
   if(!cmd)return;
   if(cinema)return cinema.command(cmd);
@@ -631,6 +670,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='portraitBear'){exit();return portrait()}
   if(cmd.startsWith('wear-'))return playBear(+cmd.slice(5));
   if(cmd.startsWith('meet-'))return playBear(+cmd.slice(5),true);
+  if(cmd==='previewBear')return previewBear();
   if(cmd==='buddy')return playBear(currentPrint());
   if(cmd==='salon')return enterSalon();
   if(cmd==='locate')return toFrame();
@@ -761,8 +801,8 @@ function look(dt=0){
   }else if(mode==='duet'){
     fov=duetCamera();
   }else if(pose){
-    actors.forEach((a,i)=>a.root.visible=i===pose.id);
-    fov=compose(camera,actors[pose.id],pose);
+    actors.forEach((a,i)=>a.root.visible=!pose.preview&&i===pose.id);
+    fov=compose(camera,pose.preview??actors[pose.id],pose);
   }else if(observer){
     camera.position.copy(observer.cam);camera.lookAt(observer.at);actors[player].root.visible=false;
     for(const [i,a] of actors.entries())if(i!==focusId)a.root.visible=false;
@@ -995,6 +1035,7 @@ function bind(){
     const code=e.code;
     if(mode==='building')return;
     if(e.key==='Escape'){
+      if(pose?.preview)return backToPrint();
       if(mode==='printZoom')inspect(currentPrint());
       else if(mode==='zoom')returnToArt();
       else if(mode)exit();
@@ -1022,7 +1063,7 @@ function bind(){
         e.preventDefault();tab[(ix+(e.shiftKey?-1:1)+tab.length)%tab.length]?.focus();
       }
       if(pose&&!e.repeat){
-        if(/^Digit[1-6]$/.test(code)){pose.id=+code[5]-1;syncStudio(overlay,pose,spring)}
+        if(!pose.preview&&/^Digit[1-6]$/.test(code)){pose.id=+code[5]-1;syncStudio(overlay,pose,spring)}
         if(code==='KeyP')exit();
         if(code==='KeyL')portraitAction('light');
         if(code==='KeyR'&&pose){pose.theta=-.15;pose.tilt=.025}
@@ -1126,6 +1167,7 @@ function tick(stamp){
     flash=Math.max(0,flash-dt);
     world.style.filter=flash?'brightness('+(1+flash*.85)+')':'';
   }
+  if(pose?.preview)pose.preview.update(elapsed,0,false,false,true);
   if(pose)look();
   room.step(elapsed,dt);
   draw();

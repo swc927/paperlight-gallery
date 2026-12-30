@@ -49,7 +49,9 @@ Open **Bears · 90** or press **K**. Search by name, outfit or number. A leading
 
 Six bears share the floor at once. Select **Here now** to find them in the album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
 
-Each bear has an original appearance. A personal exhibit with 90 items links each still print to a companion by number. Choose **Play companion** on its details panel to switch. The images remain on the walls and the designs of the 3D characters are independent of the prints. A standard build numbers the companions from 1 through 90.
+In a 90-print exhibit, open a print and choose **3D preview**. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and number plate. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
+
+The 3D visitors are original designer toys. Their colour, visor lighting and broad clothing categories use the matching catalogue entry. The faces, glowing display patterns, jewellery, patterns and footwear are original designs. The models do not duplicate the illustrated characters, branded graphics or hand-held props. The standard build numbers its companions from 1 through 90 and supplies its own wardrobe.
 
 The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its speaking rate slightly. A guest may occupy a different speaking role when invited to a new group. The bears move their mouths to the speech, glance at one another, blink, gesture and react. Their outfits, ears and accessories move as they walk.
 

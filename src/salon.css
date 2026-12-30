@@ -45,6 +45,8 @@
 .labelText .primary{color:#2a1726;background:#ffdb96;border-color:#ffdfad}
 .labelText button:not(.primary){background:none;color:#ffe6bd;border-color:#e3bf8355;box-shadow:none}
 .printActions,.pager{display:flex;gap:10px;flex-wrap:wrap}
+.printActions:has([data-cmd=previewBear]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.printActions:has([data-cmd=previewBear]) button{padding:0 6px}
 .pager{margin-top:14px;align-items:center}
 .pager button{padding:0 11px}
 #overlay.printZoom{cursor:zoom-out;background:#100d1aed}

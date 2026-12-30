@@ -242,7 +242,18 @@ async function tour(touch){
       assert.ok(labels.every((label,i)=>label===roster[i].number),'Companion order differs from print order');
     }
     await cmd('collect-'+(n-1));
-    if(n===90){await cmd('buddy');await playing(last)}
+    if(n===90){
+      const label=async index=>assert.ok(await el('#modelName').textContent()===badge(roster[index]),'3D preview number');
+      await cmd('previewBear');await label(89);await cmd('next');await label(0);
+      await cmd('prev');await label(89);await cmd('light');await close();
+      await el('#overlay.printView').waitFor();
+      await cmd('buddy');await playing(last);
+      await click('[data-trip="list"]');await cmd('collect-0');await cmd('previewBear');
+      await label(0);await cmd('next');
+      await page.getByRole('button',{name:'Play as '+roster[1].name,exact:true}).waitFor();
+      await cmd('wearPreview');await playing(roster[1]);
+      check('3D preview, wraparound, flip, return to print and play selected companion');
+    }
     else{assert.equal(await el('[data-cmd=buddy]').count(),0);await close()}
     check(n===90?'catalogue order and Play companion':'standard catalogue with no companion links');
   }finally{await page.close()}

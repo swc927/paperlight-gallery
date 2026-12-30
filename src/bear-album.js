@@ -25,7 +25,7 @@ export function makeAlbum(renderer,studio,bears){
     const visible=root.visible,rt=renderer.getRenderTarget();
     scene.background=new T.Color(spec.accent).lerp(new T.Color(0xffecd3),.48);
     try{
-      const center=spec.hat===4?1.39:spec.hat===1?1.31:1.245;
+      const center=spec.hat===4?1.375:1.29;
       camera.position.y=center+.115;camera.lookAt(0,center,0);
       scene.add(root);root.visible=true;root.position.set(0,0,0);
       root.rotation.set(0,i%2?.24:-.24,0);

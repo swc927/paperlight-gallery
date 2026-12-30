@@ -1,17 +1,16 @@
-// The tiny theatre wardrobe. All dimensions are in metres, relative to
-// the bear's head, body, upper arms and a separately weighted prop pivot.
+// The travelling wardrobe. Metres relative to the chest and arm joints.
+// The case has its own pendulum pivot at the top of the shoulder tapes.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI=Math.PI,tau=PI*2,signs=[-1,1];
-const ivory=0xffefcf,ink=0x262441,gold=0xffbf52,light=0xffe990,leather=0x9e5138;
+const ivory=0xfff0d8,ink=0x201f34,jet=0x121322,gold=0xffbb46,silver=0xc1d7e6;
 const mix=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),t).getHex();
 const vec=p=>new T.Vector3(...p);
 
-// Loft an elliptical profile, with optional offsets at each level. The
-// duplicate centre rings close the cuff or crown without a separate mesh.
-function loft(rows,n=24){
+// Radius along X and Z, optionally offsetting each ring for asymmetric cuts.
+function loft(rows,n=28){
   const pos=[],ix=[];
   rows.forEach(([y,w,d,x=0,z=0],j)=>{
     for(let i=0;i<n;i++){
@@ -27,12 +26,44 @@ function loft(rows,n=24){
   return geo;
 }
 
-export function dressBear({head,body,arms},spec){
-  const {hat,outfit,prop,coat,accent,seed}=spec;
-  const edge=mix(coat,ink,.42),lilac=mix(accent,ivory,.46);
-  const metal=mix(gold,ivory,.2);
-  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.035});
-  const parts=[];
+// Small links need a bright reflection even in the unlit album studio.
+// Two softboxes and a dark horizon travel over the polished metal.
+function jewellery(){
+  return new T.ShaderMaterial({
+    vertexShader:`
+      attribute vec3 color;
+      varying vec3 base,eye,normalEye;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        eye=-p.xyz;
+        normalEye=normalMatrix*normal;
+        base=color;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec3 base,eye,normalEye;
+      float band(float v){return exp(-v*v);}
+      void main(){
+        vec3 N=normalize(normalEye);
+        vec3 R=reflect(-normalize(eye),N);
+        float stripe=band((R.y+.27*R.x-.33)*5.7)+.56*band((R.y+.66)*9.);
+        float flash=band(11.*(R.x-.38*R.z+.28))+.72*stripe;
+        float shade=.26+.71*smoothstep(-.28,.04,R.y)+.18*N.z;
+        vec3 color=base*(shade+stripe*.88)+vec3(1.,.92,.8)*flash*flash*.85;
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
+export function dressBear({body,arms},spec){
+  const {outfit,prop,coat,accent,seed}=spec;
+  const hardware=seed%3===0?silver:gold;
+  const shell=outfit===3?mix(0x2d5484,coat,.24):outfit===5?mix(ink,coat,.44):coat;
+  const edge=mix(shell,jet,.67),tape=mix(ink,shell,.14),fade=mix(shell,ivory,.2);
+  const canvas=mix(ivory,accent,.22),nylon=mix(ink,accent,.25);
+  const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.49,metalness:.04});
+  const jewels=jewellery(),parts=[],metal=[];
   function put(g,c,x=0,y=0,z=0,rz=0,rx=0,ry=0){
     g.deleteAttribute('uv');
     if(!g.index)g.setIndex(Array.from({length:g.attributes.position.count},(_,i)=>i));
@@ -40,397 +71,402 @@ export function dressBear({head,body,arms},spec){
     if(ry)g.rotateY(ry);
     if(rz)g.rotateZ(rz);
     g.translate(x,y,z);
-    const p=g.attributes.position,col=new T.Color(c);
-    const color=new Float32Array(p.count*3);
-    for(let i=0;i<p.count;i++)col.toArray(color,i*3);
-    g.setAttribute('color',new T.BufferAttribute(color,3));parts.push(g);
+    const count=g.attributes.position.count,col=new T.Color(c),rgb=new Float32Array(count*3);
+    for(let i=0;i<count;i++)col.toArray(rgb,i*3);
+    g.setAttribute('color',new T.BufferAttribute(rgb,3));
+    (c===gold||c===silver?metal:parts).push(g);
   }
   function finish(parent,name){
-    const geometry=mergeGeometries(parts);
-    // Soft contact darkening below the chin, behind the travel case,
-    // beneath the crowns and around the gathered sleeve tops.
-    const {position,color}=geometry.attributes;
-    for(let i=0;i<position.count;i++){
-      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
-      let shade=1;
-      if(parent===body){
-        shade-=.34*T.MathUtils.smoothstep(y,.07,.243);
-        shade-=.21*T.MathUtils.smoothstep(Math.abs(x),.142,.247);
-        if(z<-.13&&Math.abs(x)<.167)shade*=.84;
-      }else if(parent===head){
-        shade-=.16*(1-T.MathUtils.smoothstep(y,.25,.412));
-      }else if(arms.includes(parent)){
-        shade-=.25*T.MathUtils.smoothstep(y,-.02,.082);
+    for(const group of [parts,metal]){
+      if(!group.length)continue;
+      const g=mergeGeometries(group);
+      if(group===parts){
+        const {position:p,color:c}=g.attributes;
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+          let shade=1;
+          if(parent===body){
+            shade-=.43*T.MathUtils.smoothstep(y,.08,.24);
+            shade-=.26*T.MathUtils.smoothstep(Math.abs(x),.155,.253);
+            if(z<-.14&&Math.abs(x)<.17)shade*=.71;
+          }else if(arms.includes(parent))shade-=.29*T.MathUtils.smoothstep(y,-.012,.08);
+          c.setXYZ(i,c.getX(i)*shade,c.getY(i)*shade,c.getZ(i)*shade);
+        }
       }
-      color.setXYZ(i,color.getX(i)*shade,color.getY(i)*shade,color.getZ(i)*shade);
+      const mesh=new T.Mesh(g,group===parts?cloth:jewels);
+      mesh.name=group===parts?name:name+' hardware';
+      parent.add(mesh);
+      for(const piece of group)piece.dispose();
+      group.length=0;
     }
-    const mesh=new T.Mesh(geometry,mat);
-    mesh.name=name;parent.add(mesh);
-    parts.forEach(g=>g.dispose());parts.length=0;
-    return mesh;
   }
-  function bead(c,x,y,z,w,h=w,d=w,rz=0,n=10){
-    put(new T.SphereGeometry(1,n,Math.max(5,n/2|0)).scale(w,h,d),c,x,y,z,rz);
-  }
-  function block(c,x,y,z,w,h,d,r=.005,rz=0,rx=0){
-    put(r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),c,x,y,z,rz,rx);
+  function block(c,x,y,z,w,h,d,r=.005,rz=0,rx=0,ry=0){
+    put(r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d),c,x,y,z,rz,rx,ry);
   }
   function tube(c,r,points,loop=false,n=0){
     const path=new T.CatmullRomCurve3(points.map(vec),loop);
-    put(new T.TubeGeometry(path,n||Math.max(4,points.length*2),r,6,loop),c);
+    put(new T.TubeGeometry(path,n||Math.max(5,points.length*2),r,6,loop),c);
   }
   function hem(c,y,w,d,r,x=0,z=0){
     tube(c,r,Array.from({length:16},(_,i)=>[x+w*Math.sin(tau*i/16),y,z+d*Math.cos(tau*i/16)]),true);
   }
-  function button(x,y,z,r=.014){
-    bead(ink,x,y,z,r*1.08,r*1.08,.008);
-    bead(gold,x,y,z+.006,r,r,.008);
-    bead(light,x-r*.2,y+r*.24,z+.012,r*.49,r*.35,.003);
+  function stud(x,y,z,r=.011,c=hardware){
+    put(new T.SphereGeometry(1,10,6).scale(r,r,r*.65),c,x,y,z);
   }
-  function ribbon(x,y,z,c,s=.085){
-    for(const a of signs){
-      bead(c,x+a*s*.52,y+.004,z,s*.49,s*.36,s*.25,a*.28);
-      bead(mix(c,ink,.25),x+a*s*.46,y,z+s*.18,s*.22,s*.09,s*.07,a*.27);
-    }
-    bead(mix(c,ivory,.27),x,y,z+.009,s*.26,s*.28,s*.28);
+  function ring(x,y,z,r,t,c=hardware){
+    put(new T.TorusGeometry(r,t,6,14),c,x,y,z);
   }
-  function blossom(x,y,z,c,r=.051){
-    for(let j=0;j<5;j++){
-      const a=j*tau/5;
-      bead(c,x+Math.sin(a)*r*.57,y+Math.cos(a)*r*.57,z,r*.34,r*.5,r*.22,-a,8);
-    }
-    bead(gold,x,y,z+.011,r*.34,r*.34,r*.28);
+  // One folded paper wing, built from relief facets. The same folds appear
+  // in the enamel pendant and in the stitching on the luggage.
+  function wing(x,y,z,w,front=1,c=hardware,fold=ivory){
+    const facet=(color,...v)=>{
+      const g=new T.BufferGeometry();
+      const positions=v.flatMap(([a,b,d])=>[x+a*w,y+b*w,z+d*w*front]);
+      g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      // Flat, outward-facing normal on each crease.
+      g.setIndex(front>0?[0,1,2]:[2,1,0]);
+      g.computeVertexNormals();
+      put(g,color);
+    };
+    const tip=[.54,.31,0],root=[-.48,.11,0],foldA=[-.14,-.11,.095];
+    facet(c,root,foldA,tip);
+    facet(fold,foldA,[-.13,-.32,0],tip);
+    facet(c,[-.13,-.32,0],[.26,-.19,.02],tip);
   }
 
-  // Loose, rounded hems leave space for the plush belly and walking legs.
-  const w=outfit===4 ? .296 : outfit===0 ? .27 : .246;
-  const bottom=outfit===4 ? -.19 : outfit===0 ? -.256 : -.237;
-  const shell=outfit===5?ivory:coat;
-  put(loft([[bottom,0,0],[bottom,w-.018,.184],[bottom+.012,w,.19],
-    [-.1,w-.001,.209],[0,.251,.205],[.085,.244,.197],[.15,.224,.179],
-    [.193,.198,.156],[.215,.181,.137],[.237,.143,.116],[.258,.128,.094],[.272,0,0]],32),shell);
-  hem(edge,bottom+.017,w,.19,.012);
-  hem(outfit===1?ivory:accent,bottom+.036,w-.001,.193,.006);
-  hem(edge,.166,.216,.168,.022);
-  for(const a of signs){
-    if(outfit===0){
-      // Apron shoulder tapes, patch pockets and paint daubs.
-      tube(edge,.022,[[a*.105,.19,-.111],[a*.118,.196,0],[a*.122,.17,.148],[a*.118,.07,.181]]);
-      block(edge,a*.091,-.1,.201,.125,.099,.037,.015);
-      block(lilac,a*.091,-.057,.226,.121,.015,.012);
-      bead(a<0?accent:ivory,a*.094,-.1,.222,.023,.017,.008);
-      button(a*.119,.081,.194);
-    }else if(outfit===1){
-      tube(edge,.012,[[a*.171,-.06,.154],[a*.134,-.1,.179],[a*.099,-.146,.194]]);
-      if(a<0)hem(ivory,.168,.236,.189,.006);
-    }else if(outfit===2){
-      tube(ink,.04,[[a*.155,.126,-.114],[a*.172,.189,0],[a*.172,.128,.141],[a*.085,.063,.192],[0,.018,.199]]);
-      tube(ivory,.008,[[a*.178,.139,.178],[a*.091,.079,.23],[a*.022,.031,.231]]);
-    }else if(outfit===3){
-      bead(edge,a*.105,-.122,.184,.08,.058,.025);
-      block(accent,a*.105,-.099,.207,.126,.028,.022,.01);
-      button(a*.103,-.105,.216,.01);
-    }else if(outfit===4){
-      tube(ivory,.012,[[a*.22,.034,.101],[a*.17,.009,.156],[a*.085,-.038,.195],[0,-.092,.212]]);
-      tube(accent,.014,[[a*.23,.009,.096],[a*.17,-.027,.159],[a*.088,-.077,.203],[0,-.133,.201]]);
-      for(let j=0;j<7;j++){
-        const angle=(j+.25)*PI/7;
-        bead(j%2?accent:ivory,a*.286*Math.sin(angle),bottom-.014,.18*Math.cos(angle),.017,.031,.018);
-      }
-    }else{
-      bead(coat,a*.084,-.052,.145,.144,.184,.079,a*-.21,18);
-      tube(edge,.023,[[a*.131,.161,.153],[a*.103,.092,.202],[a*.024,-.027,.216]]);
-      tube(gold,.005,[[a*.161,-.062,.214],[a*.09,-.102,.227],[a*.012,-.075,.22]]);
-    }
+  // Garment panels conform to the same elliptical sections as the shell.
+  // Different hems and shoulder fullness give the six cuts their silhouettes.
+  const bottom=[-.222,-.236,-.249,-.217,-.227,-.247][outfit];
+  const w=[.266,.273,.264,.251,.277,.249][outfit];
+  const padded=outfit===0||outfit===1||outfit===4;
+  const shape=[[bottom,w-.026,.178],[bottom+.016,w-.014,.195],
+    [bottom+.047,w-.013,.197],[bottom+.067,w,.211],[-.079,w,.218],
+    [.008,w-.004,.214],[.08,.247,.2],[.151,.227,.182],
+    [.187,.211,.163],[.212,.179,.14],[.234,.129,.102],[.244,.065,.05]];
+  put(loft([[bottom,0,0],...shape,[.248,0,0]],36),shell);
+  function surface(x,y){
+    let j=1;
+    while(j<shape.length-1&&shape[j][0]<y)j++;
+    const [a,b,c]=shape[j-1],[d,e,f]=shape[j];
+    const t=T.MathUtils.clamp((y-a)/(d-a),0,1);
+    return (c+(f-c)*t)*Math.sqrt(Math.max(.01,1-(x/(b+(e-b)*t))**2));
   }
+  function seam(c,r,path,lift=.006){
+    tube(c,r,path.map(([x,y])=>[x,y,surface(x,y)+lift]));
+  }
+  function panel(c,rows,lift=.006,side=1,n=8){
+    const positions=[],ix=[];
+    for(const [j,[y,a,b]] of rows.entries()){
+      for(let i=0;i<=n;i++){
+        const x=side*(a+(b-a)*i/n);
+        positions.push(x,y,surface(x,y)+lift);
+        const k=j*(n+1)+i;
+        if(i&&j)ix.push(k-n-2,k-n-1,k,k-n-2,k,k-1);
+      }
+    }
+    // Close the sides of raised pockets, lapels and woven straps. Duplicate
+    // the perimeter at each crease so the face remains rounded and smooth.
+    if(lift>.008){
+      const stride=n+1,top=(rows.length-1)*stride;
+      function sidewall(u,v){
+        const start=positions.length/3;
+        for(const k of [u,v]){
+          const x=positions[k*3],y=positions[k*3+1],z=positions[k*3+2];
+          positions.push(x,y,z,x,y,z-lift-.004);
+        }
+        ix.push(start,start+1,start+3,start,start+3,start+2);
+      }
+      for(let k=0;k<n;k++){
+        sidewall(k,k+1);sidewall(top+k+1,top+k);
+      }
+      for(let k=0;k<top;k+=stride){
+        sidewall(k+stride,k);sidewall(k+n,k+n+stride);
+      }
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    if(side<0)ix.reverse();
+    g.setIndex(ix);g.computeVertexNormals();put(g,c);
+  }
+  function placket(c,width){
+    panel(c,shape.slice(0,-2).map(([y])=>[y,-width,width]),.009,1,3);
+  }
+  function pocket(a,x,y,width,depth,c,lid){
+    const r=width/2;
+    panel(c,[[y-depth,x-r+.017,x+r-.017],[y-depth+.019,x-r,x+r],
+      [y-depth*.5,x-r,x+r],[y,x-r,x+r]],.017,a);
+    panel(lid,[[y-.038,x-r+.019,x+r-.019],[y-.027,x-r,x+r],[y+.01,x-r,x+r]],.025,a);
+    seam(edge,.004,[[a*(x-r),y-.027],[a*x,y-.038],[a*(x+r),y-.027]],.025);
+    stud(a*x,y-.022,surface(x,y-.022)+.028,.008);
+  }
+  hem(edge,bottom+.018,w-.014,.195,.013);
+  hem(padded?accent:fade,bottom+.036,w-.012,.198,.006);
+  if(padded)hem(ivory,bottom+.05,w-.011,.2,.004);
+
   if(outfit===0){
-    ribbon(0,.108,.204,accent,.078);
+    // Satin flight jacket with a contrast rib collar and slashed welt pockets.
+    hem(edge,.174,.209,.164,.024);
+    hem(ivory,.162,.225,.18,.007);
+    placket(edge,.019);
+    for(let k=0;k<5;k++){
+      const y=.127-.076*k;
+      stud(0,y,surface(0,y)+.021,.013);
+    }
     for(const a of signs){
-      for(let j=0;j<5;j++){
-        block(lilac,a*.09+(j-2)*.019,-.134,.22,.011,.004,.003,0);
+      const slit=[[a*.093,-.147],[a*.139,-.101],[a*.177,-.06]];
+      seam(edge,.019,slit);
+      seam(ivory,.009,slit,.021);
+      panel(fade,[[.037,.172,.205],[.102,.113,.212],[.154,.068,.207]],.006,a);
+    }
+  }else if(outfit===1){
+    // Dropped hood, scalloped pouch and weighted drawcords.
+    put(loft([[.015,0,0],[.024,.123,.063],[.086,.214,.096],[.151,.219,.09],
+      [.187,.159,.056],[.19,0,0]]),edge,0,0,-.133);
+    hem(shell,.149,.22,.178,.041);
+    hem(accent,.133,.242,.205,.009);
+    panel(fade,[[-.169,-.16,.16],[-.143,-.168,.168],[-.098,-.116,.116],[-.054,-.095,.095]],.013);
+    for(const a of signs){
+      seam(edge,.011,[[a*.164,-.144],[a*.124,-.099],[a*.096,-.057]],.02);
+      ring(a*.085,.128,.22,.014,.004);
+      const y=a<0?-.068:-.042;
+      tube(ivory,.006,[[a*.085,.13,.221],[a*.095,.063,.226],[a*.086,y,.235]]);
+      block(hardware,a*.086,y,.235,.014,.032,.014);
+    }
+  }else if(outfit===2){
+    // Split storm yoke, waterproof zip and two strapped bellows pockets.
+    hem(edge,.162,.222,.176,.026);
+    hem(accent,.166,.244,.194,.006);
+    placket(jet,.017);
+    seam(silver,.004,[[0,bottom+.02],[0,-.163],[0,-.08],[0,.02],[0,.122]],.015);
+    for(const a of signs){
+      panel(edge,[[.048,.018,.15],[.075,.018,.212],[.134,.018,.216],[.17,.018,.17]],.012,a);
+      seam(accent,.006,[[a*.021,.052],[a*.14,.052],[a*.208,.08]],.017);
+      pocket(a,.114,-.041,.139,.132,edge,fade);
+      for(let i=0;i<3;i++)block(tape,a*.116,-.106-.025*i,.219,.09,.011,.008,.002,0,0,a*.36);
+    }
+  }else if(outfit===3){
+    // Cropped denim trucker with double topstitching and copper rivets.
+    placket(fade,.023);
+    for(const a of signs){
+      for(const x of [.023,.058,.17]){
+        seam(0xe9b879,.0028,[[a*x,bottom+.05],[a*x,-.09],[a*x,.014],[a*x,.106]],.011);
       }
+      pocket(a,.111,.065,.113,.094,fade,shell);
+      panel(edge,[[.072,.074,.084],[.128,.019,.161],[.189,.075,.169]],.022,a);
+      seam(ivory,.004,[[a*.076,.077],[a*.052,.115],[a*.035,.151]],.028);
+    }
+    for(let i=0;i<5;i++){
+      const y=.126-i*.074;
+      stud(0,y,surface(0,y)+.016,.01,gold);
+    }
+  }else if(outfit===4){
+    // Oversized athletic crewneck with curved diagonal intarsia panels.
+    hem(edge,.171,.213,.168,.022);
+    hem(ivory,.162,.226,.187,.006);
+    for(const a of signs){
+      const bend=[[0,-.151],[a*.081,-.118],[a*.155,-.061],[a*.213,.02]];
+      seam(edge,.024,bend,.002);
+      seam(accent,.016,bend,.018);
+      seam(ivory,.006,bend.map(([x,y])=>[x,y+.037]),.009);
+      seam(fade,.014,[[a*.123,.134],[a*.187,.059],[a*.231,-.006]]);
+    }
+  }else{
+    // Double-breasted tailoring, an inset shirt, a silk tie and peak lapels.
+    panel(ivory,[[-.101,-.009,.009],[.016,-.071,.071],[.11,-.113,.113],[.173,-.083,.083]],.009);
+    panel(accent,[[-.074,-.009,.009],[-.036,-.034,.034],[.114,-.014,.014],[.143,-.028,.028]],.016);
+    for(const a of signs){
+      panel(jet,[[-.103,.002,.009],[.005,.042,.096],[.09,.077,.156],
+        [.102,.079,.122],[.146,.091,.168],[.188,.072,.142]],.021,a);
+      seam(fade,.004,[[a*.007,-.095],[a*.042,.005],[a*.076,.091],[a*.083,.155]],.025);
+      for(const y of [-.113,-.168])stud(a*.047,y,surface(.047,y)+.015,.011);
+      seam(edge,.009,[[a*.103,-.112],[a*.142,-.102],[a*.178,-.093]],.009);
     }
   }
-  if(outfit===1){
-    tube(edge,.011,[[0,.154,.183],[0,.034,.206],[0,-.107,.21],[0,-.219,.193]]);
-    for(let i=0;i<4;i++)button(0,.1-i*.09,.215,.011);
-    blossom(-.113,.052,.18,ivory,.045);
+
+  // Broad webbing turns over the shoulder and meets the suspended case.
+  // A single diagonal strap distinguishes the two asymmetric bags.
+  const cross=prop===1||prop===5;
+  for(const a of signs){
+    if(cross&&a>0)continue;
+    const tapeRows=cross?
+      [[-.157,-.177],[-.125,-.131],[-.073,-.059],[-.01,.008],[.04,.067],[.099,.117],[.149,.151]]:
+      [[-.15,.176],[-.09,.183],[0,.17],[.068,.153],[.117,.14],[.149,.136]];
+    panel(tape,tapeRows.map(([y,x])=>[y,x-.024,x+.024]),.037,a);
+    for(const dx of [-.021,.021])seam(dx>0?accent:edge,.0045,tapeRows.map(([y,x])=>[a*(x+dx),y]),.04);
+    const x=cross?.1:.145;
+    block(hardware,a*x,.089,surface(x,.089)+.047,.065,.041,.015,.005,cross?.69:0,0,a*.47);
+    block(tape,a*x,.089,surface(x,.089)+.059,.045,.022,.01,.001,cross?.69:0,0,a*.47);
+    const strap=tapeRows.at(-1)[1];
+    tube(tape,.023,[[a*strap,.144,surface(strap,.144)+.037],[a*.16,.207,.092],
+      [a*.164,.214,-.012],[a*.163,.19,-.116],[a*.126,.12,-.193],[a*.114,.05,-.236],
+      [a*(prop===2?.048:.093),-.04,-.287]]);
+    tube(accent,.005,[[a*.163,.213,.109],[a*.169,.236,.004],[a*.165,.211,-.12],[a*.124,.139,-.212]]);
+    const [y,hip]=tapeRows[0],s=Math.sign(hip)*a;
+    const belt=[[a*hip,y,surface(hip,y)+.029],[s*.218,y,.125],[s*.245,y,.042],
+      [s*.229,-.113,-.08],[s*.169,-.098,-.175],[s*.094,-.096,-.272]];
+    if(prop===5)belt.push([-.076,-.106,-.295]);
+    tube(tape,.018,belt);
   }
-  if(outfit===2){
-    ribbon(0,.041,.236,accent,.093);
-    for(const a of signs)block(accent,a*.031,-.016,.232,.035,.107,.016,.006,.35*a);
-  }
-  if(outfit===3){
-    hem(accent,.157,.21,.164,.042);
-    hem(lilac,.151,.244,.205,.007);
-    for(let i=0;i<3;i++){
-      const y=.07-.09*i;
-      block(ink,0,y,.211,.14,.016,.016,.004);
-      block(metal,0,y,.218,.075,.026,.021,.01,.08);
+
+  // Individually tilted, interlocked curb links hang on two nested curves.
+  // Their varying tangent keeps highlights broken up around the chest.
+  function chain(drop,count,size,c){
+    const curve=new T.CatmullRomCurve3(Array.from({length:19},(_,i)=>{
+      const t=(i/9-1)*1.47,x=.152*Math.sin(t),y=.172-drop*Math.cos(t);
+      return new T.Vector3(x,y,surface(x,y)+.078-.042*Math.pow(Math.abs(t/1.47),6));
+    }));
+    const blank=new T.TorusGeometry(size,.39*size,5,12);
+    blank.scale(1.2,.86,1);
+    for(let i=0;i<count;i++){
+      const t=i/(count-1),p=curve.getPointAt(t),axis=curve.getTangentAt(t);
+      const across=new T.Vector3(-axis.y,axis.x,0).normalize();
+      const up=new T.Vector3().crossVectors(axis,across);
+      const link=blank.clone().rotateX(i%2?.69:-.69);
+      link.applyMatrix4(new T.Matrix4().makeBasis(axis,across,up));
+      put(link,c,p.x,p.y,p.z);
     }
+    blank.dispose();
   }
-  if(outfit===4)blossom(0,.094,.2,accent,.066);
-  if(outfit===5){
-    ribbon(0,.1,.208,accent);
-    for(let j=0;j<2;j++)button(0,-.073-.068*j,.222,.011);
-  }
-  for(const sign of signs){
-    tube(leather,.015,[[sign*.179,.135,.044],[sign*.18,.19,.036],
-      [sign*.18,.19,-.047],[sign*.157,.121,-.147],[sign*.133,.066,-.20],
-      [sign*.11,.007,-.211],[sign*.083,-.061,-.204]]);
-    tube(metal,.003,[[sign*.161,.135,-.147],[sign*.154,.111,-.173],[sign*.144,.082,-.202]],false,4);
-    block(metal,sign*.135,.082,-.192,.044,.029,.032,.004);
-  }
+  chain(.158,23,.0115,hardware===silver?gold:silver);
+  chain(.224,25,.014,hardware);
+  ring(0,-.072,.299,.018,.006);
+  wing(0,-.111,.308,.127,1,hardware,canvas);
   finish(body,'Tailored coat');
-  for(const arm of arms){
-    const side=arm===arms[0]?-1:1;
-    const sleeve=outfit===1||outfit===5?ivory:coat;
-    put(loft([[-.232,0,0],[-.232,.09,.092],[-.207,.102,.102],[-.105,.11,.106],
-      [.006,.103,.097],[.064,.082,.078],[.081,.033,.04],[.085,0,0]],16),sleeve);
-    hem(outfit===1?coat:edge,-.21,.097,.097,.014);
-    hem(outfit===2?ivory:accent,-.181,.103,.101,.007);
-    // Round cuff patch faces outwards when the arm swings forward.
-    bead(edge,.106*side,-.071,0,.011,.045,.046,0,14);
-    bead(lilac,.113*side,-.071,0,.009,.035,.036,0,14);
-    block(coat,.123*side,-.071,0,.004,.033,.033,.001,0,PI/4);
+
+  for(const [i,arm] of arms.entries()){
+    const a=signs[i],sleeve=outfit===0?ivory:outfit===4?edge:shell;
+    const radius=padded?.118:.107;
+    put(loft([[-.23,0,0],[-.23,.089,.089],[-.213,.094,.095],[-.183,.094,.096],
+      [-.163,radius*.97,.107],[-.147,radius,.112],[-.12,radius*.96,.103],
+      [-.086,radius,.108],[-.024,radius,.107],[.022,.102,.102],[.067,.071,.07],
+      [.083,.035,.035],[.086,0,0]],20),sleeve);
+    hem(edge,-.209,.093,.094,.016);
+    hem(accent,-.199,.102,.104,.006);
+    if(padded){
+      hem(ivory,-.217,.102,.103,.004);
+      hem(outfit===0?coat:accent,-.047,radius,.108,.012);
+      hem(outfit===0?coat:ivory,-.017,radius,.108,.006);
+    }
+    if(outfit===2||outfit===3){
+      block(edge,a*.106,-.073,0,.034,.107,.114,.012);
+      block(fade,a*.121,-.046,0,.026,.045,.119,.011);
+      block(accent,a*.137,-.071,.009,.013,.071,.018,.005,0,.17);
+    }else if(outfit===5){
+      for(let j=0;j<3;j++)block(ivory,a*.108,-.161+j*.023,0,.013,.014,.016,.005);
+    }else{
+      // Split-colour elbow panel with narrow piping.
+      block(edge,a*.116,-.102,.006,.015,.069,.098,.007,0,-.22);
+      for(const z of [-.019,.019])block(accent,a*.126,-.102,z,.009,.042,.014,.004,0,-.43);
+    }
     finish(arm,'Sleeve');
   }
 
-  // Offset crowns clear both ears. Each silhouette can be read from behind.
-  const crown=hat===2?lilac:coat;
-  if(hat===0){
-    put(loft([[.299,0,0],[.301,.237,.224],[.328,.248,.23],
-      [.367,.301,.265,-.038],[.408,.282,.252,-.07],[.447,.183,.181,-.079],
-      [.468,.081,.09,-.08],[.471,0,0,-.082]],30),crown);
-    hem(edge,.317,.241,.225,.014);
-    hem(accent,.33,.25,.233,.006);
-    bead(edge,-.078,.479,0,.019,.033,.02,-.24);
-    button(-.155,.385,.243,.026);
-    bead(metal,-.189,.409,.234,.042,.012,.012,-.68);
-  }else if(hat===1){
-    put(loft([[.252,0,0],[.251,.282,.279],[.289,.285,.274],
-      [.321,.25,.251],[.366,.235,.222],[.432,.174,.181],[.485,.109,.103],
-      [.503,.049,.05],[.515,0,0]],28),crown);
-    hem(edge,.285,.27,.263,.038);
-    hem(lilac,.34,.241,.236,.013);
-    hem(accent,.373,.226,.216,.01);
-    for(let i=0;i<22;i++){
-      const a=tau*i/22;
-      tube(mix(edge,crown,.55),.006,[[.301*Math.sin(a),.266,.292*Math.cos(a)],
-        [.31*Math.sin(a),.284,.3*Math.cos(a)],[.305*Math.sin(a),.304,.292*Math.cos(a)]],false,3);
-    }
-    bead(lilac,0,.524,0,.091,.084,.085,0,18);
-    for(let i=0;i<10;i++){
-      const a=tau*i/10;
-      bead(i%4?lilac:accent,.073*Math.sin(a),.524+.027*Math.sin(a*3),.069*Math.cos(a),.026);
-    }
-    block(ivory,0,.285,.303,.089,.058,.016);
-    block(accent,0,.285,.315,.028,.028,.007,.003,.785);
-  }else if(hat===2){
-    // Wreath follows the curve of the skull, flowers face both aisles.
-    hem(0x497d57,.269,.323,.287,.019);
-    for(const a of signs){
-      for(let i=-2;i<=2;i++){
-        const x=i*.105,z=a*.284*Math.sqrt(1-(x/.323)**2),y=.265+.01*Math.cos(i*4);
-        const color=[ivory,accent,lilac,accent,ivory][i+2];
-        bead(0x57976c,x-.043,y+.039,z,.054,.019,.023,-.68,8);
-        bead(0x8ac471,x+.046,y+.027,z,.046,.018,.023,.35,8);
-        blossom(x,y,z+a*.023,color,i%2?.064:.057);
-        if(a<0)bead(gold,x,y,z-.038,.023);
-      }
-    }
-    for(const a of signs){
-      bead(0x4f9364,a*.272,.275,.189,.068,.027,.03,a*.21);
-      bead(0x80b85f,a*.275,.296,.182,.063,.019,.02,a*.65);
-    }
-  }else if(hat===3){
-    put(loft([[.243,0,0],[.249,.289,.273],[.284,.291,.276],[.327,.273,.256],
-      [.38,.221,.211],[.413,.173,.155],[.45,.093,.081],[.462,0,0]],32),crown);
-    for(let j=0;j<6;j++){
-      const a=(j+.5)*tau/6;
-      tube(edge,.004,[[0,.463,0],[.158*Math.sin(a),.424,.147*Math.cos(a)],
-        [.227*Math.sin(a),.38,.214*Math.cos(a)],[.274*Math.sin(a),.329,.257*Math.cos(a)],
-        [.292*Math.sin(a),.253,.275*Math.cos(a)]]);
-    }
-    bead(edge,0,.458,0,.033,.018,.033);
-    hem(edge,.26,.29,.27,.013);
-    bead(edge,0,.245,.227,.264,.019,.193,0,28);
-    bead(accent,0,.253,.242,.255,.018,.182,0,28);
-    bead(edge,0,.349,.24,.07,.065,.022,0,16);
-    bead(ivory,0,.35,.248,.056,.053,.02,0,16);
-    block(coat,0,.349,.266,.048,.048,.008,.004,.785);
-    block(leather,0,.268,-.275,.142,.042,.016);
-    for(const a of signs)bead(gold,a*.053,.267,-.286,.008);
-  }else if(hat===4){
-    bead(ink,0,.324,0,.312,.022,.28,0,28);
-    hem(metal,.323,.302,.27,.008);
-    put(loft([[.321,0,0],[.323,.228,.207],[.425,.207,.191],
-      [.558,.237,.213],[.571,.238,.214],[.58,.223,.202],[.58,0,0]],32),edge);
-    hem(ink,.565,.237,.21,.009);
-    put(loft([[.342,.234,.213],[.408,.22,.201]]),accent);
-    hem(metal,.406,.218,.2,.006);
-    for(const a of signs){
-      block(light,0,.374,a*.219,.058,.058,.008,.004,.785);
-      block(edge,0,.374,a*.226,.036,.036,.009,.004,.785);
-    }
-    bead(lilac,-.192,.428,.145,.024,.113,.025,.51);
-    bead(ivory,-.209,.395,.135,.024,.084,.024,.91);
-    button(-.15,.373,.16,.038);
-  }else if(hat===5){
-    // The aviator lenses rest well above the brow.
-    hem(leather,.186,.347,.293,.03);
-    hem(ink,.178,.363,.312,.013);
-    tube(leather,.027,[[-.062,.2,.28],[0,.224,.324],[.062,.2,.28]]);
-    for(const a of signs){
-      put(new T.TorusGeometry(.102,.023,8,24),leather,a*.13,.224,.28,0,-.32,a*.3);
-      put(new T.TorusGeometry(.09,.013,8,24),gold,a*.133,.23,.295,0,-.32,a*.3);
-      put(new T.SphereGeometry(1,20,12).scale(.091,.091,.029),0x29627e,a*.134,.232,.296,0,-.32,a*.3);
-      bead(0x7bdeeb,a*.131-.024,.266,.311,.035,.019,.012,.52);
-      bead(ivory,a*.131+.036,.249,.321,.009);
-      bead(metal,a*.242,.194,.237,.017);
-    }
-    block(metal,0,.185,-.321,.111,.071,.018);
-    block(leather,0,.185,-.333,.089,.047,.016);
-  }else if(hat===6){
-    // Paired folds of a paper boat, each facet has its own normal.
-    function fold(c,a,b,d){
-      const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute([...a,...b,...d,...b,...a,...d],3));
-      g.computeVertexNormals();put(g,c);
-    }
-    for(const a of signs){
-      const peak=[0,.568,0],base=[0,.311,a*.168];
-      for(const k of signs){
-        const end=[k*.397,.436,0],chine=[k*.218,.309,a*.093];
-        fold(k===a?ivory:0xe7c59e,peak,[k*.257,.345,0],base);
-        fold(k===a?0xffdfaa:ivory,base,chine,end);
-        fold(k===a?0xffe2b9:0xffeeda,base,[0,.414,a*.211],end);
-        tube(accent,.007,[[0,.383,a*.2],[k*.156,.396,a*.121],[k*.351,.422,a*.023]]);
-        tube(0xda9b61,.004,[[0,.414,a*.211],[k*.125,.421,a*.145],end]);
-      }
-      block(edge,0,.365,.195*a,.058,.058,.009,.003,.785);
-      block(gold,0,.365,.206*a,.04,.04,.013,.003,.785);
-    }
-  }else{
-    bead(0xca864b,0,.289,0,.382,.023,.345,0,32);
-    hem(0xf5c071,.287,.375,.338,.009);
-    for(let i=0;i<5;i++)hem(0xffd797,.307,.252+i*.024,.223+i*.023,.009);
-    put(loft([[.293,.239,.214],[.4,.236,.21],[.427,.211,.191],[.43,0,0]],28),0xf5bd73);
-    for(let i=0;i<3;i++)hem(0xffda8d,.382+.014*i,.234-i*.005,.209-i*.005,.007);
-    put(loft([[.31,.245,.221],[.368,.244,.217]]),accent);
-    hem(edge,.367,.245,.219,.006);
-    ribbon(.115,.343,.228,coat,.072);
-  }
-  // Five crossed stitches curve behind the left ear. Place each endpoint
-  // on the local ellipsoid so the seam stays fixed as the head nods.
-  function stitch(x,y){
-    return [x,y,-.344*Math.sqrt(1-(x/.414)**2-(y/.369)**2)-.002];
-  }
-  const thread=mix(spec.fur,ivory,.62);
-  for(let i=0;i<5;i++){
-    const x=-.308+.025*i,y=.08-.038*i;
-    for(const a of signs){
-      const u=.014*a+.005,v=.006*a-.015;
-      tube(thread,.0042,[stitch(x-u,y-v),stitch(x,y),stitch(x+u,y+v)],false,2);
-    }
-  }
-  finish(head,'Headpiece');
-
-  // Tools and travel accessories hang from tapes stitched to the shoulders.
   const mount=new T.Group();
-  mount.position.set(0,.118,-.18);body.add(mount);
-  const chestnut=mix(leather,ink,.22);
+  mount.position.set(0,.116,-.197);
+  body.add(mount);
   function buckle(x,y,z){
-    block(gold,x,y,z,.057,.049,.019,.005);
-    block(chestnut,x,y,z-.01,.039,.028,.01,.003);
-    block(metal,x,y+.008,z-.018,.007,.024,.006,0);
+    block(hardware,x,y,z,.055,.048,.018,.007);
+    block(tape,x,y,z-.01,.039,.027,.009,.003);
+    block(hardware,x,y+.006,z-.017,.007,.026,.006,.002);
   }
+  function zip(x,y,z,w){
+    block(jet,x,y,z,w,.018,.011,.004);
+    block(silver,x,y,z-.007,w-.006,.006,.006,.002);
+    block(hardware,x-w*.32,y-.016,z-.014,.018,.042,.009,.003,-.21);
+  }
+  function handle(width,y,z){
+    tube(tape,.014,[[-width,y,z],[-width*.8,y+.06,z],[0,y+.07,z],
+      [width*.8,y+.06,z],[width,y,z]]);
+    block(nylon,0,y+.065,z,width*1.35,.038,.038,.015);
+  }
+
   if(prop===0){
-    // Three loaded brushes in a leather folio.
-    for(let j=0;j<3;j++){
-      const x=(j-1)*.077,a=(1-j)*.225;
-      block(j===1?gold:chestnut,x,-.076,-.082,.026,.268,.021,.005,a);
-      block(metal,x+(j-1)*.032,.057,-.082,.03,.052,.025,.004,a);
-      bead([0xff7666,0x38c4c7,0xfec649][j],x+(j-1)*.038,.103,-.082,.023,.044,.02,a);
-    }
-    block(chestnut,0,-.207,-.071,.339,.227,.125,.025);
-    block(leather,0,-.178,-.141,.346,.133,.032,.018);
-    for(let i=-5;i<=5;i++)block(metal,i*.025,-.292,-.134,.015,.004,.004,0);
-    block(accent,0,-.159,-.161,.337,.022,.012,.006);
-    block(chestnut,0,-.212,-.16,.05,.133,.022);
-    buckle(0,-.22,-.182);
-    for(const a of signs)bead(gold,a*.137,-.212,-.159,.011);
-  }else if(prop===1){
-    // Enamel rangefinder with a raised shutter, milled dial and lens rings.
-    block(ink,0,-.15,-.085,.336,.199,.108,.024);
-    block(ivory,0,-.091,-.089,.337,.061,.115,.014);
-    block(accent,.031,-.18,-.134,.204,.124,.023,.006);
-    block(ink,-.089,-.093,-.145,.095,.035,.019,.006);
-    block(light,-.089,-.093,-.156,.059,.018,.01,.002);
-    block(ink,.046,-.06,-.071,.096,.069,.076,.008);
+    // Barrel duffel. Wrap the two webbing slings all the way underneath.
+    put(loft([[-.204,0,0],[-.204,.084,.084],[-.187,.108,.108],[-.126,.115,.115],
+      [.126,.115,.115],[.187,.108,.108],[.204,.084,.084],[.204,0,0]]),edge,0,-.157,-.114,PI/2);
     for(const a of signs){
-      put(new T.CylinderGeometry(.026,.026,.018,12),metal,a*.123,-.056,-.085);
-      put(new T.CylinderGeometry(.022,.022,.012,12),a<0?accent:ink,a*.123,-.043,-.085);
-    }
-    for(const [r,z,c] of [[.093,-.151,ink],[.083,-.168,ivory],[.071,-.186,ink],[.057,-.198,0x36609a],[.037,-.207,0x242442]]){
-      put(new T.CylinderGeometry(r,r,.021,24),c,.029,-.158,z,0,PI/2);
-    }
-    bead(0xa2ede9,.047,-.134,-.216,.017,.017,.009);
-    bead(ivory,-.001,-.183,-.214,.007);
-  }else if(prop===2){
-    block(chestnut,0,-.19,-.069,.297,.24,.127,.028);
-    block(accent,0,-.21,-.126,.237,.145,.062,.019);
-    block(gold,0,-.181,-.164,.19,.012,.012,0);
-    put(new T.CylinderGeometry(.076,.076,.368,22),ivory,0,-.067,-.112,PI/2);
-    for(const a of signs){
-      for(const [r,l,c] of [[.058,.185,leather],[.043,.187,ivory],[.028,.189,gold],[.016,.191,chestnut]]){
-        put(new T.CylinderGeometry(r,r,.003,20),c,a*l,-.067,-.112,PI/2);
+      for(const [d,r,t,c] of [[.188,.108,.007,accent],[.111,.114,.016,canvas],[.111,.127,.004,accent]]){
+        put(new T.TorusGeometry(r,t,6,24),c,a*d,-.157,-.114,0,0,PI/2);
       }
-      put(new T.CylinderGeometry(.081,.081,.035,16),leather,a*.102,-.067,-.112,PI/2);
-      block(leather,a*.102,-.176,-.171,.035,.154,.017);
-      buckle(a*.102,-.216,-.18);
+      block(tape,a*.11,-.091,-.216,.034,.125,.027,.009);
+      buckle(a*.11,-.092,-.233);
     }
-  }else if(prop===3){
-    tube(ink,.014,[[-.065,-.064,-.059],[-.048,.016,-.059],[.048,.016,-.059],[.065,-.064,-.059]]);
-    block(ink,0,-.166,-.097,.322,.316,.156,.054);
-    block(accent,0,-.115,-.131,.309,.179,.118,.046);
-    block(leather,0,-.228,-.164,.257,.14,.091,.029);
-    block(metal,0,-.201,-.21,.212,.011,.011,0);
-    block(gold,.075,-.217,-.216,.018,.038,.012,.003,.27);
-    block(ivory,0,-.104,-.19,.084,.084,.014,.007,PI/4);
-    for(const a of signs)block(ink,a*.015,-.104,-.2,.011,.042,.008,.002);
-  }else if(prop===4){
-    block(edge,0,-.15,-.051,.263,.313,.077,.01);
-    block(0xffe2a6,0,-.15,-.054,.249,.293,.073,.005);
-    block(mix(ivory,accent,.23),0,-.15,-.093,.262,.308,.019,.01);
-    block(accent,-.079,-.153,-.107,.015,.311,.01,.003);
-    for(let j=0;j<7;j++){
-      put(new T.TorusGeometry(.031,.006,6,10),metal,.132,j*.04-.271,-.077,0,PI/2);
-    }
-    blossom(.017,-.119,-.11,accent,.054);
-    bead(gold,.017,-.119,-.126,.019);
-    block(ink,.017,-.216,-.104,.109,.01,.008,0);
-    block(ink,.017,-.231,-.104,.075,.005,.008,0);
-    block(gold,.036,-.324,-.064,.026,.072,.012,.004,.1);
-  }else{
-    block(chestnut,0,-.177,-.066,.244,.276,.127,.022);
-    // Fitted velvet case, with brass piping and two clasps.
-    const profile=[[-.361,0,0],[-.353,.075,.067],[-.324,.118,.074],
-      [-.258,.127,.076],[-.197,.09,.076],[-.172,.114,.076],[-.097,.109,.069],
-      [-.064,.056,.062],[.081,.053,.058],[.103,.04,.045],[.105,0,0]];
-    put(loft(profile,22),ink,0,0,-.156);
-    put(loft(profile.map(([y,w,d])=>[y,w*.89,d*.97]),22),edge,0,0,-.168);
+    handle(.109,-.052,-.204);
+    block(nylon,0,-.171,-.219,.167,.11,.048,.016);
+    zip(0,-.139,-.244,.135);
+    wing(0,-.19,-.246,.089,-1,accent);
+  }else if(prop===1){
+    // Satchel with a full leather flap, protected gussets and twin keepers.
+    block(tape,0,-.168,-.105,.371,.234,.144,.034);
+    block(nylon,0,-.186,-.157,.347,.193,.076,.027);
+    block(shell,0,-.122,-.168,.365,.155,.094,.032);
+    block(edge,0,-.174,-.215,.322,.017,.014,.007);
     for(const a of signs){
-      tube(gold,.005,profile.map(([y,w,d])=>[a*w*.78,y,-.167-d*.69]));
-      block(metal,a*.115,-.157,-.18,.028,.036,.014,.004);
+      block(tape,a*.121,-.157,-.209,.044,.214,.032,.012);
+      buckle(a*.121,-.194,-.228);
+      stud(a*.121,-.082,-.228);
     }
-    block(0xffe5bd,0,-.267,-.25,.056,.056,.009,.005,.785);
-    block(accent,0,-.267,-.256,.031,.031,.006,0,.785);
+    wing(0,-.113,-.221,.126,-1,hardware,ivory);
+  }else if(prop===2){
+    // Fitted hard case with a cinched waist, contrasting binding and latches.
+    const contour=[[-.371,0],[-.361,.075],[-.326,.116],[-.278,.133],
+      [-.225,.116],[-.168,.073],[-.124,.098],[-.087,.094],[-.062,.052],
+      [-.019,.043],[.051,.046],[.093,.056],[.11,.041],[.115,0]];
+    put(loft(contour.map(([y,x])=>[y,x,x?.074:0]),28),jet,0,0,-.122);
+    put(loft(contour.map(([y,x])=>[y,x*.9,x?.026:0]),28),nylon,0,0,-.177);
+    for(const a of signs){
+      tube(accent,.006,contour.map(([y,x])=>[a*x*.88,y,-.162]));
+      for(const [x,y] of [[.097,-.113],[.129,-.272]])block(hardware,a*x,y,-.127,.024,.043,.041,.006);
+    }
+    tube(tape,.011,[[.078,-.123,-.13],[.137,-.141,-.13],[.15,-.193,-.13],[.109,-.221,-.13]]);
+    block(hardware,0,.047,-.206,.048,.012,.01,.004);
+    ring(0,-.268,-.206,.065,.007);
+    wing(0,-.264,-.214,.095,-1,hardware);
+  }else if(prop===3){
+    // Two zipped compartments, a cinch cord and side compression straps.
+    handle(.058,-.018,-.105);
+    block(tape,0,-.156,-.103,.335,.34,.162,.055);
+    block(shell,0,-.118,-.148,.306,.228,.131,.058);
+    block(nylon,0,-.237,-.188,.287,.154,.107,.032);
+    zip(0,-.205,-.242,.225);
+    for(const a of signs){
+      block(edge,a*.164,-.194,-.117,.058,.148,.114,.018);
+      block(accent,a*.166,-.167,-.161,.054,.025,.049,.008);
+      tube(ivory,.005,[[a*.084,-.061,-.216],[-a*.089,-.108,-.219],[a*.084,-.15,-.216]]);
+      for(const y of [-.061,-.109,-.15])stud(a*.084,y,-.217,.009);
+    }
+    block(tape,0,-.265,-.242,.088,.039,.012,.006);
+    for(let i=-1;i<=1;i++)block(accent,i*.019,-.265,-.25,.009,.023,.006,0,-.31);
+  }else if(prop===4){
+    // Structured tote with contrast corners, standing handles and appliqué.
+    for(const z of [-.078,-.158])handle(.095,-.103,z);
+    block(edge,0,-.215,-.111,.334,.244,.119,.019);
+    block(canvas,0,-.195,-.117,.344,.217,.126,.018);
+    block(shell,0,-.104,-.177,.344,.03,.021,.008);
+    for(const a of signs){
+      block(tape,a*.095,-.203,-.189,.023,.236,.018,.006);
+      stud(a*.095,-.129,-.2,.009);
+      block(shell,a*.138,-.297,-.169,.069,.048,.038,.009);
+    }
+    wing(0,-.207,-.193,.151,-1,shell,accent);
+    block(edge,0,-.266,-.184,.124,.006,.006,.002);
+    block(edge,0,-.278,-.184,.069,.004,.006,.002);
+  }else{
+    // Teardrop sling with raised zip tape.
+    put(loft([[-.311,0,0],[-.299,.069,.053],[-.265,.111,.078],[-.195,.127,.085],
+      [-.093,.105,.081],[.017,.064,.049],[.068,.048,.037],[.074,0,0]]),edge,0,0,-.122);
+    block(shell,0,-.212,-.185,.189,.138,.073,.034);
+    tube(accent,.01,[[.016,.028,-.16],[.066,-.076,-.184],[.037,-.169,-.221],[-.051,-.267,-.216]]);
+    tube(silver,.004,[[.005,.024,-.166],[.049,-.081,-.194],[.019,-.172,-.227],[-.06,-.262,-.222]]);
+    ring(.035,-.142,-.227,.017,.005);
+    block(tape,.04,-.177,-.232,.023,.053,.017,.006,-.16);
+    block(hardware,0,.023,-.168,.078,.044,.014,.005);
+    block(tape,0,.023,-.18,.053,.021,.011,.003);
   }
   finish(mount,'Travel kit');
-  const offset=[-.07,.045,-.09,0,.24,-.39][prop];
+  const offset=[-.065,.21,.25,.015,-.095,-.55][prop];
   return (t,pace,beat)=>{
-    mount.rotation.z=offset+.018*Math.sin(seed+t*2.3)+pace*.136*Math.sin(beat-.68);
-    mount.rotation.x=.04+pace*(.07+.061*Math.sin(2*beat+.28));
+    mount.rotation.z=offset+.013*Math.sin(seed+t*2.3)+pace*.082*Math.sin(beat-.68);
+    mount.rotation.x=.018+pace*(.031+.036*Math.sin(2*beat+.28));
   };
 }

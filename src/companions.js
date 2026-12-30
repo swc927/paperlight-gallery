@@ -1,5 +1,3 @@
-// These are original characters. The catalogue contributes a reference
-// number only. No print pixels, names or clothing descriptions enter the rig.
 const names=[
   'Maple','Pip','Beryl','Taro','Clover','Nori',
   'Juno','Lychee','Teddy','Nico','Waffle','Poppy',
@@ -17,26 +15,50 @@ const names=[
   'Koi','Hana','Bram','Soba','Pebble','Sky',
   'Teal','Mango','Ember','Crumb','Ivy','Sesame'
 ];
-const fur=[0xe7a466,0xbfe6ec,0xffc0b6,0x976452,0xf8d99e,0xbba7ef,0x92cfae,0xf6edde,0xdf8154,0x9096c9,0xf2a3cc,0xc9ad95];
+const fur=[0xe85399,0x9573e4,0xff853c,0xffca2f,0xefede5,0x76b69a,0x2a2e3c,0x83d9ed,0xcf7155,0x7f8ea8,0xc27deb,0x255a55];
 const cloth=[
-  [0xa62e43,0xffcc74],[0x2866ac,0xffac57],[0x146f72,0xffe891],
-  [0x593985,0xf8a2b3],[0xec9854,0x253e61],[0x24344d,0xdbac61],
-  [0xb64f77,0x91e5cd],[0x366552,0xffcc76],[0xdee6ed,0x375482],
-  [0x558ec0,0xffdfc8],[0x7e4270,0xefd595],[0x8d4a34,0x93d7c7]
+  [0x192034,0xff915c],[0x15768d,0x73efde],[0x192858,0xffc544],
+  [0xab303d,0xeee8d4],[0x2d409a,0xff7594],[0x166454,0xade17b],
+  [0x383348,0xff7ca8],[0xed7043,0xffdb61],[0xe3dfdb,0x292e55],
+  [0x4d3982,0x96e6ef],[0x1f3141,0x65b4ff],[0x912849,0xeabd7f]
 ];
-const eyes=[0x564038,0x187e89,0x4f6bb3,0x7c548d,0xa96a31,0x397960];
-const hats=['Beret','Pom beanie','Flower crown','Baseball cap','Top hat','Aviator goggles','Paper boat','Straw boater'];
-const coats=['Artist smock','Varsity jacket','Sailor suit','Duffel coat','Festival poncho','Waistcoat'];
-const props=['Brush satchel','Camera','Rolled map','Travel pack','Sketchbook','Violin case'];
+const eyes=[0xffa34a,0x51fae0,0xffce46,0xff7894,0x79e7ff,0xcb93ff];
+const hats=['Panel cap','Ribbed beanie','Bucket hat','Trail hat','Top hat','Western hat'];
+const coats=['Varsity jacket','Hoodie','Field jacket','Denim','Sweater','Suit'];
+const props=['Duffel','Satchel','Music case','Backpack','Tote','Sling'];
+const paints=new Map(Object.entries({
+  'PINK':0xff83ac,'DARK GREEN':0x12705a,'YELLOW':0xffc733,'WHITE':0xf5f3ea,
+  'MAGENTA':0xf0469e,'PURPLE':0x9164db,'ORANGE':0xf67b25,'BLACK':0x232333,
+  'DEEP PURPLE':0x583a97,'NAVY':0x233976,'FOREST':0x278360,'BEIGE':0xe7c79a,
+  'LIGHT BLUE':0x87d8fe,'GREEN':0x54c559,'LIGHT GREY':0xb3bac7,'NATURAL':0xc58352,
+  'DARK GREY':0x535463,'BONE':0xe8deca
+}));
+const family=(text,rules,fallback)=>{
+  const index=rules.findIndex(r=>r.test(text));
+  return index<0?fallback:index;
+};
+const hatTypes=[/CAP/,/BEANIE/,/BUCKET/,/BOONIE|FESTIVAL/,/TOP HAT/,/WESTERN/];
+const coatTypes=[/SOUVENIR|MA-1/,/HOODIE|ZIP THROUGH/,/COACH|M65/,/DENIM/,/SWEATER|JERSEY/,/SUIT|UNIFORM/];
+const bagTypes=[/DUFFEL/,/SHOULDER/,/GIG/,/PACK/,/TOTE/,/GUARDER|BAG/];
+const lighting=[[/COPPER/,0xff9044],[/GOLD|YELLOW/,0xffcf42],[/BLUE|NAVY/,0x63caff],
+  [/RED|MAGENTA|PINK/,0xff608e],[/GREEN/,0x72ffba],[/WHITE/,0xd4f8ff]];
 
-export function companions(numbers=[]){
+// Only broad colour and clothing categories reach the model. Neither the
+// original artwork nor any artwork geometry is used as a face or a texture.
+export function companions(numbers=[],wardrobe=[]){
   const keys=numbers.length?numbers:names.map((_,i)=>String(i+1));
   return keys.map((number,i)=>{
     const group=Math.floor(i/6),seed=1+i*67;
-    const outfit=(i+group)%6,hat=(outfit+group)%8,prop=(outfit+Math.floor(group/8)+group*3)%6;
+    const t=wardrobe[i]||{};
+    const outfit=family(t.Clothes,coatTypes,i%6);
+    const hat=family(t.Head,hatTypes,(i+group)%6);
+    const prop=family(t.Bag,bagTypes,(i+group*2+Math.floor(group/6))%6);
     const [coat,accent]=cloth[(i+group*3)%cloth.length];
+    const cap=/WHITE/.test(t.Head)?0xf6f2df:/BROWN/.test(t.Head)?0x915234:
+      /BLACK| BK$/.test(t.Head)?0x202035:/ KH$/.test(t.Head)?0xc8af81:coat;
+    const iris=lighting.find(([rule])=>rule.test(t.Glasses))?.[1]??eyes[(i*5+group)%6];
     return {i,number,name:names[i%names.length]+(i>=names.length?' II':''),seed,
-      fur:fur[(i+group*7)%fur.length],coat,accent,iris:eyes[(i*5+group)%6],hat,outfit,prop,
+      fur:paints.get(t.Skin)??fur[(i+group*7)%fur.length],coat,accent,iris,hat,outfit,prop,cap,
       style:[hats[hat],coats[outfit],props[prop]],pitch:.96+(i*11%13)*.008};
   });
 }

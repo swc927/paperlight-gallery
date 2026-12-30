@@ -92,9 +92,11 @@ export function portraitControls(closeButton,svg){
 export function compose(camera,actor,pose){
   const {theta,tilt,lit,z=-2.9}=pose;
   const lens=pose.zoom/100;
-  const a=lit?Math.PI-.55:.38;
+  const a=lit||pose.bears?Math.PI-.55:.38;
   actor.root.position.set(-.39,0,z);actor.root.rotation.y=a;
   if(pose.bears){
+    // Keep the lens in place while the model shows its reverse.
+    if(!lit)actor.root.rotation.y+=Math.PI;
     const center=new T.Vector3(-.39,.823+.437*lens,z);
     const radius=2.65,span=Math.max(2.69-1.85*lens,(1.53-.64*lens)/camera.aspect);
     camera.position.set(Math.sin(a+theta)*radius*Math.cos(tilt),radius*Math.sin(tilt),Math.cos(a+theta)*radius*Math.cos(tilt)).add(center);
