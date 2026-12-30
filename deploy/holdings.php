@@ -19,8 +19,10 @@ function ensure($ok): void {
 }
 
 function readCache(): array {
-    $data = json_decode(file_get_contents(CACHE_FILE, false, null, 0, 4097), true, 8, JSON_THROW_ON_ERROR);
-    ensure(array_keys($data) === ['revision', 'block', 'checked', 'visible'] &&
+    $data = json_decode(file_get_contents(CACHE_FILE, false, null, 0, 2 * 1024 * 1024), true, 8, JSON_THROW_ON_ERROR);
+    $legacy = !array_key_exists('arrivals', $data);
+    if ($legacy) $data['arrivals'] = [];
+    ensure(array_keys($data) === ['revision', 'block', 'checked', 'visible', 'arrivals'] &&
         in_array($data['revision'], [substr(PRINT_HASH, 0, 16), PRIOR_REVISION], true) &&
         is_int($data['block']) && $data['block'] > 0 &&
         is_int($data['checked']) && $data['checked'] > 0 && $data['checked'] <= time() + 60);
@@ -28,6 +30,19 @@ function readCache(): array {
     $allowed = explode(',', APPROVED);
     if ($data['revision'] === PRIOR_REVISION) $allowed = array_slice($allowed, 0, 90);
     ensure(is_array($ids) && $ids === array_values(array_intersect($allowed, $ids)));
+    $rows = $data['arrivals'];
+    ensure(is_array($rows) && $rows === array_values($rows) && count($rows) + count($ids) <= 10000);
+    $seen = array_fill_keys($allowed, true);
+    foreach ($rows as $row) {
+        ensure(is_array($row) && array_keys($row) === ['number', 'sha256', 'size']);
+        $id = $row['number'];
+        ensure(is_string($id) && preg_match('/^(?:0|[1-9][0-9]{0,3}|10000)$/D', $id) && !isset($seen[$id]));
+        $seen[$id] = true;
+        ensure(($row['sha256'] === null && $row['size'] === 0) ||
+            (is_string($row['sha256']) && preg_match('/^[0-9a-f]{64}$/D', $row['sha256']) &&
+             is_int($row['size']) && $row['size'] > 0 && $row['size'] <= 5656));
+    }
+    if ($legacy) unset($data['arrivals']);
     return $data;
 }
 
@@ -41,13 +56,18 @@ if (PHP_SAPI !== 'cli') {
         exit;
     }
     try {
-        echo json_encode(readCache(), JSON_THROW_ON_ERROR);
+        $snapshot = readCache();
+        $snapshot['arrivals'] = array_column($snapshot['arrivals'] ?? [], 'number');
+        echo json_encode($snapshot, JSON_THROW_ON_ERROR);
     } catch (Throwable $error) {
         http_response_code(503);
         echo '{}';
     }
     exit;
 }
+
+require_once __DIR__ . '/inventory.php';
+require_once __DIR__ . '/arrivals.php';
 
 function approvedIds(?string $html = null): array {
     $html ??= file_get_contents(__DIR__ . '/index.html', false, null, 0, 48 * 1024 * 1024);
@@ -91,7 +111,7 @@ function rpc(array $calls): array {
 }
 
 // ERC-721 ownerOf(uint256) at one finalized block. Neither address nor digest is sent as input.
-function owned(array $ids, string $block, string $digest): array {
+function owned(array $ids, string $block, string $digest, ?string &$matched = null): array {
     $visible = [];
     foreach (array_chunk($ids, 10) as $chunk) {
         $calls = [];
@@ -102,7 +122,11 @@ function owned(array $ids, string $block, string $digest): array {
         foreach (rpc($calls) as $i => $word) {
             ensure(is_string($word) && preg_match('/^0x0{24}([a-fA-F0-9]{40})$/D', $word, $m) &&
                 $m[1] !== str_repeat('0', 40));
-            if (hash_equals($digest, hash('sha256', '0x' . strtolower($m[1])))) $visible[] = $chunk[$i];
+            $account = '0x' . strtolower($m[1]);
+            if (hash_equals($digest, hash('sha256', $account))) {
+                $matched = $account;
+                $visible[] = $chunk[$i];
+            }
         }
     }
     return $visible;
@@ -118,19 +142,27 @@ function refresh(string $digest, ?string $candidate = null): void {
     $block = hexdec($head->number);
     $age = time() - hexdec($head->timestamp);
     ensure($age >= -60 && $age <= 3600 && $block >= ($last['block'] ?? 0));
-    $visible = owned($ids, $head->number, $digest);
-    $before = $last['visible'] ?? $ids;
-    $changes = array_merge(array_diff($before, $visible), array_diff($visible, $before));
-    if ($changes) {
-        // At the same finalized block only newly approved slots can change.
-        // Any change to previously checked tokens still needs a newer block.
-        if ($block === ($last['block'] ?? 0)) {
-            ensure($last['revision'] === PRIOR_REVISION && !array_diff($changes, array_slice($ids, 90)));
-        }
-        ensure(owned($changes, $head->number, $digest) === array_values(array_intersect($changes, $visible)));
+    $directory = dirname(__DIR__) . '/.collector-photos';
+    $account = collectorAddress($directory, $ids, $head->number, $digest);
+    $all = discoverHoldings($account, $head->number, $digest);
+    $visible = array_values(array_intersect($ids, $all));
+    $outside = array_values(array_diff($all, $ids));
+    $prior = $last['arrivals'] ?? [];
+    $before = array_merge($last['visible'] ?? $ids, array_column($prior, 'number'));
+    $removed = array_values(array_diff($before, $all));
+    $added = array_values(array_diff($all, $before));
+    // For a legacy snapshot only the previous approved set was checked.
+    if ($block === ($last['block'] ?? 0)) {
+        $known = $last['revision'] === PRIOR_REVISION ? array_slice($ids, 0, 90) : $ids;
+        ensure(!$removed && (!$added || (!isset($last['arrivals']) && !array_intersect($added, $known))));
     }
+    // Independently recheck departures, including a reported empty balance.
+    if ($removed) ensure(owned($removed, $head->number, $digest) === []);
+    if ($added) ensure(owned($added, $head->number, $digest) === $added);
+    $photos = photoArrivals($directory, $outside, $prior,
+        static fn(string $id) => \PaperlightGuest\GuestArt::original($id, true), intdiv(time(), 3600));
     $json = json_encode(['revision' => substr(PRINT_HASH, 0, 16), 'block' => $block,
-        'checked' => time(), 'visible' => $visible], JSON_THROW_ON_ERROR);
+        'checked' => time(), 'visible' => $visible, 'arrivals' => $photos], JSON_THROW_ON_ERROR);
     $tmp = tempnam(__DIR__, '.exhibit-');
     ensure($tmp && dirname($tmp) === __DIR__);
     try {
@@ -138,7 +170,9 @@ function refresh(string $digest, ?string $candidate = null): void {
     } finally {
         if (is_file($tmp)) unlink($tmp);
     }
-    echo 'Finalized block ', $block, ' | Exhibited ', count($visible), PHP_EOL;
+    echo 'Finalized block ', $block, ' | Held ', count($all), ' | Playable ', count($visible),
+        ' | Additional photos ', count(array_filter(array_column($photos, 'sha256'))),
+        ' of ', count($outside), PHP_EOL;
 }
 
 // The CLI updater uses the same owner checks on a reviewed collection change.

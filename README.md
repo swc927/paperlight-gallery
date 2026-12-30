@@ -28,9 +28,11 @@ Guest prints stay separate from the playable collection. Only phantabear.com and
 
 ## Collection updates
 
-The public gallery checks which approved bears are still held when a visit starts. Hostinger reads finalized Ethereum ownership once an hour. Simply listing a bear leaves it visible. After a transfer out, the next verified update hides it from displays, searches, characters and crowds. A previously approved bear can return. Refresh to start a new visit with the latest selection.
+Hostinger checks every PhantaBear in the collection once an hour at a finalized Ethereum block. The collector's Mac can be off. A confirmed purchase or incoming transfer automatically appears at the top of the [photo gallery](https://phantabear.com/prints.php). No ZIP, login, connected wallet or new deployment is needed. Open **Bears → Photo gallery** or search for an exact number in **Bears**. The original PNG opens from the new photo. The number opens the corresponding OpenSea item.
 
-New acquisitions are flagged privately for artwork and review. No wallet connection is needed. The site requests a public list of eligible print numbers, never a signature. If the check fails, the browser uses its last valid selection or the original exhibit on a first visit. Offline files and previously published copies keep their original artwork.
+Transfers out disappear after a successful check. A listing alone does not change ownership. If the original cannot be verified, the number links to OpenSea while the server retries the photo. A failed ownership check keeps the last complete snapshot. Larger batches can take several checks. Refresh a visit to read the latest list.
+
+Photo arrivals are separate from the supplied 3D portraits, companions and VVIP exhibitions. The playable roster still hides sold bears and restores returning approved ones. A new playable adaptation needs artwork supplied by the collector. Existing offline files and the optional local ZIP archive stay independent. See [hosting and recovery](PROJECT_HANDOVER.md#122-automatic-collector-photos).
 
 ## Walk with friends
 

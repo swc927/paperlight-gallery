@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {makeBear} from './bear-rig.js';
 import {lookup} from './companions.js';
+import {findPhoto,photoGallery,photoArrivals} from './edition.js';
 
 export const paw=`<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><ellipse cx="4.4" cy="10" rx="2.5" ry="3.2" transform="rotate(-27 4.4 10)"/><ellipse cx="9" cy="5.6" rx="2.45" ry="3.45"/><ellipse cx="15" cy="5.6" rx="2.45" ry="3.45"/><ellipse cx="19.6" cy="10" rx="2.5" ry="3.2" transform="rotate(27 19.6 10)"/><path d="M12 10c-3 0-8 5-8 8 0 4.5 4.9 3 8 2.4 3.1.6 8 2.1 8-2.4 0-3-5-8-8-8Z"/></svg>`;
 const hex=c=>'#'+c.toString(16).padStart(6,'0');
@@ -95,20 +96,27 @@ export function makeAlbum(renderer,studio,bears){
           ${visit?'':`<button data-cmd="${active?'portraitBear':'meet-'+i}">${active?'Portrait':'Talk'}</button>`}</div>
         </article>`;
       }).join('')||'<p>No bears match. Try a number, a name or a piece of clothing.</p>';
+      const photo=__PAGES__&&findPhoto(search.value);
+      if(photo){
+        if(!results.length)list.replaceChildren();
+        list.insertAdjacentHTML('afterbegin',`<a class="bearPhotoLink" href="${photo.href}" target="_blank" rel="noopener noreferrer">View #${photo.id} in the photo gallery ↗</a>`);
+      }
       list.scrollTop=0;
       list.querySelectorAll('img:not([src])').forEach(img=>watcher.observe(img));
     }
     refresh=()=>{const top=list.scrollTop;draw();list.scrollTop=top};
     draw();search.oninput=draw;filter.onchange=draw;
     search.onkeydown=e=>{
-      if(e.key==='Enter')list.querySelector('[data-cmd]:not(:disabled)')?.click();
+      if(e.key==='Enter')list.querySelector('a.bearPhotoLink,[data-cmd]:not(:disabled)')?.click();
       if(!['Escape','Tab'].includes(e.key))e.stopPropagation();
     };
   }
   function markup(closeButton){
     return `<section class="panel bearBook">${closeButton}
       <div class="bearTitle"><div><div class="caps">${paw} Paperlight companions</div>
-      <h2>Choose a bear</h2></div><button data-cmd="newTeam">New group</button></div>
+      <h2>Choose a bear</h2></div>
+      ${__PAGES__?`<a class="bearPhotoLink" href="${photoGallery}" target="_blank" rel="noopener noreferrer">${photoArrivals.length?`<b>${photoArrivals.length} new</b>`:''} Photo gallery ↗</a>`:''}
+      <button data-cmd="newTeam">New group</button></div>
       <div class="bearFilter"><input type="search" aria-label="Find a bear" placeholder="Name, # or outfit" autocomplete="off">
       <select aria-label="Show bears"><option value="all">All bears</option><option value="here">Here now</option></select>
       <output aria-live="polite"></output></div>

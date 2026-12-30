@@ -37,7 +37,8 @@ function installReviewed(string $tmp, string $index, string $html): void {
     ensure($holdingsLock && flock($holdingsLock, LOCK_EX | LOCK_NB));
     try {
         $prior = is_file(CACHE_FILE) ? readCache() : null;
-        if (($prior['revision'] ?? null) !== substr(PRINT_HASH, 0, 16)) {
+        // Seed full inventory once on a legacy host, even if the art has not changed.
+        if (!isset($prior['arrivals']) || $prior['revision'] !== substr(PRINT_HASH, 0, 16)) {
             refresh(require __DIR__ . '/collector-key.php', $html);
         }
         ensure(rename($tmp, $index));

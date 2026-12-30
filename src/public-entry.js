@@ -10,7 +10,7 @@ async function holdings(ids){
   const site=location.origin;
   const mirror=site==='https://swc927.github.io';
   if(!mirror&&site!=='https://phantabear.com'&&site!=='https://www.phantabear.com')return null;
-  // No wallet request or visitor-side Ethereum calls. The endpoint can only hide approved IDs.
+  // The endpoint can hide approved IDs and point to separate photo listings.
   let saved=null;
   try{saved=check(JSON.parse(localStorage.getItem(store)))}catch{}
   const latest=check(await boot.snapshot);
@@ -28,7 +28,7 @@ async function launch(){
   const ids=data.items.map(item=>item.number);
   const selection=await holdings(ids);
   const edition=selectEdition(data.items,revision,selection);
-  activate(edition);
+  activate(edition,selection?.arrivals);
   const count=edition.active.length;
   if(count!==ids.length){
     data.items=edition.active;
@@ -66,6 +66,7 @@ async function launch(){
       }
     };
     panel.append(button);
+    if(selection?.arrivals?.length)document.getElementById('bootPhotos').textContent='Browse photos · '+selection.arrivals.length+' new';
     window.addEventListener('keydown',e=>{if(e.key==='Escape')room?.back()});
     if(location.hash==='#vvip')button.click();
     for(const item of data.items){

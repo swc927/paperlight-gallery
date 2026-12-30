@@ -15,6 +15,15 @@
 .bearTitle .caps{display:flex;align-items:center;gap:7px;color:#a53d42}
 .bearTitle .caps svg{width:17px;height:17px}
 .bearTitle button{background:#43263a;color:#ffdfab;border:0;box-shadow:none}
+.bearPhotoLink{display:inline-flex;align-items:center;gap:7px;border-radius:22px;padding:5px 13px;min-height:42px;background:#fffaf0;color:#85323e;border:1px solid #bc8c7480;font-size:14px;font-weight:850;text-decoration:none}
+.bearPhotoLink b{background:#fdd490;color:#542237;padding:3px 8px;border-radius:12px;font-size:12px}
+.bearPhotoLink:hover,.bearPhotoLink:focus-visible{background:white;text-decoration:underline}
+.bearTitle .bearPhotoLink{margin-left:auto}
+.bearCards .bearPhotoLink{grid-column:1/-1;justify-content:center}
+@media(max-width:670px){
+ .bearTitle:has(.bearPhotoLink){display:grid;grid-template-columns:1fr auto 37px;gap:0 5px;padding-right:0}
+ .bearTitle .bearPhotoLink{grid-row:2;grid-column:1/-1;margin:0;justify-content:center;font-size:13px;min-height:34px;padding:3px 8px}
+}
 .bearFilter{margin:8px 0 17px}
 .bearFilter input,.bearFilter select{border:1px solid #bc8c7480;background:#fffbf2;color:#44273a;border-radius:13px;font:750 16px Nunito;min-height:43px;padding:6px 12px;min-width:0;user-select:text}
 .bearFilter input{flex:1}

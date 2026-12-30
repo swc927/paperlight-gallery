@@ -6,6 +6,8 @@ export const localPrints=typeof __PAGES__!=='undefined'&&!__PAGES__
   ?JSON.parse(document.getElementById('prints').textContent):null;
 const localTotal=localPrints?.series==='PhantaBear'?localPrints.items.length:0;
 export let exhibitCount=fitsSalons(localTotal)?localTotal:90,editionKey='local',originalSlots=[];
+export let photoArrivals=[];
+export const photoGallery='https://phantabear.com/prints.php';
 
 export function checkedSelection(data,revision,ids,now){
   if(!data||data.revision!==revision||!Number.isSafeInteger(data.block)||data.block<1||
@@ -15,7 +17,22 @@ export function checkedSelection(data,revision,ids,now){
   if(subset.size!==data.visible.length)return null;
   const ordered=ids.filter(id=>subset.has(id));
   if(ordered.length!==subset.size||ordered.some((id,i)=>id!==data.visible[i]))return null;
-  return {revision,checked:data.checked,block:data.block,visible:ordered};
+  const snapshot={revision,checked:data.checked,block:data.block,visible:ordered};
+  // Photo-only numbers stay out of the player slots and Friends room key.
+  if('arrivals' in data){
+    const list=data.arrivals,base=new Set(ids);
+    if(!Array.isArray(list)||list.length+ordered.length>10000||new Set(list).size!==list.length||
+       list.some(id=>typeof id!=='string'||!/^(0|[1-9]\d{0,3}|10000)$/.test(id)||base.has(id)))return null;
+    snapshot.arrivals=list.slice();
+  }
+  return snapshot;
+}
+
+export function findPhoto(query){
+  const match=/^#?(\d{1,5})$/.exec(query.trim());
+  if(!match)return null;
+  const id=String(Number(match[1])),index=photoArrivals.indexOf(id);
+  return index<0?null:{id,href:photoGallery+'?page='+(1+Math.floor(index/12))+'#bear-'+id};
 }
 
 export function selectEdition(items,revision,selection){
@@ -32,7 +49,8 @@ export function selectEdition(items,revision,selection){
   return {active,slots,key:revision+'-'+suffix};
 }
 
-export function activate({active,slots,key}){
+export function activate({active,slots,key},arrivals=[]){
+  photoArrivals=arrivals;
   originalSlots=slots;editionKey=key;
   exhibitCount=fitsSalons(active.length)?active.length:90;
 }

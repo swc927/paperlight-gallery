@@ -50,9 +50,11 @@
       const response=await fetch(mirror?'https://phantabear.com/holdings.php':'/holdings.php',{
         signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'
       });
-      if(response.ok&&Number(response.headers.get('Content-Length'))<=8192){
+      // A full inventory can contain 10,000 decimal ID strings, even on the mirror.
+      const limit=96*1024;
+      if(response.ok&&Number(response.headers.get('Content-Length'))<=limit){
         const raw=await response.text();
-        if(raw.length<=8192)return JSON.parse(raw);
+        if(raw.length<=limit)return JSON.parse(raw);
       }
     }catch{}finally{clearTimeout(expiry)}
     return null;

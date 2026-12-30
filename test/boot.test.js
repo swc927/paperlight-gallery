@@ -63,6 +63,8 @@ test('Only the hosted site and mirror can start a collection request',async()=>{
   assert.equal(calls,0);
   assert.equal((await launch(primary,fetch).boot.snapshot).visible.length,0);
   assert.equal(calls,1);
-  const tooLarge=async()=>new Response(' '.repeat(8193)+'{}');
+  const full=async()=>new Response(JSON.stringify({arrivals:Array.from({length:10000},(_,i)=>String(i+1))}));
+  assert.equal((await launch(backup,full).boot.snapshot).arrivals.length,10000);
+  const tooLarge=async()=>new Response(' '.repeat(96*1024)+'{}');
   assert.equal(await launch(primary,tooLarge).boot.snapshot,null);
 });
