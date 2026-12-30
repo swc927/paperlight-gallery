@@ -45,13 +45,14 @@ export function makeAlbum(renderer,studio,bears){
       if(!model)actor.dispose();
     }
   }
-  let watcher,task;
+  let watcher,task,refresh;
   function close(){
-    watcher?.disconnect();watcher=null;cancelAnimationFrame(task);task=0;
+    refresh=null;watcher?.disconnect();watcher=null;cancelAnimationFrame(task);task=0;
   }
-  function show(panel,members,player){
+  function show(panel,members,player,visit){
     const list=panel.querySelector('.bearCards'),search=panel.querySelector('input');
     const filter=panel.querySelector('select'),count=panel.querySelector('output');
+    if(visit)panel.querySelector('[data-cmd=newTeam]').hidden=true;
     if(player<0)filter.options[1].textContent='Last group';
     const shown=new Set();
     function job(){
@@ -73,26 +74,29 @@ export function makeAlbum(renderer,studio,bears){
     watcher=observer;
     function draw(){
       watcher.disconnect();shown.clear();
-      const results=bears.filter(b=>(filter.value==='all'||members.includes(b.i))&&lookup(b,search.value));
+      const present=visit?visit.rows.map(r=>r.bear):members;
+      const results=bears.filter(b=>(filter.value==='all'||present.includes(b.i))&&lookup(b,search.value));
       count.textContent=results.length+' / '+bears.length;
       list.innerHTML=results.map(({i,name,number,style,accent})=>{
-        const active=members[player]===i,guest=members.includes(i);
+        const active=members[player]===i,guest=present.includes(i);
+        const locked=visit?.taken(i),disabled=locked?' disabled':'';
         return `<article class="bearCard" style="--felt:${hex(accent)}" data-bear="${i}">
-          <button class="bearPic" data-cmd="wear-${i}" aria-label="Play as ${name} number ${number}">
+          <button class="bearPic"${disabled} data-cmd="wear-${i}" aria-label="Play as ${name} number ${number}">
             <img alt="" data-id="${i}" ${pictures[i]?'src="'+pictures[i]+'"':''}>
-            ${guest?'<small>'+(active?'Playing':player<0?'Group':'Here')+'</small>':''}
+            ${guest?'<small>'+(active?'Playing':locked?'In use':player<0?'Group':'Here')+'</small>':''}
             <span><b>${name}</b><strong>#${number}</strong></span></button>
           <span class="accessory">${style[0]} · ${style[1]}</span>
-          <div><button data-cmd="wear-${i}">${active?'Resume':'Play'}</button>
-          <button data-cmd="${active?'portraitBear':'meet-'+i}">${active?'Portrait':'Talk'}</button></div>
+          <div><button${disabled} data-cmd="wear-${i}">${active?'Resume':locked?'In use':'Play'}</button>
+          ${visit?'':`<button data-cmd="${active?'portraitBear':'meet-'+i}">${active?'Portrait':'Talk'}</button>`}</div>
         </article>`;
       }).join('')||'<p>No bears match. Try a number, a name or a piece of clothing.</p>';
       list.scrollTop=0;
       list.querySelectorAll('img:not([src])').forEach(img=>watcher.observe(img));
     }
+    refresh=()=>{const top=list.scrollTop;draw();list.scrollTop=top};
     draw();search.oninput=draw;filter.onchange=draw;
     search.onkeydown=e=>{
-      if(e.key==='Enter')list.querySelector('[data-cmd]')?.click();
+      if(e.key==='Enter')list.querySelector('[data-cmd]:not(:disabled)')?.click();
       if(!['Escape','Tab'].includes(e.key))e.stopPropagation();
     };
   }
@@ -105,5 +109,5 @@ export function makeAlbum(renderer,studio,bears){
       <output aria-live="polite"></output></div>
       <div class="bearCards"></div></section>`;
   }
-  return {take,show,close,markup};
+  return {take,show,close,markup,refresh:()=>refresh?.()};
 }

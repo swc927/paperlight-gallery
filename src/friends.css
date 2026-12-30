@@ -1,0 +1,61 @@
+#companyRow{display:flex;gap:7px;align-items:center}
+#friends{background:linear-gradient(135deg,#24575c,#113342);color:#fff3d8;border:1px solid #96ded2b0;min-height:39px;gap:7px;font-size:13px;padding:0 14px}
+#friends svg,.friendsPanel .caps svg{width:18px;height:18px}
+#friends:hover{background:#176662}
+#friends.live b{background:#b4f4d7;color:#164440;min-width:20px;border-radius:10px;line-height:20px}
+#overlay.friends{background:linear-gradient(#24172780,#130e20c7)}
+.friendsPanel{width:min(450px,95vw);padding:27px 28px 18px;background:linear-gradient(145deg,#fff8e6,#f8e4d6);text-align:center;overscroll-behavior:contain}
+.friendsPanel .caps{display:flex;align-items:center;justify-content:center;gap:8px;color:#946041;font-size:10px}
+.friendsPanel h2{margin-bottom:16px}
+.friendsPanel p{font-size:15px;max-width:340px;margin:0 auto 17px}
+.friendsPanel .fine{font-size:12px;line-height:1.42;margin:13px auto 5px;color:#765551}
+.welcomeFaces{display:flex;align-items:center;justify-content:center;margin:14px auto 17px}
+.welcomeFaces img,#visitRoster img{display:block;object-fit:cover;width:66px;height:66px;box-shadow:0 4px 10px #73321d24;border-radius:50%;border:3px solid #fffaf0}
+.welcomeFaces img:nth-child(2){width:86px;height:86px;margin:0 -10px;z-index:1}
+#friendNote:not(:empty){padding:8px 10px;margin-bottom:12px;background:#efce9b73;border-radius:12px;color:#773429;font-size:14px}
+.friendsPanel button:not(.x){font-size:14px;padding-inline:14px}
+.friendsPanel .primary{background:linear-gradient(135deg,#24635d,#123d4c);border-color:#113e4b;color:white}
+.friendsPanel .primary:hover{background:#166463}
+#hostVisit{width:100%}
+#joinForm,.visitActions,.inviteRow,.visitHead,#visitRoster>[data-guest]{display:flex;align-items:center;gap:9px}
+#joinForm input,.inviteRow input{user-select:text;width:0;flex:1;min-height:44px;border-radius:13px;padding:0 11px;font:750 16px Nunito,sans-serif;background:#fffcf6;color:#372338;border:1px solid #b98b787d}
+#joinForm input:focus,.inviteRow input:focus{outline:2px solid #276156}
+.divide{display:flex;align-items:center;gap:11px;margin:14px 0;color:#915344;font-size:13px}
+.divide:before,.divide:after{content:'';height:1px;flex:1;background:#8d4c4038}
+.visitCode{border-radius:16px;background:linear-gradient(125deg,#352034,#192638);color:#fff4d6;padding:12px 4px;margin-bottom:11px}
+.visitCode small{display:block;color:#facd86;text-transform:uppercase}
+.visitCode strong{font:700 clamp(14px,4.2vw,21px)/1.45 ui-monospace,monospace;letter-spacing:.05em;user-select:text}
+.inviteRow input{font-size:13px}
+.visitHead{margin:16px 0 4px;justify-content:space-between}
+#visitCount{color:#77464a;font-size:13px}
+#visitRoster{overflow-y:auto;max-height:26dvh}
+#visitRoster>[data-guest]{text-align:left;border-top:1px solid #76445226;padding:7px 0;min-height:56px}
+#visitRoster img{width:43px;height:43px;border-width:2px}
+#visitRoster [data-guest]>div{flex:1;line-height:1.28}
+#visitRoster strong{font-size:14px}
+#visitRoster em,#visitRoster [data-guest]>div span{font-style:normal;font-size:12px;color:#895850}
+#visitRoster [data-guest]>div span{display:block}
+#visitRoster small{color:#875b25;font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+#visitRoster button,#visitRoster .you{font-size:12px;min-height:33px;background:#fff9ef;color:#176057;border-color:#317f6a55;box-shadow:none}
+#visitRoster .you{border-radius:22px;display:grid;place-items:center;background:#d1eddf;padding-inline:15px}
+.visitActions{margin-top:14px}
+.visitActions button{flex:1}
+#leaveVisit{box-shadow:none;background:none;color:#9d3845;font-size:13px;border:none;min-height:36px;margin-top:5px}
+.bearCard [disabled]{cursor:not-allowed;filter:saturate(.45);opacity:.74}
+.bearCard [disabled]:hover{transform:none}
+.bearCard [disabled] small{color:white;background:#8e3749}
+@media(max-width:670px),(max-height:600px){
+ #friends{min-height:34px;padding:0 9px;gap:5px;font-size:11px}
+ #friends svg{width:15px;height:15px}
+ #companyRow{gap:5px}
+ .friendsPanel{padding:22px 17px 13px}
+ .friendsPanel .x{top:10px;right:10px}
+ .friendsPanel h2{font-size:31px;margin-bottom:12px}
+ .friendsPanel .caps{font-size:9px;letter-spacing:.13em}
+ .friendsPanel button:not(.x){font-size:13px;padding-inline:12px}
+ .friendsPanel .fine{font-size:11px}
+}
+@media(max-width:355px){
+ #companyRow #company button{padding-inline:7px}
+ #visitRoster small{display:none}
+}

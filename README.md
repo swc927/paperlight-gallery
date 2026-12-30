@@ -6,6 +6,16 @@ The public game opens inside the theatre with 90 PhantaBear prints. Choose **Ful
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of 90 original bear companions, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
+## Walk with friends
+
+1. Open the [online gallery](https://swc927.github.io/paperlight-gallery/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the six-player limit.
+2. Friends open the link and tap **Join room**. Alternatively, enter the code under **Friends**. Anyone with the link or code can join while a place is free.
+3. Choose **Walk together** to start moving. Use **Bears · 90** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
+4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
+5. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
+
+Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction and movement. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
+
 ## Play
 
 For offline play, open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, voices and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits and paintings you visited on this device.
@@ -15,7 +25,7 @@ For offline play, open **Paperlight.html** in a WebGL 2 browser. The file contai
 | Walk | W A S D, arrows, or click the floor. Hold Shift to run | Drag the left stick or tap the floor |
 | Look around | Drag to orbit, scroll to zoom, Q and R to rotate | Drag the scene |
 | Choose a bear | K for the album, N for the next bear | Bears · 90, then Play or Talk |
-| Switch active character | 1–6 or select a face | Tap a face |
+| Select a face | 1–6 or click a face | In solo play, switch character. In a room, meet that friend |
 | Talk or inspect | Click a person, speech bubble or drawing. E interacts nearby | Tap the subject or nearby prompt |
 | Switch camera | V | Camera |
 | Studio portrait | P, then 1–6, drag and scroll. L changes lighting, R recentres | Portrait icon, then arrows, drag and Zoom |
@@ -138,8 +148,22 @@ cmp dist/pages/index.html dist/published.html
 
 This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See [the handover](PROJECT_HANDOVER.md#github-pages) for deployment and verification.
 
+### Test a room
+
+Serve the Pages build in one terminal, then run the browser test in a second terminal.
+
+```sh
+python3 -m http.server 8761 --bind 127.0.0.1 --directory dist/pages
+```
+
+```sh
+PLAYER_URL=http://127.0.0.1:8761/ npm run friends
+```
+
+Without `PLAYER_URL`, this test uses the public gallery. It opens a temporary room in Chrome, joins from an emulated touch browser and ends the room. It needs an internet connection even on localhost.
+
 ## Playback and storage
 
-The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
+The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. The offline edition is single-player. The bay illustration and gallery are fictional. No external AI service runs during play.
 
 [Wing artwork](WING-ART.md) · [Illustration prompts](ART.md) · [Reference and technique notes](REFERENCES.md) · [Project handover](PROJECT_HANDOVER.md)

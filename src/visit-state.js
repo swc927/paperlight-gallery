@@ -1,0 +1,64 @@
+export const capacity=6;
+const bearCount=90,turn=2*Math.PI;
+const validId=id=>typeof id==='string'&&/^[a-z0-9]{1,16}$/.test(id);
+const validBear=bear=>Number.isInteger(bear)&&bear>=0&&bear<bearCount;
+const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
+const fields=['x','z','yaw','speed','wing'];
+
+// Whitelist the motion fields. A move cannot change a guest's identity or bear.
+export function pose(value){
+  if(!value||typeof value!=='object'||Array.isArray(value)||!fields.every(k=>Object.hasOwn(value,k)))return null;
+  const {x,z,yaw,speed,wing}=value;
+  if(!Number.isInteger(wing)||wing< -1||wing>6||![x,z,yaw,speed].every(Number.isFinite))return null;
+  const [width,near,far]=wing===-1?[5.3,-6.4,6.4]:wing===6?[6.52,-8.4,9.6]:[12,-96,0];
+  let angle=yaw%turn;
+  if(angle>Math.PI)angle-=turn;
+  if(angle< -Math.PI)angle+=turn;
+  return {x:clamp(x,-width,width),z:clamp(z,near,far),yaw:angle||0,speed:clamp(speed,0,4.3),wing};
+}
+
+// Guests accept an entire valid roster or keep their last good view.
+export function snapshot(value){
+  if(!Array.isArray(value)||!value.length||value.length>capacity)return null;
+  const rows=[],ids=new Set(),bears=new Set();
+  for(const row of value){
+    const p=pose(row);
+    if(!p||!Object.hasOwn(row,'id')||!Object.hasOwn(row,'bear'))return null;
+    const {id,bear}=row;
+    if(!validId(id)||!validBear(bear)||ids.has(id)||bears.has(bear))return null;
+    ids.add(id);bears.add(bear);
+    rows.push({id,bear,...p});
+  }
+  return rows;
+}
+
+// The host resolves each claim synchronously. Only a new join can get a fallback.
+export function visitState(){
+  const guests=new Map();
+  function occupied(bear){
+    for(const row of guests.values())if(row.bear===bear)return true;
+    return false;
+  }
+  function add(id,preferredBear,startPose){
+    const p=pose(startPose);
+    if(!p||!validId(id)||!validBear(preferredBear)||guests.has(id)||guests.size>=capacity)return null;
+    let bear=preferredBear;
+    while(occupied(bear))bear=(bear+1)%bearCount;
+    const row={id,bear,...p};
+    guests.set(id,row);
+    return {...row};
+  }
+  function take(id,bear){
+    const row=guests.get(id);
+    if(!row||!validBear(bear)||(row.bear!==bear&&occupied(bear)))return false;
+    row.bear=bear;
+    return true;
+  }
+  function move(id,value){
+    const p=pose(value),row=guests.get(id);
+    if(!p||!row)return false;
+    Object.assign(row,p);
+    return true;
+  }
+  return {add,take,move,remove:id=>guests.delete(id),list:()=>Array.from(guests.values(),row=>({...row}))};
+}

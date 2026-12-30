@@ -1,0 +1,124 @@
+import {Vector3} from 'three';
+import {makeBear} from './bear-rig.js';
+import {halls,hallBoom} from './plan.js';
+import {clamp} from './world.js';
+
+// The six bays belong to one continuous promenade. Crossing an arch should
+// neither respawn a bear nor lose sight of friends still in the previous bay.
+const promenade=wing=>wing>=0&&wing<halls.length;
+const sameRoom=(a,b)=>a===b||promenade(a)&&promenade(b);
+
+function spawn(guest,spec,studio,scene,shadow){
+  const actor=makeBear(spec,studio);
+  const contact=shadow.clone();
+  // The local player owns the shared plane and its texture. Their opacity
+  // can change during a portrait reveal, so give each guest its own material.
+  contact.material=shadow.material.clone();
+  contact.material.opacity=.78;
+  scene.add(actor.root,contact);
+  const tag=document.createElement('span'),number=document.createElement('span');
+  tag.className='friend-tag';
+  tag.dataset.friend=guest.id;
+  tag.hidden=true;
+  number.textContent='#'+spec.number;
+  tag.append(spec.name+' ',number);
+  document.getElementById('hud').prepend(tag);
+  return {actor,contact,tag,bear:guest.bear,snap:true};
+}
+function dispose({actor,contact,tag}){
+  actor.dispose();
+  contact.removeFromParent();
+  contact.material.dispose();
+  tag.remove();
+}
+
+function animate(friend,guest,dt,elapsed){
+  const {actor,contact}=friend,root=actor.root,p=root.position;
+  const dx=guest.x-p.x,dz=guest.z-p.z,gap=Math.hypot(dx,dz);
+  let speed=0;
+  if(friend.snap||gap>1.8){
+    p.set(guest.x,0,guest.z);
+    root.rotation.y=guest.yaw;
+    friend.snap=false;
+  }else{
+    // Ease towards sparse samples, turning via the shortest arc. The feet
+    // follow distance actually covered and settle if the stream pauses.
+    const blend=1-Math.exp(-dt*(10+clamp(guest.speed,0,4)));
+    p.x+=dx*blend;p.z+=dz*blend;
+    const angle=guest.yaw-root.rotation.y;
+    root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16));
+    if(dt>0)speed=Math.min(4.1,gap*blend/dt);
+  }
+  contact.position.set(p.x,.008,p.z);
+  actor.update(elapsed,speed);
+}
+
+export function friendActors(bears,studio){
+  const friends=new Map(),anchor=new Vector3(),labels=[];
+  let frame=0;
+  function clear(){
+    for(const friend of friends.values())dispose(friend);
+    friends.clear();labels.length=0;
+  }
+  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host}){
+    frame++;labels.length=0;
+    for(const g of guests){
+      if(typeof g?.id!=='string'||!Number.isInteger(g.bear)||!bears[g.bear]||
+         !Number.isInteger(g.wing)||!sameRoom(g.wing,wing)||
+         ![g.x,g.z,g.yaw,g.speed].every(Number.isFinite))continue;
+      let f=friends.get(g.id);
+      if(f?.frame===frame)continue;
+      if(f&&(f.bear!==g.bear||f.actor.root.parent!==scene)){
+        dispose(f);friends.delete(g.id);f=null;
+      }
+      if(!f){
+        if(!show)continue;
+        f=spawn(g,bears[g.bear],studio,scene,shadow);
+        friends.set(g.id,f);
+      }
+      f.frame=frame;
+      const {actor,contact,tag}=f,root=actor.root;
+      if(!show){
+        root.visible=contact.visible=false;
+        tag.hidden=f.snap=true;
+        continue;
+      }
+      animate(f,g,dt,elapsed);
+      const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
+      const distance=Math.hypot(dx,dz);
+      root.visible=contact.visible=distance>.44;
+      // Project just above the tallest hat, without following the gait bob.
+      anchor.set(p.x,actor.height+.29,p.z).project(camera);
+      if(!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||
+         promenade(wing)&&hallBoom(eye,dx/distance,dz/distance,distance)<distance-.05){
+        tag.hidden=true;
+        continue;
+      }
+      if(f.host!==(host===g.id)){
+        f.host=host===g.id;
+        tag.classList.toggle('is-host',f.host);
+        tag.setAttribute('aria-label',(f.host?'Host, ':'')+tag.textContent);
+      }
+      f.x=clamp((anchor.x+1)*innerWidth*.5,66,innerWidth-66);
+      f.y=(1-anchor.y)*innerHeight*.5-6;
+      labels.push(f);
+    }
+    for(const [id,f] of friends){
+      if(f.frame===frame)continue;
+      dispose(f);friends.delete(id);
+    }
+    // If friends gather together, stack the markers above their heads.
+    // Use fixed clearance to avoid forcing a layout read every frame.
+    labels.sort((a,b)=>b.y-a.y);
+    for(let i=0;i<labels.length;i++){
+      const f=labels[i];
+      for(let j=0;j<i;j++){
+        const other=labels[j];
+        if(Math.abs(f.x-other.x)<124&&Math.abs(f.y-other.y)<31)f.y=other.y-31;
+      }
+      f.tag.hidden=f.y<28;
+      f.tag.style.transform=`translate3d(${Math.round(f.x)}px,${Math.round(f.y)}px,0) translate(-50%,-100%)`;
+    }
+  }
+  return {step,clear};
+}
