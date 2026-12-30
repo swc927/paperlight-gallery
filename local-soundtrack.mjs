@@ -3,7 +3,15 @@ import {openSync, closeSync, readSync, fstatSync, lstatSync, mkdirSync,
   copyFileSync, renameSync, rmSync, mkdtempSync} from 'node:fs';
 import {join} from 'node:path';
 
-const recording={src:'media/soundtrack.mp3',title:'Song'};
+function displayTitle(args){
+  const i=args.indexOf('--soundtrack-title');
+  if(i<0)return 'Song';
+  const title=args[i+1]?.trim();
+  if(!title||title.startsWith('--')||i!==args.lastIndexOf('--soundtrack-title')||
+     title.length>64||/[<>/\\\x00-\x1f]/.test(title))
+    throw Error('Use one short display title without paths or markup.');
+  return title;
+}
 
 // An ID3 cover can be much larger than a frame. Seek over the whole tag,
 // then check two neighbouring Layer III frame headers without loading the song.
@@ -36,8 +44,10 @@ function probe(fd){
 
 export function localSoundtrack(args){
   const i=args.indexOf('--soundtrack');
-  if(i<0)return null;
+  if(i<0&&!args.includes('--soundtrack-title'))return null;
   if(args.includes('--pages'))throw Error('A personal soundtrack is only available for offline builds.');
+  if(i<0)throw Error('A display title needs --soundtrack and one MP3 file.');
+  const recording={src:'media/soundtrack.mp3',title:displayTitle(args)};
   const file=args[i+1];
   if(!file||file.startsWith('--')||!/[.]mp3$/i.test(file)||i!==args.lastIndexOf('--soundtrack'))
     throw Error('Use --soundtrack with one MP3 file.');

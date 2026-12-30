@@ -18,6 +18,23 @@ test('Soundtrack stays opt-in and cannot be enabled for Pages',()=>{
   assert.throws(()=>localSoundtrack(['--soundtrack','a.wav']),/one MP3/);
   assert.throws(()=>localSoundtrack(['--soundtrack','a.mp3','--soundtrack','b.mp3']),/one MP3/);
   assert.throws(()=>localSoundtrack(['--soundtrack','a.mp3','--pages']),/offline/);
+  assert.throws(()=>localSoundtrack(['--soundtrack-title','Evening']),/needs --soundtrack/);
+  assert.throws(()=>localSoundtrack(['--pages','--soundtrack-title','Evening']),/offline/);
+});
+
+test('An offline display title can label a recording without copying its path into the player',t=>{
+  const file=join(scratch(t),'private-source.mp3');
+  const bytes=Buffer.alloc(835);
+  bytes.set([255,251,146,0]);bytes.set([255,251,144,0],418);
+  writeFileSync(file,bytes);
+  const withTitle=(...values)=>localSoundtrack(['--soundtrack',file,'--soundtrack-title',...values]);
+  const {markup}=withTitle('  夜曲 · "Solo"  ');
+  assert.equal(markup.includes('private-source'),false);
+  assert.deepEqual(JSON.parse(markup.match(/>([^<]+)</)[1]),{src:'media/soundtrack.mp3',title:'夜曲 · "Solo"'});
+  for(const bad of ['','  ','--pages-x','</script>',file,'folder\\local','a\nb','x'.repeat(65)]){
+    assert.throws(()=>withTitle(bad),/display title/);
+  }
+  assert.throws(()=>withTitle('One','--soundtrack-title','Two'),/display title/);
 });
 
 test('MP3 probe skips ID3 data, rejects broken frames and keeps local filenames private',t=>{

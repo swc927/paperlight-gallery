@@ -120,6 +120,8 @@ npm run build -- --collection /path/to/saved/Paperlight.html --soundtrack /path/
 npm run lightboxes
 ```
 
+Add `--soundtrack-title "Evening · Solo Piano"` to the build command to label that recording in **Music**. Omit the option to keep the default title **Song**. Use a short label without paths or markup. Both soundtrack options are offline only.
+
 Keep `dist/Paperlight.html` with `dist/media/soundtrack.mp3` when moving this edition. The build copies the MP3 unchanged. It repeats and the title menu still offers the piano playlist. A missing media file falls back to piano. The public build rejects `--soundtrack`. Run `npm run music` against the ordinary piano build.
 
 ## The theatre light show
