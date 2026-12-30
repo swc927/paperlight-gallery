@@ -1,14 +1,14 @@
 # Paperlight · Marina Bay Gallery
 
-**[Play the Jay Chou fan gallery on GitHub Pages](https://swc927.github.io/paperlight-gallery/)**
+**[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
-The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** for nine connected salons, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://phantabear.com/#lightboxes)** for nine connected salons, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
 ## Walk with friends
 
-1. Open the [online gallery](https://swc927.github.io/paperlight-gallery/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the six-player limit.
+1. Open the [online gallery](https://phantabear.com/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the six-player limit.
 2. Friends open the link and tap **Join room**. Alternatively, enter the code under **Friends**. Anyone with the link or code can join while a place is free.
 3. Choose **Walk together** to start moving. Use **Bears · 90** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
 4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
@@ -80,7 +80,7 @@ The gallery does not list items, request wallet access or handle orders. Only th
 
 ## The nine lightbox salons
 
-1. Open **[90 Lightboxes](https://swc927.github.io/paperlight-gallery/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. Each room has ten permanently mounted prints.
+1. Open **[90 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. Each room has ten permanently mounted prints.
 2. Choose **Map** to travel directly to any salon. The arrows and **[** or **]** follow the numbered route. **Entrance** returns to the start of your current room. **Theatre** returns to the stage.
 3. Walk close to a sofa or stool and choose **View from seat** or press **E**. Drag to look around, then move or press **E** to return. The seat changes your camera locally. Friends still see your bear where you stopped.
 4. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
@@ -186,7 +186,7 @@ npm run build -- --pages --collection dist/published.html
 cmp dist/pages/index.html dist/published.html
 ```
 
-This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See [the handover](PROJECT_HANDOVER.md#github-pages) for deployment and verification.
+This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See the handover for [Hostinger deployment and recovery](PROJECT_HANDOVER.md#hostinger) and the [GitHub Pages mirror](PROJECT_HANDOVER.md#github-pages). Updating the mirror does not update Hostinger.
 
 ### Test a room
 
@@ -200,7 +200,7 @@ python3 -m http.server 8761 --bind 127.0.0.1 --directory dist/pages
 PLAYER_URL=http://127.0.0.1:8761/ npm run friends
 ```
 
-Without `PLAYER_URL`, this test uses the public gallery. It opens a temporary room in Chrome, joins from an emulated touch browser and ends the room. It needs an internet connection even on localhost.
+Use `PLAYER_URL=https://phantabear.com/ npm run friends` to test the live Hostinger site. Without `PLAYER_URL`, the test uses the GitHub Pages mirror. It opens a temporary room in Chrome, joins from an emulated touch browser and ends the room. It needs an internet connection even on localhost.
 
 ## Playback and storage
 

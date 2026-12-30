@@ -1,6 +1,6 @@
 # Paperlight handover
 
-Version 1.15.0 on the public [feature/portrait-bears branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-bears). The 1.14.0 release is 128bdad on feature/portrait-bears and 0a2dbc8 on gh-pages. The 1.13.0 release is 8a72089 on feature/portrait-bears and 8df5c81 on gh-pages. The previous visitor release is 6227366 on feature/portrait-bears and 5993e21 on gh-pages. The first portrait edition is 31dd834 on feature/portrait-bears and beb9310 on gh-pages. The previous vinyl edition is 04d708c on feature/gallery-vinyl and bbf67dd on gh-pages. The multiplayer release is 5d71e35 on feature/gallery-friends and 7b9f943 on gh-pages. Version 1.8.0 remains at 862cc30 on feature/gallery-piano. Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game runs online through GitHub Pages and as a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
+Version 1.15.0 on the public [feature/portrait-bears branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-bears). The 1.14.0 release is 128bdad on feature/portrait-bears and 0a2dbc8 on gh-pages. The 1.13.0 release is 8a72089 on feature/portrait-bears and 8df5c81 on gh-pages. The previous visitor release is 6227366 on feature/portrait-bears and 5993e21 on gh-pages. The first portrait edition is 31dd834 on feature/portrait-bears and beb9310 on gh-pages. The previous vinyl edition is 04d708c on feature/gallery-vinyl and bbf67dd on gh-pages. The multiplayer release is 5d71e35 on feature/gallery-friends and 7b9f943 on gh-pages. Version 1.8.0 remains at 862cc30 on feature/gallery-piano. Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The public game runs on [phantabear.com](https://phantabear.com/) with a GitHub Pages mirror. The personal edition runs from a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
 
 ## 1.15 release notes
 
@@ -28,6 +28,27 @@ Version 1.15.0 on the public [feature/portrait-bears branch](https://github.com/
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 4. Keep the existing personal HTML outside the source tree. To rebuild the picture collection and standard piano edition, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
 
+## Hostinger
+
+[The theatre](https://phantabear.com/) and [90 Lightboxes](https://phantabear.com/#lightboxes) use the same public 1.15.0 player. On 30 December 2026 the site was deployed as static HTML from source `9c6d27b` using the public release at `gh-pages` commit `f9664a4`. The root `index.html` is 32,524,325 bytes with SHA-256 `7e2d6ed3f602ef12383c6a9a190544c47f3a08050ede85606c2c8a27bb97257c`. No database or server application is needed. Room links use the host's current origin. Browser progress is stored separately for each origin.
+
+1. For the initial setup, use Hostinger hPanel → Websites → Add website → Upload website files. Select the owned domain and upload a ZIP with only the tested public `index.html` at the archive root. Keep the personal build and its music outside the web root.
+2. For subsequent releases, follow the [public build instructions](README.md#reproduce-the-public-exhibition). Test and review the public output. In Websites → phantabear.com → File Manager, download the previous file for rollback, then replace only `public_html/index.html` with the verified file. Hostinger and GitHub Pages are deployed separately. Leave the mirror available.
+3. Check the active certificate in Security → SSL. Verify HTTP redirects and compare each HTTPS response to the release file. If an old copy persists, clear the site's cache and verify again. Recheck the catalogue, audio and a room invitation from the new domain.
+4. To restore the original Hostinger release, run `git show f9664a4:index.html > dist/restore.html` after fetching `gh-pages` and creating `dist`. Check the digest above and restore that file as `public_html/index.html`. Repeat the live checks.
+
+```sh
+for host in phantabear.com www.phantabear.com
+do
+  curl -fsSI "http://$host/"
+  curl -fsSL --compressed "https://$host/" -o "dist/$host.html" &&
+    cmp dist/pages/index.html "dist/$host.html" || exit 1
+done
+PLAYER_URL=https://phantabear.com/ npm run friends
+```
+
+At launch, both hostnames redirected HTTP to HTTPS and served the exact release file. The ZIP and the recovery copy from Git matched both downloads. All 72 unit tests passed. Live Chrome tests matched every one of the 90 print links, opened #258 and #9814 on OpenSea and retained the gallery state. Desktop and emulated phone runs covered walking, room changes, piano and voice playback. Two browser sessions joined a room, moved, changed bears, met across halls, rejoined and closed the room. A physical phone on another network remains untested.
+
 ## GitHub Pages
 
 [Play the public gallery](https://swc927.github.io/paperlight-gallery/). GitHub Pages serves the root of the separate `gh-pages` branch over HTTPS. The first release is `c547380`. The default branch remains the original 1.0 source. Use `feature/portrait-bears` for this edition. The online player is a single HTML file with 90 prints and their numbers and traits. The public label is Paperlight. The personal HTML, collector label, browser data and personal recordings stay separate.
@@ -40,7 +61,7 @@ The first Pages release returned HTTP 200 without authentication and matched the
 
 ## Browser-hosted visits
 
-Only the Pages build with all 90 prints enables **Friends**. The host and up to five guests see each other's bears in the theatre, nine salons, lobby and promenade. Eleven local theatre visitors and 72 salon visitors remain during a visit. The five solo cast members return when the visit ends. The standalone HTML stays offline.
+The public build with all 90 prints enables **Friends** on both Hostinger and GitHub Pages. The host and up to five guests see each other's bears in the theatre, nine salons, lobby and promenade. Eleven local theatre visitors and 72 salon visitors remain during a visit. The five solo cast members return when the visit ends. The standalone HTML stays offline.
 
 - `src/friends.js` manages invitations, the roster and leaving. A random 16-character code is part of the URL fragment. Opening a link requires an explicit Join action. Keep real invitation links out of logs and screenshots.
 - `src/friend-link.js` loads PeerJS 1.5.5 from jsDelivr with a pinned integrity digest on Create or Join. PeerJS provides signalling for WebRTC data channels. No dedicated gallery backend or persistent room database is required. The host forwards validated snapshots when movement changes, up to about 15 times a second, with a heartbeat during idle periods.
