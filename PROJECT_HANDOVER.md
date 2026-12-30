@@ -1,6 +1,6 @@
 # Paperlight handover
 
-Version 1.11.0 on the public [feature/portrait-bears branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-bears). The previous vinyl edition is 04d708c on feature/gallery-vinyl and bbf67dd on gh-pages. The multiplayer release is 5d71e35 on feature/gallery-friends and 7b9f943 on gh-pages. Version 1.8.0 remains at 862cc30 on feature/gallery-piano. Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game runs online through GitHub Pages and as a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
+Version 1.12.0 on the public [feature/portrait-bears branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-bears). The first portrait edition is 31dd834 on feature/portrait-bears and beb9310 on gh-pages. The previous vinyl edition is 04d708c on feature/gallery-vinyl and bbf67dd on gh-pages. The multiplayer release is 5d71e35 on feature/gallery-friends and 7b9f943 on gh-pages. Version 1.8.0 remains at 862cc30 on feature/gallery-piano. Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game runs online through GitHub Pages and as a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
@@ -21,7 +21,7 @@ The first Pages release returned HTTP 200 without authentication and matched the
 
 ## Browser-hosted visits in 1.9.0
 
-Only the Pages build with all 90 prints enables **Friends**. The host and up to five guests see each other's bears in the theatre, lobby and promenade. The animated solo visitors return when the visit ends. The standalone HTML stays offline.
+Only the Pages build with all 90 prints enables **Friends**. The host and up to five guests see each other's bears in the theatre, lobby and promenade. Eleven local gallery guests remain during a visit. The five solo cast members return when the visit ends. The standalone HTML stays offline.
 
 - `src/friends.js` manages invitations, the roster and leaving. A random 16-character code is part of the URL fragment. Opening a link requires an explicit Join action. Keep real invitation links out of logs and screenshots.
 - `src/friend-link.js` loads PeerJS 1.5.5 from jsDelivr with a pinned integrity digest on Create or Join. PeerJS provides signalling for WebRTC data channels. No dedicated gallery backend or persistent room database is required. The host forwards validated snapshots when movement changes, up to about 15 times a second, with a heartbeat during idle periods.
@@ -64,6 +64,7 @@ Run `npm test` and the [room test](README.md#test-a-room) before deployment, the
 | src/eyes.js and src/hair.js | Shared face profile, curved eye patches, animated lids, iris colour and reflections, swept hair sections and the spring variation |
 | src/portrait.js | Close-up camera for solo photos, cubemap capture and a defocused second pass for portraits and conversations |
 | src/light.js | Orthographic light camera, per-frame depth map of the active rig and filtered shadow lookup for the fringe, face, neck and clothing |
+| src/gallery-guests.js | Local spectators, unique look allocation, shadow ownership and cleanup on room changes |
 | src/visitor-route.js | Independent visitor itineraries, smooth turns, art gaze, avoidance and transfer after a change of player |
 | src/gallery-music.js and piano/ | Three embedded solo pieces, playlist controls, room and dialogue gating, optional personal recording in IndexedDB |
 | src/main.js | Movement, touch, casting, camera, speech bubbles, dialogue panels, journal, portrait discovery and photo export |
@@ -76,7 +77,11 @@ Keep the order Rin, Kai, Yuna, Haru, Sora and Rei consistent across code and art
 
 ## Theatre visitors and music
 
-Ordinary visits to the theatre use five staggered routes instead of the paired speech schedule. Frame centres and the actual wall layout set the visitor's target, yaw and head tilt. The route follows the occupied position when the active character changes. In this room, character picking and automatic voice lines, speech balloons and proximity chats are suppressed for both casts. Keep deliberate Scenes and album invitations available. Outside the theatre the original conversations still run.
+The 90-print collector theatre has 16 staggered routes. The standard gallery retains five. The extra eleven are separate from the six selectable cast slots and never take a speaking role. On a player switch, reserve the current cast and all connected guests, then replace only conflicting spectators. Remote visitors have name tags. Spectator poses are simulated locally and may differ across clients.
+
+Keep the centre aisle clear. The inner and outer paths serve different viewing distances and the final two stop at the rear wall. Solve spacing against the player, peers and other readers, then apply room bounds before calculating speed. Hide background visitors during a focused study, stage show or portrait. Release their rigs and shadow materials on departure.
+
+The theatre uses quiet viewing routes. Frame centres and the actual wall layout set the visitor's target, yaw and head tilt. The route follows the occupied position when the active character changes. In this room, character picking and automatic voice lines, speech balloons and proximity chats are suppressed for both casts. Keep deliberate Scenes and album invitations available. Outside the theatre the original conversations still run.
 
 Music or U opens the player. On first entry, read any opted-in local recording before falling back to the three piano pieces in build order. The MP3 files are original OpenAI Sound generations edited for pauses, fades and consistent levels. The build embeds them once as JSON in the HTML. Only the selected track is assigned to the audio element. The ended event advances the piano playlist with wraparound. A personal file uses a local object URL and repeats independently. The title menu can return to either source. Removing a personal song restores the first piano piece.
 
@@ -97,6 +102,14 @@ The personal pictures stay on the original selection meshes. The decorative glas
 The first-person print view pulls back enough to leave room for its plaque. The stage plane accepts clicks only after cast and artwork picking. The piano remains an exhibit.
 
 The ceiling and scenery are procedural illustrations. The stage uses analytic haze and light pools, a real spotlight, simulated velvet and crystal highlights and the existing planar reflection pass. This is a fictional interior. No commercial music or likeness is used. The footage and screenshots from a personal edition contain collection imagery and must stay outside Git.
+
+## Accessory motion in 1.12
+
+The collector rig calls separate motion functions for the wrist, grip contents and outfit. Each local pivot has a matching offset so the original geometry survives the animation. The material shader uses joint coordinates and screen derivatives to fade textile and metal detail at a distance. Keep the ink colour in the bag label texture key. The order in which the visitors load must never change a print.
+
+X and the sparkle button trigger the 1.7 second gesture. Only a change in the optional sequence byte in the validated movement snapshot triggers a remote gesture. Preview actions stay local. The boombox level indicators are decorative. Cloth, steam and dangling hardware use procedural motion. Large accessories can briefly overlap in a crowded corner.
+
+Verification included 61 unit checks, all 17 prop families, 90 print comparisons, the desktop and emulated touch viewers and a two-browser visit with gestures in both directions. The cast test checks 17 different models at entry, a clear full-wall view and a single model in the preview. Run the checks above against the intended edition. The next useful checks are sustained frame time on lower-end physical phones and crowded visits with several peers.
 
 ## Bear mode
 

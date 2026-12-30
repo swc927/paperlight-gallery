@@ -14,7 +14,11 @@ export function pose(value){
   let angle=yaw%turn;
   if(angle>Math.PI)angle-=turn;
   if(angle< -Math.PI)angle+=turn;
-  return {x:clamp(x,-width,width),z:clamp(z,near,far),yaw:angle||0,speed:clamp(speed,0,4.3),wing};
+  const state={x:clamp(x,-width,width),z:clamp(z,near,far),yaw:angle||0,speed:clamp(speed,0,4.3),wing};
+  // A sequence byte survives skipped packets. Older players omit it.
+  const g=value.gesture;
+  if(Object.hasOwn(value,'gesture')&&Number.isInteger(g)&&g>=0&&g<=255)state.gesture=g;
+  return state;
 }
 
 // Guests accept an entire valid roster or keep their last good view.

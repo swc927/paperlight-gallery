@@ -49,7 +49,7 @@ function paw(hand,spec,kit){
     oval(hand,.081-i*.018,.018-i*.068,.066,.067,.054,.060,fur,.45,.46,18);
   }
   oval(hand,-.045,.008,.116,.099,.056,.046,fur,.48,-.34,22);
-  heldProp(hand,spec,kit);
+  return heldProp(hand,spec,kit);
 }
 
 export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
@@ -62,7 +62,7 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   collectionFace(joints,spec,kit);
   lipSurface(chin,u,true);
   collectionHat(head,spec,kit);
-  collectionOutfit(joints,spec,kit);
+  const outfit=collectionOutfit(joints,spec,kit);
   oval(body,0,.186,0,.17,.104,.167,fur,.48);
   const denim=mix(coat,0x1e1b29,.79);
   oval(body,0,-.266,0,.257,.101,.185,denim,.04,0,20,2.6);
@@ -91,17 +91,36 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   oval(loose,.077,.01,.071,.064,.076,.060,fur,.46,-.42,18);
   for(let i=-1;i<=1;i++)oval(loose,i*.054,-.044,.069,.047,.065,.036,fur,.43,0,14);
   grip.position.set(skate?.365:.335,skate?.334:.299,skate?-.16:.27);
-  paw(grip,spec,kit);
+  const prop=paw(grip,spec,kit);
   kit.finish();
   // Bend only the sleeve and cuff. Keep the separate prop rigid.
   arms[1].remove(grip);
   elbow(arms[1],grip.position);
   arms[1].add(grip);
-  // Carry the object above the elbow, following the stride and speech.
-  return (t,pace,phase,speech)=>{
-    const swing=sin(phase)*pace,gesture=sin(t*6)*speech;
-    arms[1].rotation.set(-.032*swing+.046*gesture,.09*swing,
-      .025*sin(t*2.1)+.08*gesture+.051*swing,'ZXY');
-    grip.rotation.set(.055*cos(phase)*pace,.042*sin(t*2),-.05*gesture-.036*swing);
+  // Keep the grip and fingertips together. A painter sweeps a broad arc,
+  // bulky boards rock at the shoulder and balanced props stay level.
+  const type=spec.traits.Accessories;
+  const fine=['PAINTBRUSH','MICROPHONE','WHIP','NUNCHUCKS'].includes(type);
+  const level=['BASKETBALL','HAMBURGER','GOLD INGOT','TEAPOT','BOOMBOX','WINE','ICE CREAM'].includes(type);
+  const offset=(spec.seed%127)*.18;
+  const arm=arms[1];
+  grip.name='grip';
+  return (t,pace,phase,speech,lift=0,age=0)=>{
+    const time=t+offset,walk=sin(phase)*pace,beat=sin(time*6)*speech;
+    const roll=sin(time*2.45),sweep=sin(time*1.77+.71);
+    const flourish=lift?sin(age*10.6)*lift:0;
+    const tilt=skate?.53:level?.48:1;
+    arm.rotation.set(.078*walk+.05*beat+.056*roll+.23*lift,
+      -.16*walk-.073*sweep-.24*lift,
+      .075*roll+.09*beat+.095*walk+.13*lift+.091*flourish,'ZXY');
+    grip.rotation.set(.10*cos(phase)*pace+.072*sweep-.16*lift,
+      .125*roll-.058*walk+.37*flourish,
+      tilt*((fine?.24:.13)*sweep-.09*beat-.12*walk+.39*flourish)-.55*arm.rotation.z);
+    if(level){
+      grip.rotation.x=-arm.rotation.x-body.rotation.x+.019*sweep;
+      grip.rotation.z=-arm.rotation.z-body.rotation.z+.023*roll;
+    }
+    outfit?.(t,pace,phase,speech);
+    prop?.(t,pace,phase,speech);
   };
 }

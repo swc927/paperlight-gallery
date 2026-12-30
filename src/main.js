@@ -18,6 +18,7 @@ import {halls,stops,stride,bayAt,hallBoom,hallConstrain} from './plan.js';
 import {makePromenade} from './promenade.js';
 import {works,discover,renderArt,exhibitionMap} from './exhibition.js';
 
+import {galleryGuests} from './gallery-guests.js';
 import {makeVisitorRoutes} from './visitor-route.js';
 import {glassFinish} from './print-glass.js';
 import {galleryMusic} from './gallery-music.js';
@@ -69,7 +70,17 @@ function notify(text){
 }
 const sound=voices($('voice'),notify);
 const music=galleryMusic(notify);
-let visitors,visit,remote,meetView;
+let visitors,patrons,visit,remote,meetView,gesture=0;
+function showAccessory(){
+  const actor=actors[player];
+  if(!actor.flourish||emerge||mode)return;
+  studyView=null;
+  if(first)changeView();
+  actor.flourish(elapsed);
+  gesture=(gesture+1)%256;
+}
+const fullHouse=printNumbers.length===90&&bears.every(b=>b.traits);
+const galleryCast=()=>patrons?actors.concat(patrons.guests):actors;
 function musicState(){
   music.sync(wing===SALON,mode==='duet'||mode==='chat');
 }
@@ -90,6 +101,7 @@ function refreshCast(){
 }
 function castButtons(){
   document.body.dataset.cast=bearMode?'bears':'artists';
+  $('gesture').hidden=!actors[player].flourish;
   $('cast').innerHTML=actors.map((a,i)=>{
     a.bubble.hidden=true;a.bubble.setAttribute('aria-label','Talk to '+badgeName(i));a.text='';
     return '<button data-i="'+i+'" aria-label="Play as '+badgeName(i)+'" title="'+badgeName(i)+' ('+(i+1)+')">'+face(i)+actorName(i)+'</button>';
@@ -121,7 +133,7 @@ function changeCompany(indices){
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
   const p=saved?.p||a.root.position;
-  return {bear:members[player],wing,x:p.x,z:p.z,yaw:saved?.r??a.root.rotation.y,speed:mode?0:a.speed};
+  return {bear:members[player],wing,gesture,x:p.x,z:p.z,yaw:saved?.r??a.root.rotation.y,speed:mode?0:a.speed};
 }
 function nextBear(){
   let id=bearMode?(members[player]+1)%bears.length:members[player];
@@ -156,6 +168,7 @@ function visitUpdate({first:arrived,switched,me}){
       if(me.id!=='host')meetFriend('host',true);
     }
   }
+  patrons?.reserve(members,visit.rows);
   partyFaces();
   if(mode==='bears')album.refresh();
   if(pose?.preview)previewStatus();
@@ -278,7 +291,7 @@ function help(){
     '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
     '<b>Explore</b><span>Click a picture or artist, or move close and press E. Each drawing starts on blank paper. Choose a numbered step to watch just that part.</span>'+
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
-    '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Artists restores the six friends.</span>'+
+    '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     '<b>Music</b><span>The theatre plays three piano pieces. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
@@ -294,6 +307,9 @@ function locationLabel(){
   salonControls(wing===SALON);musicState();
 }
 function moveTo(next,number){
+  if(patrons&&next.scene!==scene){
+    patrons.dispose();patrons=null;visitors=null;
+  }
   studyView=null;meetView=null;wing=number;
   scene=next.scene;room=next.room;
   locationLabel();
@@ -596,7 +612,10 @@ function previewBear(){
     card.className='referenceCard';
     card.open=innerWidth>=840&&innerHeight>=540;
     card.innerHTML='<summary>Original print</summary><img id="printReference" draggable="false" alt="">';
-    label.append(card);
+    const flourish=document.createElement('button');
+    flourish.className='showProp';flourish.dataset.cmd='flourish';
+    flourish.textContent='Show off';flourish.title='Show off the accessory (X)';
+    label.append(card,flourish);
   }
   const play=overlay.querySelector('[data-cmd=save]');
   play.id='wearPreview';play.dataset.cmd='wearPreview';play.removeAttribute('aria-label');
@@ -622,6 +641,7 @@ function changeOutfit(){
 }
 function portraitAction(cmd){
   if(pose.preview){
+    if(cmd==='flourish')return pose.preview.flourish(elapsed);
     if(cmd==='wearPreview'){
       const id=pose.id;
       exit();return playBear(id);
@@ -718,8 +738,12 @@ const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.pos
 function schedule(reset=false) {
   if(wing===SALON){
     plan=[];currentLine='';sound.stop();
-    if(reset||!visitors)visitors=makeVisitorRoutes(room.frames,printCount);
-    visitors.place(actors,player);
+    if(reset||!visitors)visitors=makeVisitorRoutes(room.frames,printCount,fullHouse);
+    if(fullHouse){
+      patrons??=galleryGuests(scene,studio,bears,actors[player].shadow,visitors.count-5);
+      patrons.reserve(members,visit?.rows??[]);
+    }
+    visitors.place(galleryCast(),player);
     return;
   }
   seats=socialPlan(player,round);
@@ -772,7 +796,10 @@ function movePlayer(dt) {
   if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
 }
 function stepFriends(dt) {
-  if(wing===SALON)return visitors.step(dt,actors,player);
+  if(wing===SALON){
+    const nearby=visit?.active?visit.others().filter(g=>g.wing===SALON):[];
+    return visitors.step(dt,galleryCast(),player,nearby);
+  }
   social+=dt;
   if(social>=36){round++;schedule()}
   for(const [k,i] of seats.entries()){
@@ -879,7 +906,7 @@ function look(dt=0){
     if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
     for(let i=0;i<6;i++){
       if(i===player)continue;
-      if(separation(actors[i].root.position,camera.position)<.44)actors[i].root.visible=false;
+      if(separation(actors[i].root.position,camera.position)<(patrons ? .79 : .44))actors[i].root.visible=false;
     }
   }
   if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}
@@ -1079,6 +1106,7 @@ function bind(){
         if(!pose.preview&&/^Digit[1-6]$/.test(code)){pose.id=+code[5]-1;syncStudio(overlay,pose,spring)}
         if(code==='KeyP')exit();
         if(code==='KeyL')portraitAction('light');
+        if(code==='KeyX')(pose.preview??actors[pose.id]).flourish?.(elapsed);
         if(code==='KeyR'&&pose){pose.theta=-.15;pose.tilt=.025}
         if(document.activeElement!==$('lens')&&['ArrowLeft','ArrowRight'].includes(code))
           portraitAction(code==='ArrowLeft'?'prev':'next');
@@ -1103,6 +1131,7 @@ function bind(){
     if(code==='KeyC')stories();
     if(code==='KeyK')bearBook();
     if(code==='KeyN')nextBear();
+    if(code==='KeyX')showAccessory();
     if(wing===SALON&&code==='KeyU')trip('music');
     if(wing===SALON&&code==='KeyT')trip('show');
     if(code==='KeyJ')trip('list');
@@ -1118,6 +1147,7 @@ function bind(){
   });
   window.addEventListener('resize',resize);
   castButtons();
+  $('gesture').onclick=showAccessory;
   $('company').onclick=e=>{
     if(mode||emerge)return;
     const cmd=e.target.closest('[data-team]')?.dataset.team;
@@ -1153,7 +1183,7 @@ function tick(stamp){
       const bay=bayAt(actors[player].root.position);
       if(bay!==wing){wing=bay;locationLabel()}
     }
-    if(!emerge&&!visit?.active)stepFriends(dt);
+    if(!emerge&&(!visit?.active||patrons))stepFriends(dt);
   }
   range+=(targetDistance-range)*(1-Math.exp(-dt*9));
   if(mode==='duet'&&sound.over&&!document.hidden){
@@ -1161,6 +1191,7 @@ function tick(stamp){
   }
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
+  patrons?.step(elapsed,!mode,!studyView&&!cinema&&!observer&&!pose&&mode!=='duet',camera.position);
   chatBubbles();proximity();
   for(const [i,a] of actors.entries()){
     const p=a.root.position;

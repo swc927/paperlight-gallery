@@ -7,26 +7,34 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 const vertexShader=`
   attribute float finish;
   attribute vec3 tint;
-  varying vec3 normalW,point,dye;
+  varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
   varying float gloss;
   void main(){
     normalW=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     point=(modelMatrix*vec4(position,1.)).xyz;
+    localPoint=position;
     dye=tint;gloss=finish;coord=uv;
     gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
   }`;
 const fragmentShader=`
-  varying vec3 normalW,point,dye;
+  varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
   varying float gloss;
   uniform samplerCube probe;
   uniform sampler2D decal;
   void main(){
+    // Each batch moves with its joint. Measure the pixel footprint there
+    // before any alpha discard, so close-up grain fades out in the gallery.
+    vec3 span=fwidth(localPoint);
+    float footprint=max(span.x,max(span.y,span.z));
+    float detail=1.-smoothstep(.0016,.0046,footprint);
+    float cloth=step(0.,gloss)*(1.-smoothstep(.18,.29,gloss));
+    float metal=smoothstep(1.,1.5,gloss);
+    float glossiness=min(abs(gloss),1.);
     vec3 base=dye;
     #ifdef DECAL
       vec4 fabric=texture2D(decal,coord);
-      if(fabric.a<.38)discard;
       base*=fabric.rgb;
     #endif
     vec3 N=normalize(normalW)*(gl_FrontFacing?1.:-1.);
@@ -34,22 +42,63 @@ const fragmentShader=`
     vec3 R=reflect(-V,N),L=normalize(vec3(-.59,.85,.56)+.48*V);
     float nv=clamp(dot(N,V),0.,1.),nl=dot(N,L);
     float rim=pow(1.-nv,3.);
-    float metal=smoothstep(1.,1.5,gloss);
-    float glossiness=clamp(gloss,0.,1.);
+    // A twill crossing, satin tool marks or the much finer grain of
+    // lacquer. These use joint coordinates even on geometry without UVs.
+    float grain=0.;
+    if(detail>0. && gloss<2.){
+      vec3 p=localPoint;
+      if(gloss<0.){
+        // Pebbled rubber, fixed to the spinning ball and the deck grip.
+        vec3 bead=sin(p*479.+sin(p.yzx*123.)*.44);
+        float pebble=smoothstep(-.35,.79,dot(bead,bead.yzx));
+        grain=detail*(pebble-.47);
+        base*=1.+.48*grain;
+      }else if(cloth>0.){
+        float fold=sin(dot(p,vec3(31.,39.,-16.)));
+        vec3 thread=sin(706.*p+vec3(48.,-67.,40.)*p.yzx+fold);
+        float twill=sin(dot(p,vec3(398.,346.,-294.))+.55*thread.y+fold);
+        grain=(.38*thread.y+.27*(thread.x+thread.z)+.42*twill)*detail*cloth;
+        base*=1.+.19*grain;
+      }else if(metal>0.){
+        float across=dot(p,vec3(57.,679.,-123.));
+        grain=detail*(.62*sin(across)+.38*sin(across*1.28+p.x*71.))*metal;
+        base*=1.+.13*grain;
+      }else{
+        vec3 pores=sin(p*791.+p.yzx*412.);
+        grain=dot(pores,pores.yzx)*.14*detail;
+        base*=1.+.043*grain;
+      }
+    }
     vec3 bounce=vec3(.29,.31,.37)*smoothstep(-.3,.82,R.y);
     #ifdef PROBE
-      bounce=min(textureCube(probe,R).rgb,vec3(1.2));
+      // Small curved fittings span many probe texels within one pixel.
+      // Transition to a broad studio reflection there to avoid sparkle.
+      vec3 spread=fwidth(R);
+      float blur=smoothstep(.024,.12,max(spread.x,max(spread.y,spread.z)));
+      bounce=mix(min(textureCube(probe,R).rgb,vec3(1.2)),bounce,blur);
+    #endif
+    #ifdef DECAL
+      if(fabric.a<.38)discard;
     #endif
     // A soft second band follows the painted shadows in the references.
-    float light=.50+.21*smoothstep(-.22,.34,nl)+.28*max(0.,nl)+.068*N.y;
+    float light=.50+.21*smoothstep(-.22,.34,nl)+.28*max(0.,nl)+.10*N.y;
     vec3 shade=mix(vec3(.86,.78,1.02),vec3(1.03,.99,.97),smoothstep(-.45,.42,nl));
     vec3 col=base*shade*light;
     float highlight=pow(max(0.,dot(N,normalize(L+V))),mix(48.,155.,glossiness));
     float soft=pow(max(0.,dot(R,normalize(vec3(.89,.49,.04)))),29.);
     float strip=exp(-abs(R.x+.61)*42.)*smoothstep(.07,.38,R.y);
-    col+=glossiness*(vec3(1.,.96,.88)*(.28*highlight+.18*strip)+vec3(.6,.83,1.)*.23*soft+bounce*(.055+.21*rim));
+    // Warm key and cool softbox. Polished pieces pick up a narrow white
+    // streak, whereas rough fibres catch a broad grazing light.
+    float panel=(1.-smoothstep(.035,.20,abs(R.x-.47+.16*R.y)))*smoothstep(-.26,.32,R.y);
+    panel+=.58*(1.-smoothstep(.022,.093,abs(R.x+.72+.07*R.y)))*smoothstep(.17,.62,-R.z);
+    float polished=smoothstep(.16,.91,gloss);
+    vec3 spec=vec3(1.,.94,.84)*(.35*highlight+.21*strip)
+      +vec3(.68,.84,1.)*(.27*soft+(.073+.17*polished)*panel);
+    col+=glossiness*(spec*(1.+.28*grain)+bounce*(.055+.21*rim)*(.12+.88*polished));
+    col+=cloth*(.018+.071*rim)*(.76+.56*grain)*(.35+max(0.,nl));
     col+=rim*vec3(.07,.085,.115);
-    col=mix(col,col*.62+base*(.32+1.25*bounce+.42*smoothstep(.10,.14,R.y))+.21*strip,metal);
+    col=mix(col,col*.52+base*(.24+.9*bounce+.40*smoothstep(.05,.21,R.y))
+      +(.26*strip+.33*panel+.24*highlight)*(1.+.29*grain),metal);
     if(gloss>2.){
       // A twin studio reflection over the deep star inserts. Local UVs
       // keep the stripe on the optical surface as the camera moves.

@@ -24,3 +24,6 @@
 @media(max-width:640px),(max-height:480px){
   .friend-tag{font-size:12px;line-height:14px;padding:3px 8px;gap:5px}
 }
+
+.friend-tag.flourish{border-color:#fff1bc;box-shadow:0 0 13px #ffbf60b8;background:#793746}
+.friend-tag.flourish:after{content:"✦";color:#fff0bf}

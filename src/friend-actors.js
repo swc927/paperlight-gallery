@@ -23,7 +23,7 @@ function spawn(guest,spec,studio,scene,shadow){
   number.textContent='#'+spec.number;
   tag.append(spec.name+' ',number);
   document.getElementById('hud').prepend(tag);
-  return {actor,contact,tag,bear:guest.bear,snap:true};
+  return {actor,contact,tag,bear:guest.bear,gesture:guest.gesture,glow:0,snap:true};
 }
 function dispose({actor,contact,tag}){
   actor.dispose();
@@ -50,6 +50,14 @@ function animate(friend,guest,dt,elapsed){
     if(dt>0)speed=Math.min(4.1,gap*blend/dt);
   }
   contact.position.set(p.x,.008,p.z);
+  if(guest.gesture!==friend.gesture){
+    if(guest.gesture!=null&&friend.gesture!=null){
+      actor.flourish?.(elapsed);
+      friend.glow=elapsed+1.7;
+    }
+    friend.gesture=guest.gesture;
+  }
+  friend.tag.classList.toggle('flourish',elapsed<friend.glow);
   actor.update(elapsed,speed);
 }
 
@@ -80,6 +88,7 @@ export function friendActors(bears,studio){
       const {actor,contact,tag}=f,root=actor.root;
       if(!show){
         root.visible=contact.visible=false;
+        f.gesture=g.gesture;
         tag.hidden=f.snap=true;
         continue;
       }

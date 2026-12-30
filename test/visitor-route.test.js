@@ -133,3 +133,59 @@ test('A visitor sidesteps a direct approach from the aisle, then returns to the 
   assert.equal(guest.visit.frame,4);
   assert.equal(guest.speed,0);
 });
+
+test('A full house walks staggered routes, studies the entire exhibition and leaves a clear aisle',()=>{
+  const routes=makeVisitorRoutes(frames,90,true);
+  const actors=Array.from({length:routes.count+1},()=>({
+    height:1.7,speed:0,root:{position:{x:1.26,y:0,z:5.86},rotation:{y:0}}
+  }));
+  assert.equal(routes.count,16);
+  routes.place(actors,0);
+  const readers=actors.slice(1),stops=new Set(),eyes=readers.map(()=>0);
+  let moving=0;
+  for(let i=0;i<1800;i++){
+    routes.step(.05,actors,0);
+    moving=Math.max(moving,readers.filter(a=>a.speed>.1).length);
+    readers.forEach(({visit,root},k)=>{
+      const p=root.position;
+      assert.ok(Math.abs(p.x)>1.89);
+      assert.ok(Math.hypot(p.x,p.z-9.57)>2.2);
+      for(let j=0;j<k;j++)assert.ok(distance(p,readers[j].root.position)>1.5);
+      if(visit.phase!=='view')return;
+      eyes[k]++;stops.add(visit.frame);
+      if(visit.frame==='wall')return;
+      const target=frames[visit.frame].point;
+      const facing=Math.sin(root.rotation.y)*(target.x-p.x)+Math.cos(root.rotation.y)*(target.z-p.z);
+      assert.ok(facing/distance(target,p)>.97);
+    });
+  }
+  assert.ok(moving>=4);
+  assert.ok(eyes.every(n=>n>680&&n<1520));
+  assert.deepEqual(stops,new Set([...frames.keys(),'wall']));
+  const before=actors.map(a=>structuredClone(a.root));
+  [actors[0].root,actors[4].root]=[actors[4].root,actors[0].root];
+  routes.place(actors,4);
+  assert.equal(actors[4].visit,null);
+  assert.deepEqual(actors.slice(6).map(a=>a.root),before.slice(6));
+});
+
+test('Readers sidestep a player moving between rows and respect another player at a print',()=>{
+  const routes=makeVisitorRoutes(frames,90,true);
+  const actors=Array.from({length:17},()=>({
+    height:1.7,speed:0,root:{position:{x:1.26,y:0,z:5.86},rotation:{y:0}}
+  }));
+  routes.place(actors,0);
+  const p=actors[0].root.position,friend={x:-4.85,z:-5.12};
+  for(let n=0;n<2100;n++){
+    p.x=5.8*Math.sin(n*.022);p.z=8*Math.cos(n*.0175);
+    routes.step(.05,actors,0,[friend]);
+    for(let i=1;i<actors.length;i++){
+      const a=actors[i].root.position;
+      assert.ok(distance(a,p)>.98);
+      assert.ok(distance(a,friend)>.98);
+      assert.deepEqual(salonConstrain({...a},.5),a);
+      for(let j=1;j<i;j++)assert.ok(distance(a,actors[j].root.position)>1.15);
+    }
+  }
+  assert.deepEqual(friend,{x:-4.85,z:-5.12});
+});

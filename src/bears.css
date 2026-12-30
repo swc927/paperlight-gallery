@@ -101,3 +101,21 @@
  .referenceCard summary{padding:3px 7px;font-size:12px}
  .referenceCard img{width:min(34vw,145px)}
 }
+
+/* Keep the gesture reachable outside the orbit surface on a phone. */
+.studioName .showProp{pointer-events:auto;display:flex;gap:8px;align-items:center;margin-top:9px;min-height:39px;padding:7px 14px;color:#30172d;background:#ffdb9e;border:1px solid #ffe8bc;font-size:14px;box-shadow:0 2px 10px #1f08194a}
+.showProp:before{content:"✦";font-size:17px}
+.showProp:hover{background:#fff0cf}
+.showProp:active{transform:scale(.96)}
+@media(max-height:539px){.referenceCard[open]+.showProp{display:none}}
+
+#perspective #gesture{color:#ffe4b6;background:#391b37b8;border-color:#ffdb9ec4}
+#perspective #gesture:hover{background:#723847}
+@media(max-width:1220px),(pointer:coarse){
+ #gesture span,#gesture kbd{display:none}
+ #gesture{width:40px;min-height:40px;padding:0}
+}
+@media(max-width:940px) and (pointer:fine) and (min-width:801px){
+ #perspective #view span{display:none}
+ #view{padding:0;width:40px}
+}

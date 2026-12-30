@@ -98,3 +98,12 @@ test('Caller mutations and extra movement fields cannot overwrite host state',()
   move.z=0;
   assert.deepEqual(room.list(),[{...start,id,bear:3,wing:6,x:6.52}]);
 });
+
+test('Gesture changes survive a round trip without invalidating older clients',()=>{
+  assert.deepEqual(pose(start),start);
+  for(const gesture of [255,0,8]){
+    const msg={...guest,gesture};
+    assert.deepEqual(snapshot([msg]),[msg]);
+  }
+  for(const gesture of [-1,256,.5,'1',Infinity,{},[1]])assert.deepEqual(pose({...start,gesture}),start);
+});

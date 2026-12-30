@@ -44,6 +44,22 @@ async function tour(touch){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))});
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected external request')});
   await page.addInitScript(observeAudio);
+  // Count actors in the displayed scene only, excluding the room probe,
+  // thumbnails and mirror. Keep no references to discarded actors.
+  await page.addInitScript(()=>{
+    const tools=window.__THREE_DEVTOOLS__=new EventTarget();
+    tools.addEventListener('observe',({detail:scene})=>{
+      if(!scene.isScene)return;
+      const draw=scene.onAfterRender;
+      scene.onAfterRender=function(renderer,world,...rest){
+        draw.call(this,renderer,world,...rest);
+        if(renderer.getRenderTarget())return;
+        const roots=world.children.filter(o=>o.visible&&o.userData.collection);
+        window.collectionView=[roots.length,new Set(roots.map(o=>o.name)).size,
+          roots.filter(o=>o.userData.spectator).length];
+      };
+    });
+  });
   const el=s=>page.locator(s);
   const key=k=>page.keyboard.press(k);
   const click=s=>touch?el(s).first().tap():el(s).first().click();
@@ -130,6 +146,17 @@ async function tour(touch){
   try{
     await page.goto(game,{timeout:90000});
     await el('body[data-ready]').waitFor({state:'attached',timeout:90000});
+    if(await el('#gesture').isVisible()){
+      const counts=()=>page.evaluate(()=>window.collectionView);
+      assert.deepEqual(await counts(),[17,17,11]);
+      await click('#gesture');
+      await click('[data-trip=wall]');
+      await page.waitForFunction(()=>window.collectionView[0]===0);
+      await click('[data-trip=entry]');
+      await page.waitForFunction(()=>window.collectionView[0]===17);
+      assert.deepEqual(await counts(),[17,17,11]);
+      check('17 distinct bears, accessory action and unobstructed full wall');
+    }
     await click('#voice');await quietFor(250);
     await album();
     const roster=await cards.evaluateAll(nodes=>nodes.map(card=>({
@@ -255,6 +282,8 @@ async function tour(touch){
       };
       await cmd('previewBear');await label(89);
       if(await el('.referenceCard').count()){
+        await cmd('flourish');
+        assert.deepEqual(await page.evaluate(()=>window.collectionView),[1,1,0]);
         const original=el('#printReference'),shown=await original.isVisible();
         await click('.referenceCard summary');
         assert.notEqual(await original.isVisible(),shown);

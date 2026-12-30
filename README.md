@@ -2,7 +2,7 @@
 
 **[Play the Jay Chou fan gallery on GitHub Pages](https://swc927.github.io/paperlight-gallery/)**
 
-The public game opens inside the theatre with 90 PhantaBear prints. Choose **Full wall** for the entire set or **Bears · 90** to switch companions. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+The public game opens inside the theatre with 90 PhantaBear prints. Choose **Full wall** for the entire set or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -14,7 +14,7 @@ Six artist friends have hung their portraits in a sunlit gallery overlooking an 
 4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
 5. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
 
-Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction and movement. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
+Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction, movement and accessory gestures. Each browser runs its own background crowd. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
 
 ## Play
 
@@ -25,6 +25,7 @@ For offline play, open **Paperlight.html** in a WebGL 2 browser. The file contai
 | Walk | W A S D, arrows, or click the floor. Hold Shift to run | Drag the left stick or tap the floor |
 | Look around | Drag to orbit, scroll to zoom, Q and R to rotate | Drag the scene |
 | Choose a bear | K for the album, N for the next bear | Bears · 90, then Play or Talk |
+| Show off a collectible | X in the gallery or in a preview | Sparkle beside the camera, or Show off in 3D preview |
 | Select a face | 1–6 or click a face | In solo play, switch character. In a room, meet that friend |
 | Talk or inspect | Click a person, speech bubble or drawing. E interacts nearby | Tap the subject or nearby prompt |
 | Switch camera | V | Camera |
@@ -47,7 +48,11 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 Open **Bears · 90** or press **K**. Search by name, print number, outfit or accessory. Try **skateboard** or **gold glasses**. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
 
-Six bears share the floor at once. Select **Here now** to find them in the album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
+Six bears make up your active cast. Select **Here now** to find them in the album. Additional visitors in the collector theatre have no reserved slots. Choose any of their looks from the full album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
+
+Try a basketball for a fingertip spin, a skateboard for turning wheels or a teapot for curling steam. The boombox lights move independently of the music. Zoom in to see the brush tips, woven panels, stitching and metal trim. Turn the model to watch the bags, zipper pulls and jewellery follow the pose.
+
+**Show off** in the theatre works for other connected players too. A sparkle appears beside a friend's name during their gesture. In a preview, the gesture stays local.
 
 In a 90-print exhibit, open a print and choose **3D preview**. Open **Original print** to compare the illustration with the model. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and back of the outfit. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
 
@@ -57,7 +62,7 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 ## Collector’s theatre
 
-Both the public and personal editions open inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. The other five visitors take separate routes along the walls, stop to study prints and step aside when you approach. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
+Both the public and personal editions open inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 90-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
 1. Choose **Full wall** for the complete collection. Click a print to read its details and choose **Enlarge** to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.

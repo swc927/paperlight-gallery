@@ -103,6 +103,14 @@ async function main(){
     await guest.el('[data-friend=host]:visible').waitFor();
     pass();
 
+    stage='touch accessory gesture visible to host and keyboard gesture visible to guest';
+    await guest.press('#gesture');
+    await host.el('.friend-tag.flourish').waitFor({state:'attached'});
+    await host.page.keyboard.press('x');
+    await guest.el('.friend-tag.flourish').waitFor({state:'attached'});
+    await host.el('.friend-tag.flourish').waitFor({state:'detached'});
+    pass();
+
     stage='guest touch movement visible to host';
     await walk(host,guest);
     pass();

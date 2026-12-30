@@ -255,6 +255,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
   const {seed}=spec,rest=chin.position.y;
   // Plant each foot for half a stride, then return it along a lifted arc.
   // Sweep phase from travelled distance to keep the contact speed consistent.
+  let flourishStart=-Infinity;
   let at=-1,phase=0,pace=0,step=.215,lastYaw=root.rotation.y,turn=0;
   let interest=0,speech=0,joy=0,surprise=0;
   const stagger=seed%157*.27,gazeTarget=new T.Vector2();
@@ -317,7 +318,16 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
       leg.rotation.x=-Math.atan2(drag,riseY);
       leg.scale.y=Math.hypot(riseY,drag)/.354;
     }
-    attire?.(t,pace,phase,speech);
+    const beatTime=t-flourishStart;
+    const lift=beatTime>=0&&beatTime<1.7?sin(Math.PI*beatTime/1.7)**2:0;
+    if(lift){
+      body.rotation.y-=.24*lift;
+      head.rotation.y+=.39*lift;
+      head.rotation.z-=.14*lift;
+      head.rotation.x-=.09*lift;
+      u.smile.value+=lift*(1-u.smile.value);
+    }
+    attire?.(t,pace,phase,speech,lift,beatTime);
   }
   function dispose(){
     root.removeFromParent();
@@ -333,5 +343,6 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
     for(const thing of resources)if(!thing.userData?.keep)thing.dispose();
   }
   const headPoint=()=>head.localToWorld(new T.Vector3(0,.02,.25));
-  return {root,height:1.70,headPoint,update,dispose};
+  const flourish=spec.traits?t=>{flourishStart=t}:undefined;
+  return {root,height:1.70,headPoint,update,dispose,flourish};
 }

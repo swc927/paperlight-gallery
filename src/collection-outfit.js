@@ -170,23 +170,62 @@ function fabric(key,base,accent){
         path('M2 269L118 127L84 112L114 69L69 30',key==='school'?cream:black,4);ctx.restore();
       }
     }
+    // Tailored panels follow the atlas around the waist and sleeves. A
+    // shaded welt and interrupted topstitching stay legible at portrait zoom.
+    const denim=key==='patch'||key==='script', thread=denim?0xeeb660:cream;
+    function seam(d){
+      ctx.globalAlpha=.32;path(d,0x0c0712,5);
+      ctx.save();ctx.translate(2,2);ctx.globalAlpha=denim?.8:.48;
+      ctx.setLineDash([5,3]);path(d,thread,1.6);
+      ctx.restore();
+    }
+    for(const sign of halves){
+      ctx.save();ctx.scale(sign,1);
+      seam(sleeve?'M205 0 Q150 119 178 302':'M186 0 Q254 114 240 292');
+      if(!sleeve)seam('M105 35 Q275 120 515 91');
+      // Broad cloth folds under the arms taper towards the centre.
+      for(let j=0;j<3;j++){
+        const y=174+j*34;
+        ctx.save();ctx.translate(0,y);
+        ctx.globalAlpha=.14;
+        path('M265 -33 Q190 -11 58 18 Q171 1 265 -8Z',0x100e14);
+        ctx.globalAlpha=.09;
+        path('M265 -8 Q171 1 58 18 Q178 6 249 5Z',cream);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    const hem=sleeve?278:286;
+    for(const y of [hem-6,hem])seam('M-'+w+' '+y+'H'+w);
+    ctx.globalAlpha=.22;rect(-w,hem,2*w,42,black);
+    ctx.globalAlpha=.14;
+    for(let i=-w;i<w;i+=5)rect(i,hem+2,2,34,cream);
+    if(!sleeve&&['souvenir','artist','paint','field','race'].includes(key)){
+      ctx.globalAlpha=.8;
+      for(let j=53;j<300;j+=5)rect(j%2?-6:2,j,4,2.5,steel);
+    }
     ctx.restore();
   }
   paint(false);paint(true);
   const tex=new T.CanvasTexture(atlas);
-  tex.colorSpace=T.SRGBColorSpace;tex.userData.keep=true;
+  tex.colorSpace=T.SRGBColorSpace;tex.userData.keep=true;tex.anisotropy=4;
   swatches.set(key,tex);
   return tex;
 }
 
 // The rear seam is duplicated so interpolation never crosses the artwork.
-function shell(rows,n=28,sleeve=false){
+function shell(rows,n=28,sleeve=false,folds=false){
   const pos=[],uv=[],idx=[];
   for(const [j,[y,w,d]] of rows.entries()){
     const v=(y-rows[0][0])/(rows.at(-1)[0]-rows[0][0]);
     for(let i=0;i<=n;i++){
       const u=i/n,a=(u-.5)*TAU,k=pos.length/3;
-      pos.push(w*sin(a),y,d*cos(a));
+      // Slight gathering above the cuff or waistband. Fixed collar and hems
+      // keep the textile closed where it meets the solid trim.
+      const gather=folds&&v>.14&&v<.8?sin((v-.14)*PI/.66)**2:0;
+      const wave=sin((sleeve?6:10)*a+v*7),pleat=sin(v*31+2*cos(a*3));
+      const bulge=gather*(.008*wave+.006*pleat);
+      pos.push((w+bulge)*sin(a),y+gather*wave*.007,(d+bulge)*cos(a));
       if(sleeve)uv.push((2+u*424)/1024,(2+v*188)/512);
       else uv.push(u,(194+v*316)/512);
       if(i&&j)idx.push(k-n-2,k-n-1,k,k-n-2,k,k-1);
@@ -235,6 +274,16 @@ function raisedHood(head,key,atlas,{print,tube,add}){
 export function collectionOutfit({head,body,arms},spec,kit){
   const [key,base,trim]=look(spec.traits);
   const {add,box,oval,tube,print}=kit;
+  // Model in coat space and pivot the batches around real attachment points.
+  // Nested hinges let a pull tab or charm lag behind its bag or chain.
+  const parts={};
+  function hinge(parent,name,x,y,z){
+    const joint=new T.Group();
+    joint.name=name;joint.pivot=new T.Vector3(x,y,z);
+    parent.add(joint);
+    parts[name]=joint;
+    return joint;
+  }
   const atlas=typeof document==='undefined'?null:fabric(key,base,trim);
   const printed=(joint,g)=>atlas?print(joint,g,{image:atlas},.12):add(joint,g,base,.12);
   if(head&&['splice','zebra','script'].includes(key))raisedHood(head,key,atlas,kit);
@@ -243,7 +292,7 @@ export function collectionOutfit({head,body,arms},spec,kit){
   const rows=[[-.30,.001,.001],[-.30,.262,.195],[-.289,.283,.212],[-.25,.286,.216],
     [-.222,.308,.225],[-.17,.32,.236],[-.088,.321,.239],[-.03,.315,.232],
     [.065,.301,.219],[.114,.292,.198],[.165,.257,.178],[.192,.203,.151],[.23,.115,.109],[.23,.001,.001]];
-  printed(body,shell(rows,36));
+  printed(body,shell(rows,48,false,!vest));
   const seam=(pts,r,c,gloss=.14)=>tube(body,pts,r,c,gloss);
   const dot=(x,y,z,r,c)=>oval(body,x,y,z,r,r,r,c,1.48,0,10);
   function edge(y,w,d,r,c){
@@ -260,7 +309,14 @@ export function collectionOutfit({head,body,arms},spec,kit){
   edge(.171,.231,.17,hood?.043:.023,trimColor);
   if(hood){
     oval(body,0,.086,-.154,.248,.127,.133,base,.15);
-    for(const a of halves)seam([[a*.18,.141,.141],[a*.086,.129,.207],[a*.05,.021,.235]],.009,black);
+    const cords=hinge(body,'drawstrings',0,.12,.213);
+    for(const a of halves){
+      const end=a===1?-.063:-.042;
+      seam([[a*.18,.141,.141],[a*.13,.134,.184],[a*.096,.119,.213]],.009,black);
+      kit.ring(body,a*.096,.119,.213,.015,.004,steel,1.45,0,a*.34);
+      tube(cords,[[a*.096,.119,.213],[a*.098,.052,.239],[a*.116,end,.254]],.008,black,.17,7);
+      add(cords,new T.CylinderGeometry(.01,.01,.031,9).translate(a*.116,end-.01,.254),steel,1.47);
+    }
   }else if(key==='coach'){
     for(let i=0;i<15;i++)oval(body,.227*sin((i-7)*.22),.153,.174*cos((i-7)*.22),.041,.04,.044,trim,.1,0,12);
   }else if(key==='souvenir'||key==='race')edge(.162,.252,.188,.006,cream);
@@ -294,7 +350,7 @@ export function collectionOutfit({head,body,arms},spec,kit){
     [.078,.078,.078],[.097,.048,.048],[.104,.001,.001]];
   for(const [i,arm] of arms.entries()){
     const cloth=vest?spec.fur:key==='souvenir'?trim:base;
-    const g=shell(sleeves,20,true);
+    const g=shell(sleeves,24,true,!vest);
     if(vest||key==='souvenir')add(arm,g,cloth,.16);else printed(arm,g);
     if(vest)continue;
     const rib=key==='souvenir'?base:key==='race'?0x2d649f:key==='magic'?cream:key==='patch'?i?base:trim:base;
@@ -310,13 +366,36 @@ export function collectionOutfit({head,body,arms},spec,kit){
     }
   }
   const bag=spec.traits.Bag,neck=spec.traits.Necklace;
-  jewellery(body,neck,kit);
-  luggage(body,bag,kit);
+  jewellery(body,neck,kit,hinge);
+  luggage(body,bag,kit,hinge);
+  const {chain,charm,drawstrings,casework,pull}=parts;
+  const side=bag==='PHANTACi DUFFEL BAG'||bag==='GOLD FONT TOTE';
+  const rear=casework.pivot.z<-.1;
+  const tabFacing=-Math.sign(pull.pivot.z);
+  const offset=((spec.seed??0)%37)*.39;
+  // The shoulder swings once per stride, while footfall impulses happen
+  // twice. Light tags lag the heavier case and keep settling during pauses.
+  return (t,pace,phase,speech)=>{
+    const now=t+offset;
+    const sway=pace*sin(phase-.71),step=pace*sin(phase*2-1.13);
+    const idle=sin(now*2.51-.63),nod=speech*sin(now*6.25);
+    chain.rotation.x=-(.045+.033*idle+.043*step+.035*nod);
+    if(charm)charm.rotation.set(-.09-.085*step,.115*sin(now*2.8)+.21*sway,
+      .087*sin(now*2.6-.44)+.30*pace*sin(phase-1.16)+.134*nod);
+    if(drawstrings)drawstrings.rotation.set(-.057-.064*step,0,.044*idle+.129*sway);
+    casework.rotation.z=(rear?.027:.042)*idle+(side?.055:.097)*sway;
+    casework.rotation.y=.022*sin(now*2.14)+.062*pace*cos(phase-.59);
+    casework.rotation.x=side?.038*idle+.16*pace*cos(phase-.51):
+      (rear?1:-1)*(.04+.035*idle+.06*step);
+    pull.rotation.set(tabFacing*(.27+.11*idle+.16*step),.18*sin(now*3.1),
+      .21*sin(now*3.27)+.49*pace*sin(phase-1.44)+.16*nod);
+  };
 }
 
 // Interlocking links alternate in pitch, preserving changing glints as the
 // player turns. Cords and charms sit in front of the actual garment panels.
-function jewellery(body,name,{add,box,ring,tube,oval}){
+function jewellery(mount,name,{add,box,ring,tube,oval},hinge){
+  let body=hinge(mount,'chain',0,.15,.068);
   const pink=0xfa1078;
   const line=(pts,r,c,g=1.48)=>tube(body,pts,r,c,g,Math.max(6,pts.length*2));
   if(name==='HEADPHONE'){
@@ -362,6 +441,8 @@ function jewellery(body,name,{add,box,ring,tube,oval}){
   if(name==='CHAIN NECKLACE')return;
   const z=.286;
   ring(body,0,.048,.263,.017,.006,c,1.45);
+  body=hinge(body,'charm',0,.045,.267);
+  ring(body,0,.039,.277,.016,.005,c,1.49,0,PI/2);
   if(name==='BEAR NECKLACE'){
     for(const a of halves)ring(body,a*.072,.034,z,.021,.01,0x1bcd4e,.76);
     oval(body,0,-.019,z,.107,.078,.022,0x12a648,.66,.11,20);
@@ -405,13 +486,27 @@ function jewellery(body,name,{add,box,ring,tube,oval}){
 
 // Bags are anchored to the upper body. Shoulder tapes turn from the front of
 // the coat over the shoulder and meet the case on the other side.
-function luggage(body,bag,{add,box,oval,tube,ring,print}){
+function luggage(mount,bag,{add,box,oval,tube,ring,print},hinge){
+  let body=mount;
   const graphite=0x242327,umber=0x543f32;
   const strap=(pts,r,c=black)=>tube(body,pts,r,c,.22,9);
   const pad=(x,y,z,w,h,d,c,r=.018,rz=0,ry=0)=>box(body,x,y,z,w,h,d,c,r,.23,rz,0,ry);
+  function zipper(x,y,z,c=steel){
+    const sign=Math.sign(z);
+    box(body,x,y,z,.026,.025,.018,c,.006,1.41);
+    ring(body,x,y-.009,z+.012*sign,.011,.003,c,1.48,0,PI/2);
+    const tab=hinge(body,'pull',x,y-.015,z+.012*sign);
+    ring(tab,x,y-.023,z+.012*sign,.011,.004,c,1.4);
+    box(tab,x,y-.058,z+.012*sign,.024,.056,.011,0x413941,.005,.36);
+    box(tab,x,y-.081,z+.012*sign,.025,.012,.012,c,.003,1.4);
+    box(tab,x,y-.051,z+.018*sign,.006,.024,.002,c,0,.84);
+  }
   function label(text,color,w,h,x,y,z,rz=0,ry=0){
     if(typeof document==='undefined')return;
-    if(!swatches.has(text)){
+    // The gold tote and the cream shoulder patch share lettering.
+    // Loading a different visitor first must never change the ink.
+    const key=text+'@'+hex(color);
+    if(!swatches.has(key)){
       const board=document.createElement('canvas');
       board.width=256;board.height=64;
       const ctx=board.getContext('2d');
@@ -419,10 +514,10 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
       ctx.font=(text==='PHANTACi'?'italic ':'')+'900 54px Arial, sans-serif';
       ctx.fillText(text,128,53,251);
       const tex=new T.CanvasTexture(board);
-      tex.colorSpace=T.SRGBColorSpace;tex.userData.keep=true;swatches.set(text,tex);
+      tex.colorSpace=T.SRGBColorSpace;tex.userData.keep=true;swatches.set(key,tex);
     }
     const panel=new T.PlaneGeometry(w,h).rotateY(ry).rotateZ(rz).translate(x,y,z);
-    print(body,panel,{image:swatches.get(text)},.12);
+    print(body,panel,{image:swatches.get(key)},.12);
   }
   function shoulder(a,c){
     strap([[a*.227,.012,.17],[a*.236,.122,.118],[a*.245,.192,.013],[a*.218,.149,-.134],[a*.151,.067,-.237]],.037,c);
@@ -432,6 +527,8 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
   if(bag==='GIG BAG'){
     const x=-.196;
     shoulder(-1,umber);shoulder(1,umber);
+    body=hinge(mount,'casework',x,.082,-.257);
+    strap([[-.10,.126,-.245],[.021,.031,-.264],[.14,.077,-.239]],.019,umber);
     const rows=[[-.342,.018,.037],[-.329,.112,.069],[-.289,.161,.079],[-.226,.166,.079],
       [-.147,.11,.076],[-.11,.1,.074],[-.058,.127,.075],[.009,.121,.072],[.061,.063,.066],[.342,.061,.061],[.354,.049,.049],[.358,.001,.001]];
     const profile=rows.map(([y,w,d])=>[y,w,d*.65]);
@@ -439,8 +536,13 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
     for(const a of halves){
       const edge=profile.map(([y,w])=>[x+a*w*cos(.43)-y*sin(.43),y*cos(.43)+a*w*sin(.43),-.308]);
       strap(edge,.009);
+      const welt=profile.slice(1,-1).map(([y,w,d])=>[x+a*w*.73*cos(.43)-y*sin(.43),y*cos(.43)+a*w*.73*sin(.43),-.297-d*.74]);
+      strap(welt,.004,0xb4875f);
     }
     pad(-.281,.192,-.346,.044,.086,.014,black,.005,.43);
+    pad(-.10,-.20,-.348,.195,.135,.032,0x654b39,.015,.43);
+    pad(-.125,-.146,-.367,.169,.011,.01,black,.004,.43);
+    zipper(-.063,-.117,-.374,gold);
     strap([[-.309,.008,-.297],[-.366,-.02,-.297],[-.293,-.148,-.297],[-.24,-.138,-.297]],.015,graphite);
     for(const y of [-.224,-.072])pad(x+.129-y*.44,y,-.295,.025,.041,.057,gold,.006,.43);
     return;
@@ -449,10 +551,17 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
     const hiking=bag==='OUTDOOR BACKPACK',day=bag==='DAY PACK';
     const c=hiking?0x486339:day?graphite:0x906a4d,edging=hiking?0x87613b:day?black:umber;
     for(const a of halves)shoulder(a,c);
+    body=hinge(mount,'casework',0,.081,-.233);
     strap([[-.085,.11,-.284],[-.072,.192,-.283],[.072,.192,-.283],[.085,.112,-.284]],.018,edging);
     pad(0,-.066,-.311,.492,.462,.232,c,.078);
     pad(0,-.131,-.427,.34,.211,.092,c,.046);
     pad(0,-.062,-.477,.298,.017,.011,edging,.004);
+    strap([[-.151,-.087,-.472],[-.145,-.197,-.468],[0,-.223,-.468],[.145,-.197,-.468],[.151,-.087,-.472]],.005,edging);
+    zipper(.042,-.063,-.485);
+    for(const x of [-.071,.071]){
+      pad(x,-.234,-.426,.089,.031,.009,edging,.005);
+      oval(body,x,-.234,-.432,.009,.009,.006,gold,1.3,0,9);
+    }
     for(const a of halves){
       pad(a*.247,-.121,-.308,.114,.219,.163,c,.038);
       pad(a*.247,-.03,-.317,.119,.075,.167,edging,.028);
@@ -469,6 +578,7 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
   }
   if(bag==='GOLD FONT TOTE'||bag==='PHANTACi DUFFEL BAG'){
     const tote=bag==='GOLD FONT TOTE',c=tote?0x171414:graphite;
+    body=hinge(mount,'casework',-.263,.214,.045);
     for(const z of [0,.033]){
       strap([[-.275,-.115,-.218+z],[-.267,.143,-.093+z],[-.263,.227,.035+z],[-.234,.138,.169+z],[-.192,-.121,.234+z]],.018,c);
     }
@@ -476,14 +586,27 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
     // arm, leaving a channel for the hand instead of a solid block.
     pad(-.269,-.226,-.21,.258,.27,.13,c,.028,0,-.18);
     pad(-.251,-.225,.014,.095,.266,.37,c,.019);
+    // Reinforced rear pocket, visible in follow camera.
+    pad(-.275,-.239,-.28,.213,.167,.029,0x37313a,.012,0,-.18);
+    pad(-.277,-.171,-.297,.192,.014,.009,black,.004,0,-.18);
+    zipper(-.324,-.171,-.308,tote?gold:steel);
     if(tote){
       pad(-.217,-.229,.218,.237,.279,.067,0x171414,.012,0,-.21);
+      for(const a of halves){
+        const x=-.219+a*.098,z=.252+a*.021;
+        pad(x,-.232,z,.013,.246,.009,0x39302d,.003,0,-.21);
+        for(const y of [-.127,-.334])oval(body,x,y,z+.006,.006,.006,.004,gold,1.48,0,8);
+      }
+      pad(-.215,-.107,.255,.222,.014,.011,0x342d29,.004,0,-.21);
       label('PHANTACi',0xffad17,.21,.063,-.212,-.169,.258,0,-.21);
     }else{
       pad(-.192,-.198,.216,.296,.291,.127,graphite,.028,.012,-.27);
       pad(-.194,-.134,.276,.296,.172,.033,0x323135,.023,.012,-.27);
       pad(-.249,-.154,.298,.046,.152,.044,black,.021,.012,-.27);
       pad(-.128,-.161,.322,.041,.031,.014,black,.004,.012,-.27);
+      box(body,-.128,-.161,.33,.026,.018,.006,steel,.003,1.36,.012,0,-.27);
+      ring(body,-.205,-.067,.289,.018,.004,steel,1.45,0,-.27);
+      pad(-.179,-.212,.305,.253,.008,.01,0x504952,.003,0,-.27);
       label('PHANTA',cream,.163,.049,-.182,-.266,.288,.012,-.27);
     }
     return;
@@ -491,21 +614,27 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
   if(bag==='MULTIFUNCTION SHOULDER BAG'){
     strap([[-.25,.099,-.061],[-.23,.202,.048],[-.176,.121,.201],[-.051,.04,.252],[.101,-.032,.284]],.013);
     strap([[.246,.149,-.068],[.258,.07,.132],[.225,-.079,.211]],.013);
+    body=hinge(mount,'casework',.131,-.051,.268);
     pad(.142,-.174,.259,.19,.272,.087,graphite,.026,-.067,.31);
     pad(.154,-.195,.302,.16,.199,.041,black,.012,-.067,.31);
     for(let i=-3;i<4;i++)pad(.165+i*.017,-.217,.325-i*.0055,.005,.093,.004,graphite,0,-.3,.31);
     pad(.157,-.123,.322,.118,.038,.014,graphite,.008,-.07,.31);
     label('PHANTA',cream,.084,.021,.161,-.123,.331,-.07,.31);
     for(const y of [-.063,-.182])pad(.037,y,.334,.016,.065,.019,black,.004,-.93);
+    pad(.151,-.071,.305,.161,.011,.014,black,.004,-.067,.31);
+    zipper(.092,-.069,.331);
     return;
   }
   const cat=bag==='MEOW BAG',mesh=bag==='SPLICE MESH SHOULDER BAG';
   const c=cat?0xb5af88:mesh?cream:graphite;
   strap([[-.237,.064,-.129],[-.239,.205,.021],[-.206,.13,.181],[-.151,-.012,.256],[-.106,-.091,.293]],cat?.024:.016,c);
   strap([[.217,-.126,.221],[.304,-.073,.074],[.243,.026,-.146]],.018,cat?c:black);
+  body=hinge(mount,'casework',.01,-.079,.258);
   if(cat){
     pad(.043,-.209,.259,.477,.251,.128,c,.058,-.182);
     strap([[-.185,-.054,.308],[.011,-.108,.326],[.26,-.13,.305]],.01,0x837c59);
+    strap([[-.157,-.103,.323],[-.134,-.27,.317],[0,-.304,.32],[.233,-.331,.317],[.255,-.179,.316]],.004,0x877a52);
+    zipper(-.131,-.073,.329,gold);
     const x=.117,y=-.029,z=.31;
     const honey=0xff9a16,lens=0xf80caf;
     for(const a of halves){
@@ -531,6 +660,7 @@ function luggage(body,bag,{add,box,oval,tube,ring,print}){
     pad(.011,-.127,.307,.302,.114,.073,c,.026,-.256);
     for(const y of [-.03,-.068])strap([[-.196,y+.044,.312],[-.03,y-.013,.327],[.163,y-.049,.323]],.006,mesh?gold:black);
     ring(body,-.145,.004,.324,.022,.005,mesh?gold:steel,1.4);
+    zipper(.143,-.08,.338,mesh?gold:steel);
     label(mesh?'TMRL19FW':'PHANTACi',mesh?0x0879da:cream,.205,.046,.01,-.133,.345,-.256);
   }
 }

@@ -8,7 +8,7 @@ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 // Each visitor has their own run of bays. Leave the centre of each print
 // free for the player, and use the same frame centres after every rehang.
-function itineraries(frames,count){
+function itineraries(frames,count,full){
   const {slots}=planWall(count);
   function side(i,offset,depth){
     const {point,normal}=frames[i];
@@ -19,6 +19,33 @@ function itineraries(frames,count){
     const score=p=>Math.hypot(p.x-sign*3.3,p.y-2.1);
     const tile=slots.reduce((a,b)=>score(a)<score(b)?a:b);
     return {frame:'wall',point:{x:tile.x,y:tile.y,z:9.78},x:sign*3.94,z:6.07};
+  }
+  if(full){
+    // Four close readers, three longer views and one rear-wall visitor
+    // on each side. Stagger the stops across lanes and keep the aisle open.
+    function half(right){
+      const sign=right?1:-1,base=right?6:0;
+      const read=(i,z,x)=>side(base+i,z-frames[base+i].point.z,Math.abs(frames[base+i].point.x)-x);
+      function tile(x,target,y,z){
+        const score=p=>Math.hypot(p.x-target*sign,p.y-y);
+        const work=slots.reduce((a,b)=>score(a)<score(b)?a:b);
+        return {frame:'wall',point:{x:work.x,y:work.y,z:9.78},x:x*sign,z};
+      }
+      return [
+        [read(4,-5.12,4.85),read(5,-7.22,5.14)],
+        [read(3,-.96,5.12),read(3,-3.26,4.94)],
+        [read(2,1.01,5.07),read(1,3.55,4.81)],
+        [read(0,7.38,5.12),read(1,5.35,4.92)],
+        [read(5,-6.96,2.51),read(4,-3.59,2.16),read(5,-6.38,2.9),read(3,-3.44,2.39)],
+        [read(2,1.48,2.95),read(3,-1.64,2.32),read(2,1.61,2.26),read(3,-1.71,2.83)],
+        [read(1,3.42,2.54),tile(2.79,3.52,3.6,5.69),read(2,3.56,2.32),read(0,5.78,2.86)],
+        [tile(3.34,3.6,2.7,8.1),tile(2.33,1.6,2.35,8.46)]
+      ];
+    }
+    const l=half(false),r=half(true);
+    // Keep the five swappable actors in their familiar opening positions.
+    return [l[0],l[1],l[3],r[0],r[2],l[2],r[1],r[3],
+      l[4],r[4],l[5],r[5],l[6],r[6],l[7],r[7]];
   }
   return [
     [side(4,-.62,1.85),side(5,.37,2.02)],
@@ -73,21 +100,80 @@ function avoid(p,prev,player,dt,person){
   salonConstrain(p,.5);
 }
 
-export function makeVisitorRoutes(frames,printCount=90){
-  const paths=itineraries(frames,printCount);
-  const delays=[9.45,3.45,12.45,6.45,.45],period=15;
-  const people=paths.map(()=>({visit:{}}));
+// A passing player can push two readers into the same space. Resolve
+// neighbours together after steering. Never displace a real player.
+function clearSpace(people,user,friends,dt){
+  function separate(a,b,space,movable){
+    const dx=a.x-b.x,dz=a.z-b.z;
+    if(dx*dx+dz*dz>=space*space)return false;
+    const d=Math.hypot(dx,dz),shift=(space-d)*(movable ? .5 : 1);
+    const x=d?dx/d:-Math.sign(a.x)||1,z=d?dz/d:0;
+    a.x+=x*shift;a.z+=z*shift;
+    if(movable){b.x-=x*shift;b.z-=z*shift}
+    else{
+      // When the player closes the gap to a wall, sidestep along it.
+      const tx=a.x,tz=a.z;
+      salonConstrain(a,.5);
+      if(a.x!==tx||a.z!==tz){
+        const along=a.x!==tx?'z':'x',across=along==='x'?'z':'x';
+        const reach=Math.sqrt(Math.max(0,space*space-(a[across]-b[across])**2));
+        const side=Math.sign(a[along]-b[along])||1;
+        a[along]=b[along]+side*reach;
+        salonConstrain(a,.5);
+        if(gap(a,b)<space-.001)a[along]=b[along]-side*reach;
+      }
+    }
+    return true;
+  }
+  for(let pass=0;pass<8;pass++){
+    let changed=false;
+    for(let i=0;i<people.length;i++){
+      const a=people[i].actor.root.position;
+      for(let j=0;j<i;j++){
+        if(separate(a,people[j].actor.root.position,1.28,true))changed=true;
+      }
+      for(const friend of friends)if(separate(a,friend,1.12,false))changed=true;
+      if(separate(a,user,1.12,false))changed=true;
+      salonConstrain(a,.5);
+    }
+    if(!changed)break;
+  }
+  for(const {actor,visit,before} of people){
+    // A later neighbour can move this reader on the last solver pass.
+    salonConstrain(actor.root.position,.5);
+    const d=gap(actor.root.position,before);
+    actor.speed=dt&&d>1e-6?Math.min(2.4,d/dt):0;
+    if(actor.speed)visit.phase='walk';
+  }
+}
+
+export function makeVisitorRoutes(frames,printCount=90,full=false){
+  const paths=itineraries(frames,printCount,full);
+  // Several guests are already in motion when the visitor walks in.
+  const delays=full?[4.2,.7,1.85,5.65,2.56,3.12,-1.91,4.73,-1.25,1.06,3.95,-2.6,-1.8,5,-.35,2.12]
+    :[9.45,3.45,12.45,6.45,.45];
+  const people=paths.map(()=>({visit:{},before:{}}));
   let time=0,previousPlayer;
-  function update(dt,actors,player,initial){
+  function update(dt,actors,player,initial,friends=[]){
     const user=actors[player].root.position;
     for(let k=0;k<paths.length;k++){
       const {id,visit}=people[k],actor=actors[id],{position:p,rotation}=actor.root;
+      if(full){
+        people[k].actor=actor;
+        people[k].before.x=p.x;people[k].before.z=p.z;
+      }
+      const period=full?8.25+((k*7)%11)*.273:15;
       const route=paths[k],leg=Math.max(0,Math.floor((time-delays[k])/period));
       const from=route[leg%route.length],to=route[(leg+1)%route.length];
       const age=time-delays[k]-period*leg,t=age-pivot+overlap;
-      const duration=gap(from,to)/(1.35+.04*(k%3))+ramp;
+      const pace=full ? .98+.055*((k*3)%7):1.35+.04*(k%3);
+      const duration=gap(from,to)/pace+ramp;
       const u=progress(t,duration),leave=ease(age/pivot),arrive=ease((t-duration+overlap)/pivot);
       const next={x:from.x+(to.x-from.x)*u,z:from.z+(to.z-from.z)*u};
+      if(full){
+        // A soft arc on each crossing gives the viewer a changing angle.
+        next.x+=Math.sign(next.x)*.15*Math.sin(Math.PI*u)*(k%2?1:-1);
+      }
       if(!initial)avoid(next,p,user,dt,people[k]);
       const distance=gap(p,next);
       actor.speed=dt&&distance>1e-8?Math.min(1.82,distance/dt):0;
@@ -102,10 +188,17 @@ export function makeVisitorRoutes(frames,printCount=90){
       visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,gap(p,stop.point));
       visit.lookX=.075*attention*Math.sin(1.25*time+2.4*k);
       visit.lookY=clamp(.78*visit.tilt,-.2,.34);
+      if(full){
+        const scan=Math.sin(.93*time+4.1*k);
+        visit.lookX+=.14*attention*scan;
+        visit.tilt+=.048*attention*Math.cos(1.38*time+2*k);
+      }
       actor.visit=visit;
     }
+    if(full&&(dt||initial))clearSpace(people,user,friends,dt);
   }
   return {
+    count:paths.length,
     place(actors,player){
       // switchTo exchanges roots. Give the former player precisely the
       // route of their replacement, preserving the other four visitors.
@@ -118,9 +211,9 @@ export function makeVisitorRoutes(frames,printCount=90){
       actors[player].visit=null;
       update(0,actors,player,initial);
     },
-    step(dt,actors,player){
+    step(dt,actors,player,friends){
       time+=dt;
-      update(dt,actors,player,false);
+      update(dt,actors,player,false,friends);
     }
   };
 }

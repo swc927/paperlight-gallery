@@ -55,3 +55,18 @@ test('Articulated collector has two separate star inserts and a carried object t
   assert.equal(actor.root.parent,null);
   assert.equal(disposed.size,new Set(meshes.map(m=>m.geometry)).size);
 });
+
+test('Show off lifts the tool, then returns to the unmodified idle motion',()=>{
+  const a=makeBear(entry(sample)),b=makeBear(entry(sample));
+  const difference=()=>{
+    const wrist=g=>g.root.getObjectByName('grip').getWorldPosition(new Vector3());
+    return wrist(a).distanceTo(wrist(b));
+  };
+  a.flourish(0);
+  for(let i=0;i<=120;i++){
+    a.update(i/60);b.update(i/60);
+    if(i===51)assert.ok(difference()>.05);
+  }
+  assert.ok(difference()<1e-6);
+  a.dispose();b.dispose();
+});
