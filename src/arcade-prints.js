@@ -190,7 +190,7 @@ async function paint(source,c,x,y,size){
 }
 
 export async function hangArcade(scene,{items}){
-  const clock={value:0},cell=200,columns=10,detail=new T.PlaneGeometry(face,face);
+  const clock={value:0},cell=200,columns=items.length>200?12:10,detail=new T.PlaneGeometry(face,face);
   const prints=canvas(columns*cell,Math.ceil(items.length/columns)*cell);
   const plaques=canvas(5*360,Math.ceil(items.length/5)*64);
   const planes=[],labels=[];

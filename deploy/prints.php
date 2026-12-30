@@ -12,7 +12,7 @@ umask(0077);
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: private, no-store');
-header("Content-Security-Policy: default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self' wss://ethereum-rpc.publicnode.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 const ITEM = 'https://opensea.io/item/ethereum/0x67d9417c9c3c250f61a83c7e8658dac487b56b09/';
 const NUMBER = '/^(?:0|[1-9][0-9]{0,3}|10000)$/D';
 
@@ -86,10 +86,10 @@ function photoSnapshot(): array {
                 is_int($size) && $size>0 && $size<=5656))) throw new RuntimeException();
         $arrivals[$id] = $row;
     }
-    return [$revision,$allowed,$arrivals];
+    return [$revision,$allowed,$arrivals,(int)($snapshot['block'] ?? 0)];
 }
 
-// Only the scheduled task can add files. Recheck the current snapshot on every
+// Only the verified collector service can add files. Recheck the current snapshot on every
 // request, including direct image URLs retained by a visitor after a sale.
 function arrivalPhoto(array $arrivals): void {
     $id = $_GET['photo'];
@@ -144,8 +144,9 @@ if (!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)) rejectLookup(405,
 $available = true;
 $prints = [];
 $arrivals = [];
+$block = 0;
 try {
-    [$revision,$allowed,$arrivals] = photoSnapshot();
+    [$revision,$allowed,$arrivals,$block] = photoSnapshot();
     if (isset($_GET['photo'])) arrivalPhoto($arrivals);
     // Preserve the collector's newest-first order and original numeric IDs.
     $prints = $arrivals;
@@ -217,7 +218,8 @@ footer{margin:36px auto 0;border-top:1px solid #bf9d83;padding-top:18px;font-siz
 @media(max-width:365px){form .row{display:grid;grid-template-columns:1fr}.top a,nav a{font-size:12px}}
 </style>
 <script defer src="/prints.js"></script>
-</head><body>
+<script defer src="/transfer-events.js"></script>
+</head><body data-block="<?=$block?>">
 <header><div class="top"><span class="brand">Paperlight</span><a href="/">Enter 3D gallery →</a></div></header>
 <main>
 <small>PhantaBear &nbsp; · &nbsp; Photo collection</small>
@@ -244,7 +246,7 @@ footer{margin:36px auto 0;border-top:1px solid #bf9d83;padding-top:18px;font-siz
 <?php endif; ?>
 <section id="collection">
 <div class="row"><h2>On display</h2><span><?=count($prints)?> prints</span></div>
-<p>New arrivals appear first after the hourly ownership check. Choose a number to view it on OpenSea.</p>
+<p>New arrivals appear first after Ethereum confirms the transfer. Choose a number to view it on OpenSea.</p>
 <?php if (!$available): ?><p>The collection is updating. Try again in a moment.</p><?php endif; ?>
 <div class="grid">
 <?php foreach($selection as $id=>$image): ?>

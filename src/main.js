@@ -7,7 +7,7 @@ import {makeBear} from './bear-rig.js';
 import {addGuestButton,openGuest} from './guest.js';
 import {makeVisit} from './friends.js';
 import {friendActors} from './friend-actors.js';
-import {originalSlots,fitsSalons} from './edition.js';
+import {originalSlots,fitsSalons,volume} from './edition.js';
 import {companions,party,assign} from './companions.js';
 import {makeAlbum,paw} from './bear-album.js';
 import {chats as artistChats,reactions,scenes} from './script.js';
@@ -30,7 +30,7 @@ import {makeSalon} from './salon.js';
 import {furnishSalons} from './arcade-lounge.js';
 import {makeArcade} from './arcade-room.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
-import {arcadeConstrain,arcadeBoom,arcadeSight,arcadePath,salons,arcadeWidth,arcadeLength,bayFor,bayEntry,bays} from './arcade-plan.js';
+import {arcadeConstrain,arcadeBoom,arcadeSight,arcadePath,salons,arcadeWidth,arcadeLength,bayFor,bayEntry,bays,mapOrder,hangingCount} from './arcade-plan.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
 import {printCount,printNumbers,printImage,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,fillArcade,printTitle,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
@@ -91,7 +91,7 @@ function showAccessory(){
   gesture=(gesture+1)%256;
 }
 const fullHouse=fitsSalons(printNumbers.length)&&bears.every(b=>b.traits);
-const audience=fullHouse?makeAudience(bears.length):null;
+const audience=fullHouse?makeAudience(bears.length,hangingCount):null;
 const gallerySeat=()=>wing===ARCADE?0:player;
 const galleryCast=()=>wing===ARCADE?[actors[player],...patrons.guests]:patrons?actors.concat(patrons.guests):actors;
 function musicState(){
@@ -321,7 +321,7 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
-    (fullHouse?'<b>Lightboxes</b><span>Press L to see all '+printCount+' works. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
+    (fullHouse?'<b>Lightboxes</b><span>Press L to see all '+hangingCount+' lightboxes. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
     '<b>Music</b><span>Select a recording or the three-piece piano playlist. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
@@ -375,7 +375,7 @@ function updateBay(){
 async function enterArcade(index=0,print=-1){
   if(!fullHouse)return;
   if(!arcade){
-    openPanel('building','<div class="panel"><div class="caps">Nine salons · '+printCount+' lightboxes</div><h2>Lighting all '+printCount+' prints…</h2></div>');
+    openPanel('building','<div class="panel"><div class="caps">'+bays+' salons · '+hangingCount+' lightboxes</div><h2>Lighting the gallery…</h2></div>');
     await frame();
     try{
       const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
@@ -439,14 +439,19 @@ async function turnPage(delta){
 }
 function salonMap(){
   // North is up, matching the view on arrival. Names match the door signs.
-  const tiles=[6,7,8,5,4,3,0,1,2].map(i=>{
+  const tiles=mapOrder.map(i=>{
     const {color,name,first,count}=salons[i];
     return `<button data-cmd="salon-${i}" aria-current="${i===bay}" style="--ink:#${color.toString(16).padStart(6,'0')}">
-      <span>0${i+1}</span><strong>${name}</strong><small>${i===bay?'You are here':(first+1)+' – '+(first+count)}</small></button>`;
+      <span>${String(i+1).padStart(2,'0')}</span><strong>${name}</strong><small>${i===bay?'You are here':(first+1)+' – '+(first+count)}</small></button>`;
   }).join('');
+  const {ids,current,pages,start}=volume;
+  // New volumes open independently, so a visitor can keep a Friends session.
+  const link=(i,title)=>i>0&&i<=pages?`<a href="?volume=${i}#lightboxes" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:'';
+  const volumes=pages>1?`<nav class="volumeList">${link(current-1,'Previous')}<span>Volume ${current} / ${pages}</span>${link(current+1,'Next')}</nav>`:'';
+  const newWorks=ids.length?`<button class="seeArrival" data-cmd="collect-${printCount}">View ${start?'arrivals':'new arrivals'} · #${ids[0]}${ids.length>1?' + '+(ids.length-1):''}</button>`:'';
   openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
-    '<div class="caps">'+printCount+' lightboxes · 9 rooms</div><h2>Choose a salon</h2>'+
-    '<div class="salonGrid">'+tiles+'</div></section>');
+    '<div class="caps">'+hangingCount+' lightboxes · '+bays+' rooms</div><h2>Choose a salon</h2>'+
+    volumes+newWorks+'<div class="salonGrid">'+tiles+'</div></section>');
 }
 function trip(cmd){
   if(mode||emerge)return;
@@ -800,7 +805,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='locate')return toFrame();
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
   if(cmd==='magnify')return openPanel('printZoom',closeButton+zoomPrint());
-  if(cmd.startsWith('collect-'))return inspect(Number(cmd.slice(8)));
+  if(cmd.startsWith('collect-'))return inspect(Number(cmd.slice(8)),mode==='salonMap');
   if(cmd==='older'||cmd==='newer')return inspect(offsetPrint(cmd==='older'?-1:1));
   if(cmd==='home'||cmd==='lobby')return home();
   if(cmd.startsWith('warp')||cmd==='tour')return travel(cmd==='tour'?0:+cmd.at(-1));
@@ -829,7 +834,7 @@ const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.pos
 function schedule(reset=false) {
   if(inTribute()){
     plan=[];currentLine='';sound.stop();
-    if(!visitors||(reset&&wing!==ARCADE))visitors=wing===ARCADE?makeArcadeRoutes(room.frames):makeVisitorRoutes(room.frames,printCount,fullHouse);
+    if(!visitors||(reset&&wing!==ARCADE))visitors=wing===ARCADE?makeArcadeRoutes(room.frames,bears.length):makeVisitorRoutes(room.frames,printCount,fullHouse);
     if(fullHouse){
       patrons??=galleryGuests(scene,studio,bears,actors[player].shadow,visitors.count-(wing===ARCADE?0:5),audience,wing===ARCADE);
       patrons.reserve(members,visit?.rows??[]);

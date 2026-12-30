@@ -1,4 +1,5 @@
 import {linkRoom,readCode} from './friend-link.js';
+import {volume} from './edition.js';
 import {capacity} from './visit-state.js';
 import {salons,bayFor} from './arcade-plan.js';
 import {halls} from './plan.js';
@@ -9,7 +10,7 @@ const where=({wing:w,x,z})=>w===7?'Lightboxes · '+salons[bayFor({x,z})].name:w=
 const displayCode=s=>s.match(/.{4}/g).join(' ');
 const fromLink=()=>location.hash.startsWith('#room=')?readCode(location.hash):'';
 const shareURL=code=>(location.protocol==='file:'?'https://swc927.github.io/paperlight-gallery/':
-  location.origin+location.pathname)+'#room='+code;
+  location.origin+location.pathname)+(volume.current>1?'?volume='+volume.current:'')+'#room='+code;
 
 export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,update,finish,meet,album}){
   let link=null,rows=[],self='',notice='',signature='',pending=-1,claimTimer;

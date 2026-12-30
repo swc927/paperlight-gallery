@@ -34,10 +34,10 @@ test('A single roster keeps the theatre, all salons and every playable choice di
   }
 });
 
-test('Smaller collections reserve six distinct players before assigning spectators',()=>{
-  for(let count=72;count<=108;count++){
+test('All supported collections reserve six distinct players before assigning spectators',()=>{
+  for(let count=72;count<=180;count++){
     const select=makeAudience(count),{readersPerRoom,salons}=planSalons(count);
-    assert.equal(readersPerRoom,Math.min(8,Math.floor((count-17)/9)));
+    assert.equal(readersPerRoom,Math.min(8,Math.floor((count-17)/salons.length)));
     const cast=[count-1,0,1,2,3,4],online=cast.map(bear=>({bear}));
     for(const friends of [[],online]){
       const hall=select(cast,friends,true),theatre=select(cast,friends,false);

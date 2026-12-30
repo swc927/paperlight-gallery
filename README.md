@@ -10,7 +10,7 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Only a shared Friends session needs its creator's browser to stay open. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-Start in **Sakura Court**, the first of nine connected salons with up to 93 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 93** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
+Start in **Sakura Court**, the first of nine or more connected salons with room for new arrivals. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 93** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -28,11 +28,11 @@ Guest prints stay separate from the playable collection. Only phantabear.com and
 
 ## Collection updates
 
-Hostinger checks every PhantaBear in the collection once an hour at a finalized Ethereum block. The collector's Mac can be off. A confirmed purchase or incoming transfer automatically appears at the top of the [photo gallery](https://phantabear.com/prints.php). No ZIP, login, connected wallet or new deployment is needed. Open **Bears → Photo gallery** or search for an exact number in **Bears**. The original PNG opens from the new photo. The number opens the corresponding OpenSea item.
+Open the [photo gallery](https://phantabear.com/prints.php) or **Bears → Photo gallery**. A visit checks for transfers since the last confirmed block. While the page is open it subscribes to [Ethereum log events](https://geth.ethereum.org/docs/interacting-with-geth/rpc/pubsub) through PublicNode. The browser sends a visit signal or a transaction hash. The subscription identifies the collection contract and never contains the collector account. The service sees the visitor's network connection. No wallet prompt, recurring ownership job or Mac is needed.
 
-Transfers out disappear after a successful check. A listing alone does not change ownership. If the original cannot be verified, the number links to OpenSea while the server retries the photo. A failed ownership check keeps the last complete snapshot. Larger batches can take several checks. Refresh a visit to read the latest list.
+OpenSea buys, sales and direct transfers all produce ERC-721 transfer events. Listings alone leave the gallery unchanged. The server verifies the transaction, waits for Ethereum finality and checks the full owner inventory before changing a display. A later visit replays missed transfers, including when all tabs were closed. Choose **Collection updated · Reload** to accept a change without interrupting a walk. The optional externally signed webhook needs a separately connected provider to receive events when there are no visitors. See [event setup](PROJECT_HANDOVER.md#123-transfer-events-and-gallery-expansion).
 
-Photo arrivals are separate from the supplied 3D portraits, companions and VVIP exhibitions. The playable roster still hides sold bears and restores returning approved ones. A new playable adaptation needs artwork supplied by the collector. Existing offline files and the optional local ZIP archive stay independent. See [hosting and recovery](PROJECT_HANDOVER.md#122-automatic-collector-photos).
+New arrivals appear first in photos. If a PNG is temporarily unavailable the number still links to OpenSea, and a later visit retries it. In the 3D gallery, choose **Map → View new arrivals**. Each new number has an engraved lightbox with **View photo** and **View on OpenSea**. New in-game portraits or playable replicas require supplied artwork. A returning approved bear gets its original character back. Guest exhibitions remain independent.
 
 ## Walk with friends
 
@@ -108,7 +108,7 @@ The public display is a reviewed selection of 93 prints with numbers and traits.
 
 These OpenSea links do not request wallet access. Any NFT sale happens on OpenSea. The optional VVIP payment is for display space only. Only the external page needs internet access in the offline edition.
 
-## The nine lightbox salons
+## The lightbox salons
 
 1. Open **[93 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. With all 93 works visible, the last three salons have eleven prints each. The others have ten. Use **Map** for the current ranges after collection changes.
 2. Choose **Map** to travel directly to any salon. The arrows and **[** or **]** follow the numbered route. **Entrance** returns to the start of your current room. **Theatre** returns to the stage.
@@ -116,13 +116,15 @@ These OpenSea links do not request wallet access. Any NFT sale happens on OpenSe
 4. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
 5. Choose **Find lightbox** from the theatre or **See in room** in the salons to visit that print. Tap the picture to enlarge it. The Friends roster names the salon each friend is visiting.
 
+The original 93 displays fit in nine rooms. Displays 109 and 145 open additional rows of three rooms each. The first expansion adds Amber Court, Crane Studio and Jade Pavilion. The next adds Pearl Garden, Maple Hall and Dusk Library. After 180 displays with the original cast, **Map → Next** opens another volume with the supplied cast and the next group of arrivals. The following map describes the original hanging.
+
 | West | Centre | East |
 | --- | --- | --- |
 | 07 Tea Room · 61–71 | 08 Blue Atelier · 72–82 | 09 Moon Garden · 83–93 |
 | 06 Clay Studio · 51–60 | 05 Lotus Garden · 41–50 | 04 Reading Room · 31–40 |
 | 01 Sakura Court · 1–10 | 02 Ink Studio · 11–20 | 03 Sunroom · 21–30 |
 
-These ranges are catalogue positions. The collection numbers on the plaques stay unchanged. Each salon has eight distinct PhantaBear visitors. Their 72 identities are separate from the theatre audience and from active players. If you pick a viewer’s bear, another available bear takes its place. Friends share the same set of visitors in each room. Each browser animates their walks locally.
+These ranges are catalogue positions. The collection numbers on the plaques stay unchanged. In the original 93-display layout each salon has eight distinct visitors. Larger halls distribute them across more rooms. Their 72 identities are separate from the theatre audience and from active players. If you pick a viewer’s bear, another available bear takes its place. Friends share the same set of visitors in each room. Each browser animates their walks locally.
 
 ## Lightboxes and glass
 
@@ -133,7 +135,7 @@ Each side print sits in a deep brass and green enamel frame with an illuminated 
 The public and standard offline galleries share a 5 minute 33 second solo piano programme made with OpenAI Sound. **Morning Light** (1:24) opens with a soft upright piano, **A Table by the Window** (2:01) adds a light jazz feel and **Blue Hour** (2:08) closes with a slower, reflective melody. The three pieces repeat in order. Opening a print briefly lowers the music for the spoken effect.
 
 1. If the browser waits for a gesture, tap the gallery or press **Music → Play**. Open **Music** or press **U** to select a title, change tracks with the arrows, pause, seek or adjust volume. Close the panel to walk.
-2. Music continues through the light show and all nine salons. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
+2. Music continues through the light show and all the salons. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
 3. **Add your song** opens a local file and loops that recording. Use the title menu to switch between it and the piano playlist. **Change song** checks a replacement before discarding the previous song.
 4. A personal recording stays in this tab unless you select **Keep a copy in this browser**. A saved recording takes priority on the next visit. Clear the checkbox to forget the saved copy while listening. **Remove** clears the personal recording and returns to the offline soundtrack if present, otherwise the first piano piece. Your original file stays on your device. Nothing you choose is uploaded or added to the HTML.
 

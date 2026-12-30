@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // Photo gallery only. This job never adds downloaded data to a game build,
 // the guest source whitelist, a wallet operation or a Git repository.
-if (PHP_SAPI !== 'cli') {
+if (PHP_SAPI !== 'cli' && !defined('PAPERLIGHT_EVENT')) {
     http_response_code(404);
     exit;
 }

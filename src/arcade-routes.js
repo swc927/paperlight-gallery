@@ -140,8 +140,8 @@ function move(group,actors,time,dt,initial){
   }
 }
 
-export function makeArcadeRoutes(frames=placements){
-  const perRoom=readersFor(frames.length);
+export function makeArcadeRoutes(frames=placements,cast=frames.length){
+  const perRoom=readersFor(frames.length,cast);
   const groups=salons.map(room=>tour(room,frames,perRoom));
   const readers=groups.flatMap(group=>group.people);
   let previousPlayer,time=0;

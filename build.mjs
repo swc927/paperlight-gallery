@@ -25,7 +25,7 @@ const piano=['Morning Light','A Table by the Window','Blue Hour'].map(title=>({
 }));
 const cues=JSON.parse(text('voice/timing.json'));
 const template=text('src/index.html');
-const doc=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/boot.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+const doc=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/boot.js')+'\n;'+text('deploy/transfer-events.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('PRINT_VOICE',()=>url('voice/print.wav','audio/wav'))
 .replace('PIANO_DATA',()=>JSON.stringify(piano))

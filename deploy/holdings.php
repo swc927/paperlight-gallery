@@ -1,5 +1,5 @@
 <?php
-// Only the hourly CLI job contacts Ethereum. Browsers read an atomic, public-only snapshot.
+// Read-only GET. The separate transfer hook and manual CLI share a snapshot lock.
 ini_set('display_errors', '0');
 const PRINT_HASH = '5e836d2e6f0d2f9eea719ffda30830819bac4eb886ae21c951764d22e97fb63c';
 // The preceding public snapshot remains readable while the new HTML is staged.
@@ -46,7 +46,7 @@ function readCache(): array {
     return $data;
 }
 
-if (PHP_SAPI !== 'cli') {
+if (PHP_SAPI !== 'cli' && !defined('PAPERLIGHT_EVENT')) {
     header('Access-Control-Allow-Origin: https://swc927.github.io');
     header('Cache-Control: no-store');
     header('Content-Type: application/json');
@@ -132,7 +132,7 @@ function owned(array $ids, string $block, string $digest, ?string &$matched = nu
     return $visible;
 }
 
-function refresh(string $digest, ?string $candidate = null): void {
+function refresh(string $digest, ?string $candidate = null, int $minimum = 0): void {
     ensure(preg_match('/^[0-9a-f]{64}$/D', $digest));
     $ids = approvedIds($candidate);
     $last = is_file(CACHE_FILE) ? readCache() : null;
@@ -141,7 +141,7 @@ function refresh(string $digest, ?string $candidate = null): void {
     foreach ([$head->number, $head->timestamp] as $word) ensure(preg_match('/^0x[1-9a-f][0-9a-f]{0,13}$/D', $word));
     $block = hexdec($head->number);
     $age = time() - hexdec($head->timestamp);
-    ensure($age >= -60 && $age <= 3600 && $block >= ($last['block'] ?? 0));
+    ensure($age >= -60 && $age <= 3600 && $block >= $minimum && $block >= ($last['block'] ?? 0));
     $directory = dirname(__DIR__) . '/.collector-photos';
     $account = collectorAddress($directory, $ids, $head->number, $digest);
     $all = discoverHoldings($account, $head->number, $digest);
@@ -160,7 +160,11 @@ function refresh(string $digest, ?string $candidate = null): void {
     if ($removed) ensure(owned($removed, $head->number, $digest) === []);
     if ($added) ensure(owned($added, $head->number, $digest) === $added);
     $photos = photoArrivals($directory, $outside, $prior,
-        static fn(string $id) => \PaperlightGuest\GuestArt::original($id, true), intdiv(time(), 3600));
+        static fn(string $id) => \PaperlightGuest\GuestArt::original($id, true), intdiv($block, 32));
+    // Avoid interrupting visitors if a delayed notice, reorg or recovery
+    // check produces the same roster and the same photo records.
+    if (defined('PAPERLIGHT_EVENT') && $last && $last['revision'] === substr(PRINT_HASH, 0, 16) &&
+        $last['visible'] === $visible && $prior === $photos) return;
     $json = json_encode(['revision' => substr(PRINT_HASH, 0, 16), 'block' => $block,
         'checked' => time(), 'visible' => $visible, 'arrivals' => $photos], JSON_THROW_ON_ERROR);
     $tmp = tempnam(__DIR__, '.exhibit-');
@@ -170,13 +174,13 @@ function refresh(string $digest, ?string $candidate = null): void {
     } finally {
         if (is_file($tmp)) unlink($tmp);
     }
-    echo 'Finalized block ', $block, ' | Held ', count($all), ' | Playable ', count($visible),
+    if (PHP_SAPI === 'cli') echo 'Finalized block ', $block, ' | Held ', count($all), ' | Playable ', count($visible),
         ' | Additional photos ', count(array_filter(array_column($photos, 'sha256'))),
         ' of ', count($outside), PHP_EOL;
 }
 
 // The CLI updater uses the same owner checks on a reviewed collection change.
-if (defined('PAPERLIGHT_SYNC')) return;
+if (defined('PAPERLIGHT_SYNC') || defined('PAPERLIGHT_EVENT')) return;
 
 try {
     $lock = fopen(__FILE__, 'r');

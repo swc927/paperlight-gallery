@@ -1,6 +1,6 @@
 {
   "name": "paperlight-gallery",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "description": "A walkable anime portrait exhibition by the bay",
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -18,6 +18,7 @@
     "guest": "php test/guest-chain.php && php test/guest-art.php && php test/guest-store.php && node test/guest-checkout.mjs",
     "friends": "node test/friends.mjs",
     "arrivals": "php test/inventory.php && php test/collector-photos.php && node test/photo-arrivals.mjs",
+    "events": "php test/transfer-proof.php && php test/transfer-hook.php && node --test test/transfer-events.test.js",
     "photos": "node test/photos.mjs"
   },
   "type": "module",

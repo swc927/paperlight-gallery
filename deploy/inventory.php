@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-// Included by the scheduled holdings check, never by a browser request.
-if (PHP_SAPI !== 'cli') {
+// Included by the verified transfer handler or a manual rebuild only.
+if (PHP_SAPI !== 'cli' && !defined('PAPERLIGHT_EVENT')) {
     http_response_code(404);
     exit;
 }

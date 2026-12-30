@@ -1,13 +1,12 @@
-// Nine connected salons. Architecture uses the same octagonal wall planes
+// Connected salons. Architecture uses the same octagonal wall planes
 // as the collection and walking routes. Positive local Z faces into a room.
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
-import {salons} from './arcade-plan.js';
+import {salons,arcadeWidth,arcadeLength} from './arcade-plan.js';
 
 const {PI,cos,sin}=Math,half=PI/2,tau=2*PI,sides=[-1,1];
 const oak=0xcf935d,walnut=0x824b2f,brass=0xe5ae62,opal=0xfff6cf;
 const num=n=>String(n).padStart(2,'0');
-const center=salons[4];
 
 function paint(w,h,draw){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -46,7 +45,7 @@ function seed(s){
 
 function floor(scene){
   const base=Reflector.ReflectorShader;
-  const mirror=new Reflector(new T.PlaneGeometry(66,66),{
+  const mirror=new Reflector(new T.PlaneGeometry(arcadeWidth*2,arcadeLength),{
     textureWidth:720,textureHeight:408,multisample:0,clipBias:.001,
     shader:{...base,uniforms:{...base.uniforms,stone:{value:null},live:{value:true}},
       vertexShader:`uniform mat4 textureMatrix;
@@ -54,7 +53,7 @@ function floor(scene){
         varying vec2 st;
         varying vec4 ray;
         void main(){
-          st=uv*vec2(3.);
+          st=uv*vec2(3.,${arcadeLength/22}.);
           world=(modelMatrix*vec4(position,1.)).xyz;
           ray=textureMatrix*vec4(position,1.);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -81,7 +80,7 @@ function floor(scene){
           #include <colorspace_fragment>
         }`}
   });
-  mirror.rotation.x=-half;mirror.position.set(center.x,0,center.z);scene.add(mirror);
+  mirror.rotation.x=-half;mirror.position.set(0,0,-arcadeLength/2);scene.add(mirror);
   const u=mirror.material.uniforms;u.stone.value=parquet();
   const render=mirror.onBeforeRender;
   mirror.onBeforeRender=function(...args){if(u.live.value)render.apply(this,args)};
@@ -302,7 +301,8 @@ function fittings(scene){
 }
 
 function wayfinding(scene){
-  const map=paint(1024,1536,(c,w)=>{
+  const height=168*salons.length;
+  const map=paint(1024,height,(c,w)=>{
     for(const {i,name,color} of salons){
       c.save();c.translate(0,168*i);
       fill(c,'#44352d',0,0,w,168);
@@ -325,7 +325,7 @@ function wayfinding(scene){
     for(const j of [0,1])for(const k of [0,1]){
       const u=(k-.5)*4.38;
       verts.push(x+u*nz+.206*nx,5.32+j*.705,z-u*nx+.206*nz);
-      uv.push(k,1-(neighbor*168+4+(1-j)*160)/1536);
+      uv.push(k,1-(neighbor*168+4+(1-j)*160)/height);
     }
     ix.push(n,n+1,n+2,n+2,n+1,n+3);
   }
@@ -487,8 +487,8 @@ function ceilings(kit){
     loop(opal,x,8.2,z,4.56,4.56,3,0,0,half);
     const y=5.85+.16*(i%3),radius=3.1+.19*(i%3),n=12+4*(i%3);
     // Round lanterns, elongated drops and paired pearls alternate across
-    // the three rows. The inner ring hangs just above the tree canopy.
-    const row=Math.floor(i/3);
+    // successive rows. The inner ring hangs just above the tree canopy.
+    const row=Math.floor(i/3)%3;
     for(const [r,level] of [[radius,y],[radius-.67,y+.59]]){
       hoop(brass,x,level,z,r,r,4,0,0,half);
       loop(opal,x,level-.065,z,r,r,1.55,0,0,half);

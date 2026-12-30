@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {salons,placements,planSalons,bayFor,bayEntry,arcadeBoom,arcadePath,arcadeSight,arcadeConstrain} from '../src/arcade-plan.js';
 
 test('Every supported collection gets one reachable hanging per print and contiguous room labels',()=>{
-  for(const total of [71,109,90.5,NaN,'90',null])assert.throws(()=>planSalons(total),RangeError);
+  for(const total of [71,217,90.5,NaN,'90',null])assert.throws(()=>planSalons(total),RangeError);
   for(let total=72;total<=108;total++){
     const {salons,placements}=planSalons(total);
     assert.equal(placements.length,total);

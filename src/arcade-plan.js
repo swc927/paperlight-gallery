@@ -1,31 +1,42 @@
-import {exhibitCount,fitsSalons} from './edition.js';
+import {exhibitCount,volume} from './edition.js';
 
-// Nine connected octagons. Numbering snakes across the square so consecutive
-// rooms share a doorway. Wall normals face the interior of their own room.
-export const arcadeWidth=33,arcadeLength=66,bays=9,theatreReaders=11;
-const names=['Sakura Court','Ink Studio','Sunroom','Reading Room','Lotus Garden','Clay Studio','Tea Room','Blue Atelier','Moon Garden'];
-const colors=[0xe698a9,0x729cb4,0xe6b456,0xca8064,0x57ad9b,0xd98965,0x96ad69,0x769bd4,0xb398db];
+// Add a full row beyond each 36-print boundary. Numbering snakes across
+// the floor, so consecutive rooms share an arch, including each new row.
+export const theatreReaders=11;
+const names=['Sakura Court','Ink Studio','Sunroom','Reading Room','Lotus Garden','Clay Studio',
+  'Tea Room','Blue Atelier','Moon Garden','Amber Court','Crane Studio','Jade Pavilion',
+  'Pearl Garden','Maple Hall','Dusk Library','Silk Court','Indigo Room','Orchid Studio'];
+const colors=[0xe698a9,0x729cb4,0xe6b456,0xca8064,0x57ad9b,0xd98965,0x96ad69,0x769bd4,0xb398db,
+  0xe89c4e,0xa484be,0x3ea991,0xc49cab,0xd5745c,0x718fd3,0xbca263,0x6a76bf,0xd87da1];
 const bound=(x,a,b)=>Math.max(a,Math.min(x,b));
-const cell=(col,row)=>col<0||col>2||row<0||row>2?-1:row*3+(row%2?2-col:col);
-export const bayFor=p=>cell(bound(Math.floor((p.x+33)/22),0,2),bound(Math.floor(-p.z/22),0,2));
+export function roomsFor(total){
+  if(!Number.isInteger(total)||total<72||total>names.length*12)throw RangeError('Expected 72–216 salon displays');
+  return Math.max(9,3*Math.ceil(total/36));
+}
+export const hangingCount=exhibitCount+volume.ids.length,bays=roomsFor(hangingCount);
+export const arcadeWidth=33,arcadeLength=22*bays/3;
+const cell=(col,row,rows)=>col<0||col>2||row<0||row>=rows?-1:row*3+(row%2?2-col:col);
+export const bayFor=p=>cell(bound(Math.floor((p.x+33)/22),0,2),bound(Math.floor(-p.z/22),0,bays/3-1),bays/3);
+export const mapOrder=Array.from({length:bays},(_,i)=>cell(i%3,Math.floor((bays-1-i)/3),bays/3));
 
-// Reserve the theatre and all six playable slots before assigning readers.
-export function readersFor(total){
-  if(!fitsSalons(total))throw RangeError('Expected 72–108 salon prints');
-  return Math.min(8,Math.floor((total-theatreReaders-6)/bays));
+// Cards have no avatars. Reserve the theatre and all six playable slots first.
+export function readersFor(total,cast=total){
+  const count=roomsFor(total);
+  if(!Number.isInteger(cast)||cast<72||cast>total)throw RangeError('Invalid salon cast');
+  return Math.min(8,Math.floor((cast-theatreReaders-6)/count));
 }
 
-export function planSalons(total){
-  const readersPerRoom=readersFor(total),placements=[],delta=total-10*bays;
-  const salons=names.map((name,i)=>{
+export function planSalons(total,cast=total){
+  const rooms=roomsFor(total),readersPerRoom=readersFor(total,cast),placements=[],delta=total-10*rooms;
+  const salons=names.slice(0,rooms).map((name,i)=>{
     const row=Math.floor(i/3),col=row%2?2-i%3:i%3,x=22*(col-1),z=-11-22*row;
     // Keep eight works on the long walls. Replace corner windows with lightboxes
     // in opposite pairs, adjusting the last salons first as the collection changes.
-    const count=10+Math.sign(delta)*Math.floor((Math.abs(delta)+i)/bays);
+    const count=10+Math.sign(delta)*Math.floor((Math.abs(delta)+i)/rooms);
     const first=placements.length,corners=(i%2?[3,7,1,5]:[1,5,3,7]).slice(0,count-8);
     const walls=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]].map(([dx,dz],j)=>{
       const diagonal=dx*dz!==0,s=diagonal?Math.SQRT1_2:1,offset=diagonal?8.5:11;
-      const neighbor=diagonal?-1:cell(col+dx,row-dz);
+      const neighbor=diagonal?-1:cell(col+dx,row-dz,rooms/3);
       const slots=diagonal?Number(corners.includes(j)):2;
       return {x:x+dx*offset,z:z+dz*offset,nx:-dx*s,nz:-dz*s,width:diagonal?5*Math.SQRT2:12,door:neighbor>=0,neighbor,count:slots};
     });
@@ -37,7 +48,7 @@ export function planSalons(total){
   });
   return {salons,placements,readersPerRoom};
 }
-export const {salons,placements,readersPerRoom}=planSalons(exhibitCount);
+export const {salons,placements,readersPerRoom}=planSalons(hangingCount,exhibitCount);
 export function bayEntry(index){
   const room=salons[(index%bays+bays)%bays];
   return {x:room.x+1.26,z:room.z+5.65};

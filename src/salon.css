@@ -241,6 +241,11 @@
 
 #salonBar [data-trip=map]{color:#ffe09b;background:#f0b86516}
 .roomPlan{width:min(616px,96vw);padding:clamp(14px,3vw,30px);background:linear-gradient(135deg,#342432,#121828);color:#fdf1d8;border-color:#ce9c61}
+.volumeList{position:static;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px;margin:10px 0 14px;font-size:14px}
+.volumeList a{color:#ffdb99}
+.roomPlan .seeArrival{margin:0 0 16px;background:linear-gradient(140deg,#ffdc9a,#f5bd77);color:#392338;min-height:38px;max-width:100%;font-size:14px}
+.arrivalDetail .arrivalPhoto{background:#ffdb96;color:#382121;border-color:#ffdb96}
+.arrivalDetail p{color:#fff2dc;font-size:16px}
 .roomPlan .caps{color:#ebc487;letter-spacing:.14em}
 .roomPlan h2{margin:6px 0 18px}
 .salonGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.5vw,16px);background:linear-gradient(#b58b6166,#b58b6166) center/66% 2px no-repeat}

@@ -1,4 +1,4 @@
-// The nine garden islands are built in metres, in their own local coordinates.
+// The garden islands are built in metres, in their own local coordinates.
 // Cloth, timber, blossom sprays, the rugs and both easels use drawn textures.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -522,7 +522,33 @@ function island(group,studio,site,seats){
       shadeLamp(-2.191,.207,0,1.55);
     }else shadeLamp(2.238,.28,0,1.74);
   }
+  // Each new row continues the materials and sightlines of the original
+  // salons. Rotate the furniture before registering seated camera positions.
+  if(i>=9)group.rotation.y=turn*((i*7)%13)/13;
   switch(i){
+    case 9:case 12:case 13:case 15:{
+      const kind=({9:'citrus',12:'silver',13:'maple',15:'pink'})[i];
+      planter(0,0,.96,.418,blend(color,brass,.48));
+      tree(0,0,.398,.9,kind);
+      for(const a of [0,PI]){
+        settee(a,1.78,color);
+        lantern(2.12*sin(a+1.12),2.12*cos(a+1.12),0,1.31);
+      }
+      table(-1.86,.12,.5,.688);tea(-1.86,.12,.688);
+      plant(1.76,-.1,.325,.78);break;
+    }
+    case 10:case 16:case 17:studioRoom(i===16);break;
+    case 11:
+      planter(0,0,1.16,.42,teal);
+      disk(0,.412,0,1.06,.031,0x407575,enamel);
+      for(let j=0;j<5;j++)lotus(.611*sin(j*turn/5),.611*cos(j*turn/5),.227);
+      for(let j=0;j<3;j++){
+        const a=j*turn/3;
+        add(ring,enamel,brass,0,2.23,0,1.65,1.65,1.12,a,.36);
+        settee(a,1.458,color);
+        lantern(2.12*sin(a+.862),2.12*cos(a+.862),0,1.47);
+      }
+      break;
     case 0: court();break;
     case 1: studioRoom(false);break;
     case 2:
@@ -530,9 +556,9 @@ function island(group,studio,site,seats){
       for(const a of [.18,2.32,4.34])couch(1.86*sin(a),1.86*cos(a),a,1.75,color);
       table(-1.456,.97,.46,.647);tea(-1.456,.97,.647);
       shadeLamp(1.79,.78,0,1.89);break;
-    case 3:
+    case 14:case 3:
       library(0,.035,0,3.053);library(0,-.574,PI,3.053);
-      group.rotation.y=-.73;
+      group.rotation.y-=.73;
       stack(-.638,.02,1.274);shadeLamp(.739,.023,1.274,1.077);
       couch(0,1.553,0,2.6,color);settee(PI,1.38,teal,2.015);
       plant(-2.048,-.21,.34,.84);
