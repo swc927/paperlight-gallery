@@ -95,13 +95,21 @@ async function walk(host,guest){
   }
 }
 
+async function checkEntrance(viewer){
+  check(await viewer.el('#location').textContent()==='SAKURA COURT');
+  check(await viewer.el('#pageLabel').textContent()==='1 / 9');
+}
+
 async function main(){
   const browser=await chromium.launch({headless:true,
     ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})});
   try{
     const host=await visitor(browser,false),guest=await visitor(browser,true);
     stage='desktop room creation';
-    await host.open(url);await host.friends();await host.press('#hostVisit');
+    await host.open(url);
+    await checkEntrance(host);
+    check(await host.el('[data-trip=theatre]').isVisible());
+    await host.friends();await host.press('#hostVisit');
     await host.page.waitForFunction(()=>document.querySelector('#inviteLink')?.value.includes('#room='));
     const invite=new URL(await host.el('#inviteLink').inputValue());
     const base=new URL(host.page.url());
@@ -110,7 +118,10 @@ async function main(){
     pass();
 
     stage='mobile invitation and matching two-bear rosters';
-    await guest.open(invite.href);await guest.friends();await guest.press('#joinVisit');
+    await guest.open(invite.href);
+    await checkEntrance(guest);
+    check(await guest.el('#joinVisit').isVisible());
+    await guest.press('#joinVisit');
     const pair=await host.roster(2);
     check(pair.includes(owner)&&!pair.includes('10'));
     await guest.friends();await guest.roster(2,pair);
@@ -140,6 +151,11 @@ async function main(){
     await host.album();
     check(await host.el(wear).evaluateAll(nodes=>nodes.length>0&&nodes.every(n=>n.disabled)));
     await host.page.keyboard.press('Escape');await host.el('#hud').waitFor();
+    pass();
+
+    stage='theatre round trip from Sakura Court';
+    await host.press('[data-trip=theatre]');
+    await host.el('[data-trip=arcade]').waitFor();
     pass();
 
     stage='meet a friend beyond the old theatre bounds at Moon Garden';

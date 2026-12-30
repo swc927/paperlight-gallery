@@ -1363,8 +1363,11 @@ async function init(){
   room.setCasters(actors);
   artists=actors;album=makeAlbum(renderer,studio,bears);
   bind();home();
-  if(fullHouse&&location.hash==='#lightboxes')await enterArcade();
-  else if(location.hash==='#salon'||(personal&&location.hash!=='#lobby'))await enterSalon();
+  // Room invites keep their fragment for makeVisit. The personal file keeps its theatre entrance.
+  const entry=location.hash;
+  const publicSalons=__PAGES__&&entry!=='#lobby'&&entry!=='#salon'&&entry!=='#theatre';
+  if(fullHouse&&(entry==='#lightboxes'||publicSalons))await enterArcade();
+  else if(entry==='#salon'||(personal&&entry!=='#lobby'))await enterSalon();
   if(inTribute()&&printNumbers.length){
     changeCompany(members);schedule(true);actors[player].root.rotation.y=-.23;
   }

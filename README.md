@@ -2,7 +2,7 @@
 
 **[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
-The public game opens inside the theatre with 90 PhantaBear prints. Choose **[90 Lightboxes](https://phantabear.com/#lightboxes)** for nine connected salons, **Full wall** for the overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+Start in **Sakura Court**, the first of nine connected salons with 90 PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -62,7 +62,7 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 ## Collector’s theatre
 
-Both the public and personal editions open inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 90-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
+Select **Theatre** in Sakura Court or open the [Jay Chou theatre](https://phantabear.com/#theatre) directly. The personal edition still starts here. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 90-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
 1. Choose **Full wall** for the complete collection. Click a print to read its details and tap its image to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
@@ -186,7 +186,7 @@ npm run build -- --pages --collection dist/published.html
 cmp dist/pages/index.html dist/published.html
 ```
 
-This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See the handover for [Hostinger deployment and recovery](PROJECT_HANDOVER.md#hostinger) and the [GitHub Pages mirror](PROJECT_HANDOVER.md#github-pages). Updating the mirror does not update Hostinger.
+This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See the handover for [Hostinger deployment and recovery](PROJECT_HANDOVER.md#hostinger) and the [GitHub Pages mirror](PROJECT_HANDOVER.md#github-pages). Publish the reviewed public player to the **gh-pages** branch. Hostinger checks it every two minutes and replaces the page automatically after validation. GitHub caching can add several minutes. Source-only commits stay off the live site.
 
 ### Test a room
 
