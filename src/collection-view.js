@@ -1,4 +1,4 @@
-import {fitsSalons} from './edition.js';
+import {fitsSalons,localPrints} from './edition.js';
 import {glassFinish} from './print-glass.js';
 import {works} from './exhibition.js';
 import {batch,printPage,matches} from './print-plan.js';
@@ -7,9 +7,9 @@ import {hangArcade} from './arcade-prints.js';
 import {phrase} from './print-voice.js';
 import {openSeaItem} from './opensea.js';
 
-const payload=JSON.parse(document.getElementById('prints').textContent);
+const payload=__PAGES__?JSON.parse(document.getElementById('prints').textContent):localPrints;
 export const personal=!!payload;
-export const printNumbers=payload?.series==='PhantaBear'&&(__PAGES__||payload.items.length===90)?payload.items.map(item=>item.number):[];
+export const printNumbers=payload?.series==='PhantaBear'&&(__PAGES__||fitsSalons(payload.items.length))?payload.items.map(item=>item.number):[];
 export const printImage=i=>payload.items[i].image;
 export const wardrobe=printNumbers.length?payload.items.map(({traits})=>{
   const {Skin,Head,Clothes,Bag,Glasses,Accessories,Necklace}=traits;

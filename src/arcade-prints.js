@@ -1,5 +1,5 @@
 import {placements} from './arcade-plan.js';
-// Permanent hanging with ten catalogue entries per salon.
+// Permanent hanging follows each salon's available walls and corners.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {glassFinish,glazingFrag} from './print-glass.js';

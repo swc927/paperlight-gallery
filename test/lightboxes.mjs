@@ -1,8 +1,10 @@
-// Exercise the actual image targets in the 90-print build, without network or room services.
+// Exercise the actual image targets in a full build, without network or room services.
 import assert from 'node:assert/strict';
-import {salons} from '../src/arcade-plan.js';
+import {planSalons} from '../src/arcade-plan.js';
 import {chromium} from 'playwright';
-const url=new URL('../dist/Paperlight.html#lightboxes',import.meta.url).href;
+const url=new URL(process.env.PLAYER_URL||'../dist/Paperlight.html',import.meta.url);
+assert.equal(url.protocol,'file:');
+url.hash='lightboxes';
 const browser=await chromium.launch({headless:true,args:['--mute-audio','--autoplay-policy=no-user-gesture-required'],
   ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})});
 async function tour(touch){
@@ -30,15 +32,17 @@ async function tour(touch){
   });
   const click=s=>touch?page.tap(s):page.click(s);
   const trip=id=>click('[data-trip="'+id+'"]'),cmd=id=>click('[data-cmd="'+id+'"]');
-  await page.goto(url);
+  await page.goto(url.href);
   await page.locator('body[data-ready]').waitFor({state:'attached',timeout:120000});
-  assert.equal(await page.locator('[data-trip=theatre]').count(),1,'Build with the 90-print collection first');
+  assert.equal(await page.locator('[data-trip=theatre]').count(),1,'Build with the collection first');
+  const total=await page.locator('#prints').evaluate(n=>JSON.parse(n.textContent).items.length);
+  const {salons,placements,readersPerRoom}=planSalons(total);
   await page.keyboard.down('w');
   try{await page.locator('#interact').filter({hasText:'View from seat'}).waitFor({timeout:8000})}
   finally{await page.keyboard.up('w')}
   await click('#interact');
   await page.locator('#interact').filter({hasText:'Return to walk'}).waitFor();
-  await page.waitForFunction(()=>seats.length>=8&&seats.every(r=>r.reader));
+  await page.waitForFunction(n=>seats.length>=n&&seats.every(r=>r.reader),readersPerRoom);
   await click('#interact');
   await page.waitForFunction(()=>seats.some(r=>!r.reader));
   await trip('back');assert.equal(await page.textContent('#pageLabel'),'9 / 9');
@@ -54,14 +58,14 @@ async function tour(touch){
     await page.waitForFunction(({x,z})=>seats.some(r=>!r.reader&&Math.hypot(r.x-x,r.z-z)<9),room);
     assert.equal(await page.textContent('#location'),room.name.toUpperCase());
     const group=await current(room);
-    assert.equal(group.length,8);
+    assert.equal(group.length,readersPerRoom);
     for(const n of group)audience.add(n);
   }
-  assert.equal(audience.size,72);
+  assert.equal(audience.size,readersPerRoom*salons.length);
   await trip('theatre');
   await page.waitForFunction(()=>seats.length===17);
   const company=await page.evaluate(()=>seats.map(r=>r.number));
-  assert.equal(new Set([...audience,...company]).size,89);
+  assert.equal(new Set([...audience,...company]).size,audience.size+company.length);
   await trip('arcade');
   await page.waitForFunction(()=>document.querySelector('[data-trip=map]')&&seats.some(r=>r.x< -12));
   const selected=[...audience][0];
@@ -70,7 +74,7 @@ async function tour(touch){
   await trip('list');await cmd('collect-'+index);await cmd('buddy');
   await page.waitForFunction(n=>seats.some(r=>!r.reader&&r.number===n),selected);
   const remaining=await current(salons[0]);
-  assert.equal(remaining.length,8);
+  assert.equal(remaining.length,readersPerRoom);
   assert.ok(!remaining.includes(selected));
   await page.waitForFunction(()=>printAudio.paused);
   await page.evaluate(()=>{window.starts=0});
@@ -87,7 +91,7 @@ async function tour(touch){
   await cmd('printMute');await page.waitForFunction(()=>printAudio.paused&&salonAudio.volume===.48);
   // Start at #1, then locate each exact hanging. Pick by a physical canvas
   // click to prove that the viewpoint and UV-side mapping agree end to end.
-  const targets=touch?[0,44,45,89]:Array.from({length:90},(_,i)=>i);
+  const targets=touch?[0,44,45,total-3,total-2,total-1]:placements.map(box=>box.i);
   for(const i of targets){
     if(i){
       if(touch){await cmd('shelves');await cmd('collect-'+i)}
@@ -96,7 +100,7 @@ async function tour(touch){
     await cmd('locate');
     await page.locator('#hud').waitFor();
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
-    assert.equal(await page.textContent('#pageLabel'),(Math.floor(i/10)+1)+' / 9');
+    assert.equal(await page.textContent('#pageLabel'),(placements[i].room+1)+' / 9');
     if(touch)await page.touchscreen.tap(width/2,height/2);else await page.mouse.click(width/2,height/2);
     await page.locator('.plaqueImage').waitFor();
     assert.ok(await page.evaluate(i=>{
@@ -107,11 +111,11 @@ async function tour(touch){
     },i),'Wrong physical print at index '+i);
   }
   await cmd('close');await trip('theatre');await page.locator('[data-trip=arcade]').waitFor();
-  await trip('list');await cmd('collect-89');await cmd('findBox');
+  await trip('list');await cmd('collect-'+(total-1));await cmd('findBox');
   await page.locator('[data-trip=theatre]').waitFor();
   assert.equal(await page.textContent('#pageLabel'),'9 / 9');
   assert.deepEqual(errors,[]);
-  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets and OpenSea links, 72 salon and 16 theatre visitors, seat view, switching, print voice, mute, music restore and room changes');
+  console.log('PASS',touch?'touch':'desktop',targets.length,'lightbox targets and OpenSea links,',audience.size,'salon and 16 theatre visitors, seat view, switching, print voice, mute, music restore and room changes');
   await page.close();
 }
 try{await tour(false);await tour(true)}finally{await browser.close()}

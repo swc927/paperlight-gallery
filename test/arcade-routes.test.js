@@ -50,7 +50,7 @@ test('Eight readers per salon walk continuous loops, stopping to face all 90 rea
 });
 
 test('Readers follow the actual lightboxes after sales and purchases',()=>{
-  for(const total of [72,89,91,108]){
+  for(const total of [72,89,91,93,108]){
     const {salons,placements,readersPerRoom}=planSalons(total);
     const {routes,actors,guests}=setup(salons[0],0,placements);
     assert.equal(routes.count,readersPerRoom*salons.length);

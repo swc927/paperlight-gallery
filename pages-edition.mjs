@@ -3,10 +3,10 @@ import {packPrints} from './collector-input.mjs';
 
 // This fingerprint covers only the approved public exhibit, after label removal.
 // Any new selection, artwork or trait change needs a fresh publication review.
-export const expected='27e6c5360ca48ed508fffcee8491305143b43a1175c0165109655f5ec3f88cc6';
+export const expected='5e836d2e6f0d2f9eea719ffda30830819bac4eb886ae21c951764d22e97fb63c';
 export function pagesCollection(prints){
-  if(prints?.series!=='PhantaBear'||prints.items.length!==90)
-    throw Error('The Pages edition requires the 90-print exhibition');
+  if(prints?.series!=='PhantaBear'||prints.items.length!==93)
+    throw Error('The Pages edition requires the 93-print exhibition');
   const data={label:'Paperlight',series:prints.series,items:prints.items};
   if(createHash('sha256').update(packPrints(data)).digest('hex')!==expected)
     throw Error('The prints differ from the reviewed Pages edition');
@@ -28,8 +28,8 @@ export function pagesTemplate(html){
     '<div id="bootHelp" hidden><button id="bootRetry" type="button">Retry</button>'+
     '<a id="bootBackup" href="https://swc927.github.io/paperlight-gallery/" rel="noreferrer">Backup site</a></div>';
   return html.replace('<title>Paperlight · Marina Bay Gallery</title>',
-    '<title>Jay Chou Fan Gallery · 90 PhantaBears | Paperlight</title>\n'+
-    '<meta name="description" content="Walk through a 3D fan tribute to Jay Chou. Explore 90 PhantaBear prints, switch bear companions and enjoy a piano light show.">\n'+
+    '<title>Jay Chou Fan Gallery · 93 PhantaBears | Paperlight</title>\n'+
+    '<meta name="description" content="Walk through a 3D fan tribute to Jay Chou. Explore 93 PhantaBear prints, switch bear companions and enjoy a piano light show.">\n'+
     '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,'+icon+'">')
     .replace('<small>OPENING THE GALLERY</small><div class="bar"></div>',loader)
     .replace('ASSET_DATA</script>', 'ASSET_DATA</script>'+checkpoint(2,'Loading paintings'))

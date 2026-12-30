@@ -1,6 +1,11 @@
 // These bindings are fixed for a visit. Rooms never remap bears in mid-walk.
 export const fitsSalons=n=>Number.isInteger(n)&&n>=72&&n<=108;
-export let exhibitCount=90,editionKey='local',originalSlots=[];
+// Local builds import the floor plan immediately. Read their collection once
+// before the first wall is placed. The public entry selects its subset first.
+export const localPrints=typeof __PAGES__!=='undefined'&&!__PAGES__
+  ?JSON.parse(document.getElementById('prints').textContent):null;
+const localTotal=localPrints?.series==='PhantaBear'?localPrints.items.length:0;
+export let exhibitCount=fitsSalons(localTotal)?localTotal:90,editionKey='local',originalSlots=[];
 
 export function checkedSelection(data,revision,ids,now){
   if(!data||data.revision!==revision||!Number.isSafeInteger(data.block)||data.block<1||

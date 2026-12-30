@@ -1,6 +1,6 @@
 import {collectionLook} from './collection-look.js';
 
-const names=[
+const originalNames=[
   'Maple','Pip','Beryl','Taro','Clover','Nori',
   'Juno','Lychee','Teddy','Nico','Waffle','Poppy',
   'Alba','Finn','Clove','Yuzu','Ollie','Ruby',
@@ -17,6 +17,7 @@ const names=[
   'Koi','Hana','Bram','Soba','Pebble','Sky',
   'Teal','Mango','Ember','Crumb','Ivy','Sesame'
 ];
+const names=[...originalNames,'Copper','Wasabi','Indigo'];
 const fur=[0xe85399,0x9573e4,0xff853c,0xffca2f,0xefede5,0x76b69a,0x2a2e3c,0x83d9ed,0xcf7155,0x7f8ea8,0xc27deb,0x255a55];
 const cloth=[
   [0x192034,0xff915c],[0x15768d,0x73efde],[0x192858,0xffc544],
@@ -47,7 +48,7 @@ const lighting=[[/COPPER/,0xff9044],[/GOLD|YELLOW/,0xffcf42],[/BLUE|NAVY/,0x63ca
 
 // Keep the original family mapping for editions without a complete look.
 export function companions(numbers=[],wardrobe=[],slots=[]){
-  const keys=numbers.length?numbers:names.map((_,i)=>String(i+1));
+  const keys=numbers.length?numbers:originalNames.map((_,i)=>String(i+1));
   return keys.map((number,i)=>{
     const original=slots[i]??i,group=Math.floor(original/6),seed=1+original*67;
     const t=wardrobe[i]||{};

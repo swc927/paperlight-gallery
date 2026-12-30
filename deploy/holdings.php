@@ -1,7 +1,9 @@
 <?php
 // Only the hourly CLI job contacts Ethereum. Browsers read an atomic, public-only snapshot.
 ini_set('display_errors', '0');
-const PRINT_HASH = '27e6c5360ca48ed508fffcee8491305143b43a1175c0165109655f5ec3f88cc6';
+const PRINT_HASH = '5e836d2e6f0d2f9eea719ffda30830819bac4eb886ae21c951764d22e97fb63c';
+// The preceding public snapshot remains readable while the new HTML is staged.
+const PRIOR_REVISION = '27e6c5360ca48ed5';
 const CONTRACT = '0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
 const CACHE_FILE = __DIR__ . '/exhibit-owned.json';
 // Check the public response without loading the entire game for each visitor.
@@ -10,7 +12,7 @@ const APPROVED = '258,316,331,720,955,975,1081,1154,1199,1233,1317,1391,1398,158
     '1981,2353,2403,2559,2815,2966,3020,3035,3385,3488,3563,3765,3980,4221,4261,4304,4355,4386,4632,4653,' .
     '4704,4733,4843,4900,5215,5252,5441,5506,5580,5798,5801,5912,5922,6020,6044,6758,6834,6976,7059,7161,' .
     '7195,7216,7261,7515,7643,7737,7900,7927,7952,8049,8369,8387,8515,8524,8574,8587,8673,8734,8869,9007,' .
-    '9220,9221,9372,9432,9510,9546,9625,9699,9728,9814';
+    '9220,9221,9372,9432,9510,9546,9625,9699,9728,9814,525,3606,9483';
 
 function ensure($ok): void {
     if (!$ok) throw new RuntimeException('Invalid snapshot');
@@ -19,10 +21,13 @@ function ensure($ok): void {
 function readCache(): array {
     $data = json_decode(file_get_contents(CACHE_FILE, false, null, 0, 4097), true, 8, JSON_THROW_ON_ERROR);
     ensure(array_keys($data) === ['revision', 'block', 'checked', 'visible'] &&
-        $data['revision'] === substr(PRINT_HASH, 0, 16) && is_int($data['block']) && $data['block'] > 0 &&
+        in_array($data['revision'], [substr(PRINT_HASH, 0, 16), PRIOR_REVISION], true) &&
+        is_int($data['block']) && $data['block'] > 0 &&
         is_int($data['checked']) && $data['checked'] > 0 && $data['checked'] <= time() + 60);
     $ids = $data['visible'];
-    ensure(is_array($ids) && $ids === array_values(array_intersect(explode(',', APPROVED), $ids)));
+    $allowed = explode(',', APPROVED);
+    if ($data['revision'] === PRIOR_REVISION) $allowed = array_slice($allowed, 0, 90);
+    ensure(is_array($ids) && $ids === array_values(array_intersect($allowed, $ids)));
     return $data;
 }
 
@@ -44,8 +49,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 
-function approvedIds(): array {
-    $html = file_get_contents(__DIR__ . '/index.html', false, null, 0, 48 * 1024 * 1024);
+function approvedIds(?string $html = null): array {
+    $html ??= file_get_contents(__DIR__ . '/index.html', false, null, 0, 48 * 1024 * 1024);
     $tag = '<script type="application/json" id="prints">';
     ensure(substr_count($html, $tag) === 1);
     $start = strpos($html, $tag) + strlen($tag);
@@ -103,9 +108,9 @@ function owned(array $ids, string $block, string $digest): array {
     return $visible;
 }
 
-function refresh(string $digest): void {
+function refresh(string $digest, ?string $candidate = null): void {
     ensure(preg_match('/^[0-9a-f]{64}$/D', $digest));
-    $ids = approvedIds();
+    $ids = approvedIds($candidate);
     $last = is_file(CACHE_FILE) ? readCache() : null;
     [$chain, $head] = rpc([['eth_chainId', []], ['eth_getBlockByNumber', ['finalized', false]]]);
     ensure($chain === '0x1' && is_string($head->number ?? null) && is_string($head->timestamp ?? null));
@@ -117,7 +122,11 @@ function refresh(string $digest): void {
     $before = $last['visible'] ?? $ids;
     $changes = array_merge(array_diff($before, $visible), array_diff($visible, $before));
     if ($changes) {
-        ensure($block > ($last['block'] ?? 0));
+        // At the same finalized block only newly approved slots can change.
+        // Any change to previously checked tokens still needs a newer block.
+        if ($block === ($last['block'] ?? 0)) {
+            ensure($last['revision'] === PRIOR_REVISION && !array_diff($changes, array_slice($ids, 90)));
+        }
         ensure(owned($changes, $head->number, $digest) === array_values(array_intersect($changes, $visible)));
     }
     $json = json_encode(['revision' => substr(PRINT_HASH, 0, 16), 'block' => $block,
@@ -131,6 +140,9 @@ function refresh(string $digest): void {
     }
     echo 'Finalized block ', $block, ' | Exhibited ', count($visible), PHP_EOL;
 }
+
+// The CLI updater uses the same owner checks on a reviewed collection change.
+if (defined('PAPERLIGHT_SYNC')) return;
 
 try {
     $lock = fopen(__FILE__, 'r');

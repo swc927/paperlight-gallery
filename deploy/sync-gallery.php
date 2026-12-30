@@ -6,14 +6,14 @@ if (PHP_SAPI !== 'cli') {
 }
 
 const RELEASE_URL = 'https://raw.githubusercontent.com/swc927/paperlight-gallery/gh-pages/index.html';
-const PRINT_HASH = '27e6c5360ca48ed508fffcee8491305143b43a1175c0165109655f5ec3f88cc6';
+const RELEASE_PRINT_HASH = '5e836d2e6f0d2f9eea719ffda30830819bac4eb886ae21c951764d22e97fb63c';
 const LIMIT = 48 * 1024 * 1024;
 
 function validateGallery(string $html): void {
     $marker = '<script type="application/json" id="prints">';
     $start = strpos($html, $marker);
     $end = $start === false ? false : strpos($html, '</script>', $start);
-    if ($end === false || strpos($html, '<!DOCTYPE html>') !== 0 ||
+    if ($end === false || substr_count($html, $marker) !== 1 || strpos($html, '<!DOCTYPE html>') !== 0 ||
         substr(rtrim(substr($html, -128)), -14) !== '</body></html>' ||
         strpos($html, 'Jay Chou Fan Gallery') === false ||
         strpos($html, 'FAN EXHIBITION') === false ||
@@ -23,8 +23,26 @@ function validateGallery(string $html): void {
     }
     // Same approved collection as pages-edition.mjs. Never run downloaded code here.
     $start += strlen($marker);
-    if (hash('sha256', substr($html, $start, $end - $start)) !== PRINT_HASH) {
+    if (hash('sha256', substr($html, $start, $end - $start)) !== RELEASE_PRINT_HASH) {
         throw new RuntimeException('Unreviewed print data');
+    }
+}
+
+function installReviewed(string $tmp, string $index, string $html): void {
+    // Serialize collection changes with the hourly job. Never execute the downloaded file.
+    if (!defined('PAPERLIGHT_SYNC')) define('PAPERLIGHT_SYNC', true);
+    require_once __DIR__ . '/holdings.php';
+    ensure(PRINT_HASH === RELEASE_PRINT_HASH);
+    $holdingsLock = fopen(__DIR__ . '/holdings.php', 'r');
+    ensure($holdingsLock && flock($holdingsLock, LOCK_EX | LOCK_NB));
+    try {
+        $prior = is_file(CACHE_FILE) ? readCache() : null;
+        if (($prior['revision'] ?? null) !== substr(PRINT_HASH, 0, 16)) {
+            refresh(require __DIR__ . '/collector-key.php', $html);
+        }
+        ensure(rename($tmp, $index));
+    } finally {
+        fclose($holdingsLock);
     }
 }
 
@@ -65,9 +83,10 @@ function syncGallery(): void {
         if (!$tmp || dirname($tmp) !== __DIR__) throw new RuntimeException('No staging space');
         try {
             if (file_put_contents($tmp, $html) !== strlen($html) ||
-                hash_file('sha256', $tmp) !== $digest || !chmod($tmp, 0644) || !rename($tmp, $index)) {
+                hash_file('sha256', $tmp) !== $digest || !chmod($tmp, 0644)) {
                 throw new RuntimeException('Cannot publish verified page');
             }
+            installReviewed($tmp, $index, $html);
         } finally {
             if (is_file($tmp)) unlink($tmp);
         }

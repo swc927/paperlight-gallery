@@ -20,7 +20,7 @@ test('The wall holds 90 distinct positions and centers every row, including shor
     assert.ok(Math.abs(x)+step/2<=5.5);
     assert.ok(y-step/2>=.5&&y+step/2<=7.5);
   }
-  for(const total of [89,90]){
+  for(const total of [89,90,93]){
     const wall=planWall(total);
     for(let j=0;j<wall.rows;j++){
       const row=wall.slots.filter(p=>p.row===j);
@@ -56,7 +56,7 @@ test('Movement clamps to the stage, rear wall and sides while a full orbit remai
 
 test('Forward and backward page indices cover every print, including the final partial page',()=>{
   assert.equal(batch,12);
-  for(const total of [1,5,12,13,24,90,180]){
+  for(const total of [1,5,12,13,24,90,93,180]){
     const pages=Array.from({length:Math.ceil(total/batch)},(_,i)=>printPage(total,i));
     for(const page of pages){
       assert.equal(page.length,batch);

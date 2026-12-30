@@ -10,7 +10,7 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Only a shared Friends session needs its creator's browser to stay open. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-Start in **Sakura Court**, the first of nine connected salons with up to 90 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
+Start in **Sakura Court**, the first of nine connected salons with up to 93 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 93** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
@@ -36,7 +36,7 @@ New acquisitions are flagged privately for artwork and review. No wallet connect
 
 1. Open the [online gallery](https://phantabear.com/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the six-player limit.
 2. Friends open the link and tap **Join room**. Alternatively, enter the code under **Friends**. Anyone with the link or code can join while a place is free.
-3. Choose **Walk together** to start moving. Use **Bears · 90** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
+3. Choose **Walk together** to start moving. Use **Bears · 93** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
 4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
 5. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
 
@@ -50,7 +50,7 @@ For offline play, open **Paperlight.html** in a WebGL 2 browser. The file contai
 | --- | --- | --- |
 | Walk | W A S D, arrows, or click the floor. Hold Shift to run | Drag the left stick or tap the floor |
 | Look around | Drag to orbit, scroll to zoom, Q and R to rotate | Drag the scene |
-| Choose a bear | K for the album, N for the next bear | Bears · 90, then Play or Talk |
+| Choose a bear | K for the album, N for the next bear | Bears · 93, then Play or Talk |
 | Show off a collectible | X in the gallery or in a preview | Sparkle beside the camera, or Show off in 3D preview |
 | Select a face | 1–6 or click a face | In solo play, switch character. In a room, meet that friend |
 | Talk or inspect | Click a person, speech bubble or drawing. E interacts nearby | Tap the subject or nearby prompt |
@@ -72,7 +72,9 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 ## Bear companions
 
-Open **Bears · 90** or press **K**. Search by name, print number, outfit or accessory. Try **skateboard** or **gold glasses**. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
+Visit **Map → Moon Garden** for the three latest prints. Open **Bears** with **K**, search for **#525** (Copper), **#3606** (Wasabi) or **#9483** (Indigo) and choose **Play**. With the full collection visible these are catalogue entries 91–93. The original 90 keep their order.
+
+Open **Bears · 93** or press **K**. Search by name, print number, outfit or accessory. Try **skateboard** or **gold glasses**. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
 
 Six bears make up your active cast. Select **Here now** to find them in the album. Additional visitors in the collector theatre have no reserved slots. Choose any of their looks from the full album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
 
@@ -80,7 +82,7 @@ Try a basketball for a fingertip spin, a skateboard for turning wheels or a teap
 
 **Show off** in the theatre works for other connected players too. A sparkle appears beside a friend's name during their gesture. In a preview, the gesture stays local.
 
-In a 90-print exhibit, open a print and choose **3D preview**. Open **Original print** to compare the illustration with the model. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and back of the outfit. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
+In the 93-print exhibit, open a print and choose **3D preview**. Open **Original print** to compare the illustration with the model. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and back of the outfit. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
 
 The PhantaBear edition uses the supplied drawings as visual references. Each bear has a sculpted face, two reflective star lenses and a matching set of headwear, clothing, jewellery, luggage and held objects. The preview, album, solo player and friends use the same model. Backs, feet and parts hidden by the pose are inferred. Small lettering and fabric patterns are approximate. The standard edition without these prints retains the original vinyl visitors.
 
@@ -88,13 +90,13 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 ## Collector’s theatre
 
-Select **Theatre** in Sakura Court or open the [Jay Chou theatre](https://phantabear.com/#theatre) directly. The personal edition still starts here. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 90-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
+Select **Theatre** in Sakura Court or open the [Jay Chou theatre](https://phantabear.com/#theatre) directly. The personal edition still starts here. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. In the 93-print theatre, 16 visitors walk between artworks in solo play. They stop to study the prints and step aside when you approach. Eleven of these visitors stay in the theatre during a Friends visit, alongside the real players. Full wall, Piano and See in room hide visitors for a clear view. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
 1. Choose **Full wall** for the complete collection. Click a print to read its details and tap its image to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
-The public display is a fixed selection of 90 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
+The public display is a reviewed selection of 93 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
 
 ## Visit a bear on OpenSea
 
@@ -106,7 +108,7 @@ These OpenSea links do not request wallet access. Any NFT sale happens on OpenSe
 
 ## The nine lightbox salons
 
-1. Open **[90 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. At 90 works each room has ten permanently mounted prints. Use **Map** for the current ranges after collection changes.
+1. Open **[93 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. With all 93 works visible, the last three salons have eleven prints each. The others have ten. Use **Map** for the current ranges after collection changes.
 2. Choose **Map** to travel directly to any salon. The arrows and **[** or **]** follow the numbered route. **Entrance** returns to the start of your current room. **Theatre** returns to the stage.
 3. Walk close to a sofa or stool and choose **View from seat** or press **E**. Drag to look around, then move or press **E** to return. The seat changes your camera locally. Friends still see your bear where you stopped.
 4. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
@@ -114,7 +116,7 @@ These OpenSea links do not request wallet access. Any NFT sale happens on OpenSe
 
 | West | Centre | East |
 | --- | --- | --- |
-| 07 Tea Room · 61–70 | 08 Blue Atelier · 71–80 | 09 Moon Garden · 81–90 |
+| 07 Tea Room · 61–71 | 08 Blue Atelier · 72–82 | 09 Moon Garden · 83–93 |
 | 06 Clay Studio · 51–60 | 05 Lotus Garden · 41–50 | 04 Reading Room · 31–40 |
 | 01 Sakura Court · 1–10 | 02 Ink Studio · 11–20 | 03 Sunroom · 21–30 |
 

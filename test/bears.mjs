@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {halls} from '../src/plan.js';
 
-const game=new URL('../dist/Paperlight.html',import.meta.url).href+'#salon';
+const game=new URL(process.env.PLAYER_URL||'../dist/Paperlight.html',import.meta.url);
+assert.equal(game.protocol,'file:');
+game.hash='salon';
 const browser=await chromium.launch({
   headless:true,
   ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'})
@@ -144,7 +146,7 @@ async function tour(touch){
     await close();
   }
   try{
-    await page.goto(game,{timeout:90000});
+    await page.goto(game.href,{timeout:90000});
     await el('body[data-ready]').waitFor({state:'attached',timeout:90000});
     if(await el('#gesture').isVisible()){
       const counts=()=>page.evaluate(()=>window.collectionView);
@@ -164,9 +166,11 @@ async function tour(touch){
       number:card.querySelector('strong').textContent,
       outfit:card.querySelector('.accessory').textContent.split(' · ')[1]
     })));
-    assert.equal(roster.length,90);
-    assert.equal(new Set(roster.map(b=>b.name)).size,90);
-    assert.equal(new Set(roster.map(b=>b.number)).size,90);
+    const embedded=await el('#prints').evaluate(n=>JSON.parse(n.textContent)?.items.length);
+    const total=embedded??90;
+    assert.equal(roster.length,total);
+    assert.equal(new Set(roster.map(b=>b.name)).size,total);
+    assert.equal(new Set(roster.map(b=>b.number)).size,total);
     const last=roster.at(-1);
     await el('.bearCard img[src]').first().evaluate(img=>img.decode());
     // Close while thumbnails are in flight. The reopened album must keep
@@ -184,12 +188,12 @@ async function tour(touch){
     assert.equal(await cards.locator('b').textContent(),last.name);
     await click('.bearCard div [data-cmd^=wear-]');
     await playing(last);
-    check('90 distinct album entries, Here now, outfit, exact number and Play');
+    check(total+' distinct album entries, Here now, outfit, exact number and Play');
     await quietWalk();
     check('quiet salon entry and walk past visitors with voices enabled');
     if(!touch){
       for(const b of roster){await key('n');await playing(b)}
-      check('N selects all 90 companions in album order and wraps');
+      check('N selects all '+total+' companions in album order and wraps');
     }else{
       await team('next');await playing(roster[0]);
       await page.setViewportSize({width:844,height:390});
@@ -199,7 +203,7 @@ async function tour(touch){
     assert.deepEqual(await el('#cast button').allTextContents(),roster.slice(6,12).map(b=>b.name));
     await album();await findNumber(last);
     const before=await audioCount();
-    await cmd('meet-89');
+    await cmd('meet-'+(total-1));
     await el('#overlay.duet').waitFor();
     const episode=el('#episode'),playlist=el('#chooseScene');
     const first=await episode.textContent();
@@ -263,13 +267,13 @@ async function tour(touch){
     check('switching to artists and back in the gallery, returning to the salon');
     await click('[data-trip="list"]');
     const n=await el('.mini').count();
-    assert.ok(n===90||n===48);
-    if(n===90){
+    assert.equal(n,embedded??48);
+    if(embedded){
       const labels=await el('.mini span').allTextContents();
       assert.ok(labels.every((label,i)=>label===roster[i].number),'Companion order differs from print order');
     }
     await cmd('collect-'+(n-1));
-    if(n===90){
+    if(embedded){
       const label=async index=>{
         assert.equal(await el('#modelName').textContent(),badge(roster[index]),'3D preview number');
         if(await el('#printReference').count()){
@@ -280,7 +284,7 @@ async function tour(touch){
           assert.ok(match,'Preview and original must share the same print');
         }
       };
-      await cmd('previewBear');await label(89);
+      await cmd('previewBear');await label(n-1);
       if(await el('.referenceCard').count()){
         await cmd('flourish');
         assert.deepEqual(await page.evaluate(()=>window.collectionView),[1,1,0]);
@@ -291,7 +295,7 @@ async function tour(touch){
         assert.equal(await original.isVisible(),shown);
       }
       await cmd('next');await label(0);
-      await cmd('prev');await label(89);await cmd('light');await close();
+      await cmd('prev');await label(n-1);await cmd('light');await close();
       await el('#overlay.printView').waitFor();
       await cmd('buddy');await playing(last);
       await click('[data-trip="list"]');await cmd('collect-0');await cmd('previewBear');
@@ -301,7 +305,7 @@ async function tour(touch){
       check('3D preview, wraparound, flip, return to print and play selected companion');
     }
     else{assert.equal(await el('[data-cmd=buddy]').count(),0);await close()}
-    check(n===90?'catalogue order and Play companion':'standard catalogue with no companion links');
+    check(embedded?'catalogue order and Play companion':'standard catalogue with no companion links');
   }finally{await page.close()}
 }
 try{
