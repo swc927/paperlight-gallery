@@ -8,6 +8,8 @@ Version 1.16.0 on the public [feature/portrait-bears branch](https://github.com/
 - The 72 unit tests and desktop and touch browser checks passed locally, including room creation, invitation, theatre round trip, travel, audio, print links and returning to solo play. Use `PLAYER_URL` with a bare public player URL for the updated room checks.
 - [Hostinger](#hostinger) now follows the public release branch. The previous public build is `f9664a4` from source `9c6d27b`.
 
+On 30 December 2026 the scheduled task published `gh-pages` commit `1a0cf75` from source `5a7c8e9` about 4½ minutes after the push. No manual page upload was needed. The scheduled output and downloads from the root domain, www and the GitHub Pages mirror matched SHA-256 `42b76925da61d716d94d19da0d4d7d29f1a54783aa6ebd07a2eb5ca5f57dea54`. Chrome opened the bare domain at Sakura Court (1 of 9). Live tests covered two players moving, switching bears, rejoining and visiting the theatre, all 90 catalogue links, two actual OpenSea destinations and audio on desktop and emulated touch. A physical phone was not tested.
+
 ## 1.15 release notes
 
 - [View on OpenSea](README.md#visit-a-bear-on-opensea) opens an individual PhantaBear from the common print panel and its enlarged image. It works for the theatre, catalogue and all nine salons, including in the personal edition. Ownership, prices, offers and checkout stay on OpenSea. No listing is created.
