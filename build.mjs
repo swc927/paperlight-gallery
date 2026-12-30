@@ -20,7 +20,7 @@ const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/sal
 const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
 const wing=Array.from({length:48},(_,i)=>url('art/wing/'+String(i).padStart(2,'0')+'.webp','image/webp'));
 const tracks=Array.from({length:6},(_,i)=>read('voice/'+i+'.mp3').toString('base64'));
-const piano=['Porcelain Waltz','Lanterns on the Bay','After the Last Visitor'].map(title=>({
+const piano=['Morning Light','A Table by the Window','Blue Hour'].map(title=>({
   title,audio:read('piano/'+title.replaceAll(' ','-')+'.mp3').toString('base64')
 }));
 const cues=JSON.parse(text('voice/timing.json'));

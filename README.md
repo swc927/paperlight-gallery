@@ -106,7 +106,7 @@ Each side print sits in a deep brass and green enamel frame with an illuminated 
 
 ## Music in the theatre
 
-The theatre plays three original solo piano pieces made with OpenAI Sound. **Porcelain Waltz** (0:55), **Lanterns on the Bay** (1:27) and **After the Last Visitor** (1:29) play in order and repeat offline. They are independent of the tribute. The public soundtrack contains these three pieces. The short spoken print effect is separate.
+The public and standard offline galleries share a 5 minute 33 second solo piano programme made with OpenAI Sound. **Morning Light** (1:24) opens with a soft upright piano, **A Table by the Window** (2:01) adds a light jazz feel and **Blue Hour** (2:08) closes with a slower, reflective melody. The three pieces repeat in order. Opening a print briefly lowers the music for the spoken effect.
 
 1. If the browser waits for a gesture, tap the gallery or press **Music → Play**. Open **Music** or press **U** to select a title, change tracks with the arrows, pause, seek or adjust volume. Close the panel to walk.
 2. Music continues through the light show and all nine salons. It pauses during a conversation, outside the tribute rooms and while the tab is hidden. A manual pause is respected when you return.
