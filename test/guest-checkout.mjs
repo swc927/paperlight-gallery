@@ -10,18 +10,17 @@ const origin='https://phantabear.com';
 const number='258',id='b'.repeat(32),nonce='c'.repeat(32),hash='0x'+'de'.repeat(32);
 const payer='0x'+'ab'.repeat(20),recipient='0x'+'2'.repeat(40);
 const original='https://raw2.seadn.io/ethereum/0x'+'3'.repeat(40)+'/'+id+'.png';
+const sha256='a'.repeat(64);
 const reference='PhantaBear #'+number+' VVIP '+id;
 const data='0x'+Buffer.from(reference).toString('hex');
 const value='0x'+(10n**16n).toString(16),chainId='0x1';
 const order={id,number,payer,recipient,value,chainId,data};
 const starts=Date.UTC(2028,0,31,8,5)/1000,expires=Date.UTC(2028,1,29,8,5)/1000;
-const calls=[],prompts=[],requests=[],errors=[];
-let chain='0xaa36a7',checks=0,entry;
-
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||undefined});
-try {
+async function testCheckout(browser,automatic){
+  const calls=[],prompts=[],requests=[],previews=[],errors=[];
+  let chain='0xaa36a7',checks=0,entry;
   const context=await browser.newContext({offline:true,serviceWorkers:'block',reducedMotion:'reduce',
-    viewport:{width:1200,height:820}});
+    viewport:automatic?{width:390,height:844}:{width:1200,height:820},isMobile:automatic,hasTouch:automatic});
   await context.route('**/*',route=>{
     errors.push('Blocked unexpected URL '+route.request().url().slice(0,140));
     return route.abort();
@@ -38,6 +37,11 @@ try {
     ctx.fillStyle='#956240';ctx.fillRect(0,0,32,32);
     return ['image/png','image/jpeg'].map(type=>canvas.toDataURL(type).split(',')[1]);
   }).then(images=>images.map(s=>Buffer.from(s,'base64')));
+  await page.route(original,route=>{
+    const req=route.request();
+    previews.push({method:req.method(),type:req.resourceType(),referer:req.headers().referer});
+    return route.fulfill({contentType:'image/png',body:art[0]});
+  });
   await page.route(origin+'/**',async route=>{
     try{
       const req=route.request(),url=new URL(req.url());
@@ -56,13 +60,17 @@ try {
       if(action==='check'){
         assert.equal(req.method(),'GET');
         assert.equal(url.searchParams.get('number'),number);
-        return reply({enabled:true,number,original,recipient});
+        return reply({enabled:true,number,original,recipient,automatic,sha256,size:1600});
       }
       assert.equal(req.method(),'POST');
       assert.equal(req.headers()['x-gallery'],'VVIP');
       const form=await new Response(req.postDataBuffer(),{headers:req.headers()}).formData();
       const fields=Object.fromEntries(form);
       if(action==='prepare'){
+        if(automatic){
+          assert.deepEqual(fields,{number,payer,consent:'yes',sourceHash:sha256});
+          return reply(order);
+        }
         const {art:file,...rest}=fields;
         assert.deepEqual(rest,{number,payer,consent:'yes'});
         assert.equal(file.type,'image/png');
@@ -129,11 +137,23 @@ try {
     assert.deepEqual(requests,[]);
     await input.fill(number);
     await button('Check bear').click();
-    assert.equal(await page.getByRole('link',{name:/original PNG/}).getAttribute('href'),original);
-    const file=page.getByLabel(/Original artwork/),consent=page.getByLabel(/I own this PhantaBear/);
-    await clickConnect();
-    assert.ok(await file.evaluate(el=>el.validity.valueMissing));
-    await file.setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:art[0]});
+    const consent=page.getByLabel(/I own this PhantaBear/);
+    await consent.waitFor();
+    assert.equal(await page.getByRole('link',{name:/original PNG/i}).getAttribute('href'),original);
+    assert.match(await page.locator('#gCard').innerText(),/1600\s*×\s*1600/);
+    if(automatic){
+      assert.equal(await page.locator('#gCard input[type=file]').count(),0);
+      const preview=page.getByRole('img',{name:'PhantaBear #'+number,exact:true});
+      assert.equal(await preview.getAttribute('src'),original);
+      await preview.evaluate(img=>img.decode());
+      assert.ok(await preview.isVisible());
+    }else{
+      assert.equal(await page.locator('#gCard img').count(),0);
+      const file=page.getByLabel(/Original artwork/);
+      await clickConnect();
+      assert.ok(await file.evaluate(el=>el.validity.valueMissing));
+      await file.setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:art[0]});
+    }
     await clickConnect();
     assert.ok(await consent.evaluate(el=>el.validity.valueMissing));
     assert.deepEqual(calls,[]);
@@ -179,12 +199,21 @@ try {
     await page.locator('#gHint').filter({hasText:'1 on view'}).waitFor();
     assert.equal(calls.length,walletCount,'Recovery must never prompt the wallet.');
     assert.deepEqual(requests,['check','prepare','preflight','cancel','preflight','verify','verify']);
+    assert.deepEqual(previews,automatic?[{method:'GET',type:'image',referer:undefined}]:[]);
     assert.deepEqual(errors,[]);
-    console.log('Offline VVIP checkout passed. One declined prompt, one simulated payment, receipt recovered after reload.');
+    console.log('PASS offline VVIP',automatic?'automatic lookup':'first upload','with consent, cancellation, simulated payment and recovery.');
   }catch(e){
-    console.error('Checkout diagnostics', {requests,errors,methods:calls.map(c=>c.method)});
+    console.error('Checkout diagnostics', {automatic,requests,errors,methods:calls.map(c=>c.method)});
     throw e;
+  }finally{
+    await context.close();
   }
+}
+
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||undefined});
+try{
+  await testCheckout(browser,false);
+  await testCheckout(browser,true);
 }finally{
   await browser.close();
 }

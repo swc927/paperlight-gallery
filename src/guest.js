@@ -21,7 +21,7 @@ const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
   '<div class="gCurtain" hidden><article role="dialog" aria-modal="true" aria-label="VVIP exhibition">'+
   '<button id="gClose" aria-label="Close panel">×</button><div id="gCard"></div></article></div></section>';
 
-export function openGuest({openPanel,exit}){
+export function openGuest({openPanel,exit,bears=[],exclude=[]}){
   openPanel('vvip',markup);
   const root=document.querySelector('.gSalon'),get=s=>root.querySelector(s),canvas=get('canvas');
   const card=get('#gCard'),curtain=get('.gCurtain'),hint=get('#gHint'),select=get('select');
@@ -29,7 +29,7 @@ export function openGuest({openPanel,exit}){
   const now=()=>Math.floor((Date.now()+clock)/1000);
   const renderer=new WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
-  const room=createGuestRoom({renderer,canvas,onInspect:inspect,onApply:()=>flow.start()});
+  const room=createGuestRoom({renderer,canvas,bears,exclude,onInspect:inspect,onApply:()=>flow.start()});
   const flow=checkout({card,show,refresh});
   function show(html){
     room.setPaused(true);get('.gTools').inert=true;

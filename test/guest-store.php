@@ -7,6 +7,8 @@ namespace PaperlightGuest\Test;
 use InvalidArgumentException;
 use LogicException;
 use PaperlightGuest\Salon;
+use PaperlightGuest\GuestArt;
+require_once dirname(__DIR__) . '/deploy/guest-art.php';
 use RuntimeException;
 use Throwable;
 use function PaperlightGuest\monthEnd;
@@ -89,7 +91,14 @@ try {
     $chain->plain = false;
     rejects('Recipient with code', fn() => $a->prepare('258', $owner, $jpeg), RuntimeException::class);
     $chain->plain = true;
-    $order = $a->prepare('258', $owner, $jpeg);
+    $digest = hash('sha256','synthetic original');
+    check(GuestArt::supplied(['258'=>$digest],$a,'258',$digest), 'Trusted archive match');
+    check(!GuestArt::supplied(['259'=>$digest],$a,'258',$digest), 'Wrong token');
+    check(!GuestArt::supplied(['258'=>$digest],$a,'258',hash('sha256','other')), 'Changed source');
+    rejects('Cannot reuse an unapproved hash', fn()=>GuestArt::reuse([],$a,'258',$digest));
+    $order = $a->prepare('258', $owner, $jpeg, $digest);
+    check(!GuestArt::supplied([],$a,'258',$digest), 'No reuse before finality');
+    rejects('Cannot silently replace prepared artwork', fn()=>$b->prepare('258',$owner,'invalid',hash('sha256','other')));
     $id = $order['id'];
     check($order['chainId'] === '0x1' && $order['value'] === '0x' . dechex(10 ** 16)
         && $order['recipient'] === $recipient && $order['payer'] === $owner
@@ -138,6 +147,9 @@ try {
     $b->maintain();
     check(!$a->feed()['entries'] && $a->image($id) === '' && $a->verify('', $first)['status'] === 'expired',
         'Exact expiry hides print and preserves receipt');
+    check(GuestArt::supplied([],$b,'258',$digest), 'Re-exhibit a supplied print after expiry');
+    check(!GuestArt::supplied([],$b,'259',$digest), 'No cross-token reuse');
+    echo "PASS exact archived and previously exhibited artwork lookup after print removal\n";
     $next = $a->prepare('258', $owner, $jpeg);
     check($next['id'] !== $id && $a->verify($next['id'], $first)['status'] === 'invalid', 'No replay on renewal');
     $chain->owner = $buyer;

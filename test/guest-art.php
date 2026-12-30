@@ -67,7 +67,7 @@ foreach ([500, 1600, 4724] as $side) {
     $info = ['size' => $side, 'sha256' => hash('sha256', $png)];
     $jpeg = GuestArt::printFromUpload($png, $info);
     $dims = getimagesizefromstring($jpeg);
-    demand($dims[2] === IMAGETYPE_JPEG && $dims[0] === $dims[1] && $dims[0] === min(1024, $side),
+    demand($dims[2] === IMAGETYPE_JPEG && $dims[0] === $dims[1] && $dims[0] === min(1600, $side),
            'Unexpected JPEG dimensions');
     $wrong = $png;
     $wrong[41] = chr(ord($png[41]) ^ 1);

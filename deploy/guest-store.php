@@ -35,6 +35,7 @@ final class Salon {
             );
             CREATE INDEX IF NOT EXISTS frames ON orders(number, expires);
             CREATE TABLE IF NOT EXISTS prints (number TEXT PRIMARY KEY, jpeg BLOB);
+            CREATE TABLE IF NOT EXISTS originals (id TEXT PRIMARY KEY, digest TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS submissions (hash TEXT, id TEXT, since INTEGER, retry INTEGER, PRIMARY KEY(hash,id));
             CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, nonce TEXT, until INTEGER);
             CREATE TABLE IF NOT EXISTS limits (name TEXT PRIMARY KEY, until INTEGER, hits INTEGER)");
@@ -103,12 +104,18 @@ final class Salon {
         return $row;
     }
 
-    // Only a verified visitor upload reaches this method. A second tab reuses
+    // Only completed orders establish a reusable source. Store no original PNG.
+    public function previouslyShown(string $number, string $digest): bool {
+        return (bool)$this->query('SELECT 1 FROM originals JOIN orders USING(id)
+            WHERE number=? AND digest=? AND hash IS NOT NULL LIMIT 1', [$number,$digest])->fetchColumn();
+    }
+
+    // Only verified artwork reaches this method. A second tab reuses
     // the same unpaid reference. No unpublished reservation can lock out a buyer.
-    public function prepare(string $number, string $payer, string $jpeg): array {
+    public function prepare(string $number, string $payer, string $jpeg, ?string $digest=null): array {
         $this->check($number,$payer);
         $head = $this->chain->head();
-        return $this->atomic(function () use ($number,$payer,$jpeg,$head) {
+        return $this->atomic(function () use ($number,$payer,$jpeg,$head,$digest) {
             $this->available($number);
             $id = $this->query('SELECT id FROM orders WHERE number=? AND payer=? AND recipient=? AND hash IS NULL',
                 [$number,$payer,$this->recipient])->fetchColumn();
@@ -117,7 +124,12 @@ final class Salon {
                 $this->query('INSERT INTO orders(id,number,payer,recipient,afterBlock,created) VALUES(?,?,?,?,?,?)',
                     [$id,$number,$payer,$this->recipient,$head,($this->clock)()]);
             }
-            $stmt = $this->db->prepare('INSERT OR IGNORE INTO prints(number,jpeg) VALUES(?,?)');
+            if ($digest !== null) {
+                $this->query('INSERT OR IGNORE INTO originals VALUES(?,?)',[$id,$digest]);
+                if ($this->query('SELECT digest FROM originals WHERE id=?',[$id])->fetchColumn()!==$digest)
+                    throw new InvalidArgumentException('The original has changed. Please contact the gallery.');
+            }
+            $stmt = $this->db->prepare('INSERT OR REPLACE INTO prints(number,jpeg) VALUES(?,?)');
             $stmt->bindValue(1,$number);
             $stmt->bindValue(2,$jpeg,PDO::PARAM_LOB);
             $stmt->execute();
@@ -203,6 +215,7 @@ final class Salon {
             $this->query('DELETE FROM prompts WHERE until<=?',[$now]);
             $this->query('DELETE FROM submissions WHERE since<?',[$now-7*86400]);
             $this->query('DELETE FROM orders WHERE hash IS NULL AND created<? AND id NOT IN (SELECT id FROM submissions)',[$now-90*86400]);
+            $this->query('DELETE FROM originals WHERE id NOT IN (SELECT id FROM orders)');
             $this->query('DELETE FROM prints WHERE number NOT IN (SELECT number FROM orders WHERE hash IS NULL OR expires>?)',[$now]);
         });
         for ($i=0;$i<$count;$i++) {

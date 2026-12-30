@@ -67,11 +67,14 @@ try {
     $salon->limit($client,24);
     $salon->limit('all',240);
     if ($action==='verify') reply($salon->verify(field($_POST,'id'),field($_POST,'hash')));
+    $archive = is_file(__DIR__.'/guest-sources.php') ? require __DIR__.'/guest-sources.php' : [];
     if ($action==='check') {
         $number = field($_GET,'number');
         $salon->check($number);
         $info = originalInfo($number);
-        reply(['enabled'=>$live,'number'=>$number,'original'=>$info['url'],'recipient'=>$recipient]);
+        reply(['enabled'=>$live,'number'=>$number,'original'=>$info['url'],'recipient'=>$recipient,
+            'size'=>$info['size'],'sha256'=>$info['sha256'],
+            'automatic'=>GuestArt::supplied($archive,$salon,$number,$info['sha256'])]);
     }
     if (!$live) reply(['error'=>'New reservations are paused. You can still check an existing transfer.'],503);
     if ($action==='prepare') {
@@ -79,12 +82,21 @@ try {
         $payer = strtolower(field($_POST,'payer'));
         if (!preg_match('/^0x[a-f0-9]{40}$/D',$payer) || field($_POST,'consent')!=='yes')
             throw new InvalidArgumentException('Confirm the account and permission to display your print.');
-        $file = $_FILES['art'] ?? [];
-        if (($file['error'] ?? 1)!==UPLOAD_ERR_OK || $file['size']>GuestArt::MAX_BYTES ||
-            !is_uploaded_file($file['tmp_name'])) throw new InvalidArgumentException('Upload the original PNG up to 8 MiB.');
-        $salon->check($number,$payer);
-        $print = validateArtwork($number,file_get_contents($file['tmp_name']));
-        reply($salon->prepare($number,$payer,$print));
+        $digest = field($_POST,'sourceHash');
+        if ($digest !== '') {
+            if ($_FILES) throw new InvalidArgumentException('Choose only one artwork source.');
+            $salon->check($number,$payer);
+            $print = GuestArt::reuse($archive,$salon,$number,$digest);
+        } else {
+            $file = $_FILES['art'] ?? [];
+            if (($file['error'] ?? 1)!==UPLOAD_ERR_OK || $file['size']>GuestArt::MAX_BYTES ||
+                !is_uploaded_file($file['tmp_name'])) throw new InvalidArgumentException('Upload the original PNG up to 8 MiB.');
+            $salon->check($number,$payer);
+            $png = file_get_contents($file['tmp_name']);
+            $print = validateArtwork($number,$png);
+            $digest = hash('sha256',$png);
+        }
+        reply($salon->prepare($number,$payer,$print,$digest));
     }
     if ($action==='cancel') {
         $salon->cancel(field($_POST,'id'),field($_POST,'nonce'));

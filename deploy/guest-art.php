@@ -6,8 +6,8 @@ namespace PaperlightGuest;
 use InvalidArgumentException;
 use RuntimeException;
 
-// Only the caller's upload can become a print. The public original is used for
-// an exact byte comparison, never as display content or a fallback upload.
+// Compare the exact OpenSea original with a supplied file or its saved digest.
+// Only the server may decide which digests belong to an earlier submission.
 function originalInfo(string $number): array {
     return GuestArt::original($number);
 }
@@ -46,7 +46,7 @@ final class GuestArt {
         return $body;
     }
 
-    public static function original(string $number): array {
+    public static function original(string $number, bool $withFile=false): array {
         if (!preg_match('/^(?:0|[1-9][0-9]{0,3}|10000)$/D', $number)) {
             throw new InvalidArgumentException('Invalid PhantaBear number.');
         }
@@ -55,7 +55,27 @@ final class GuestArt {
         $original = self::download($url, 'image/png');
         $size = self::size($original);
         if (!$size) throw new RuntimeException('The original artwork format could not be verified.');
-        return ['url' => $url, 'sha256' => hash('sha256', $original), 'size' => $size];
+        return ['url' => $url, 'sha256' => hash('sha256', $original), 'size' => $size]
+            + ($withFile ? ['png'=>$original] : []);
+    }
+
+    public static function supplied(array $archive, Salon $salon, string $number, string $hash): bool {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $hash)) return false;
+        $known = $archive[$number] ?? '';
+        return (is_string($known) && hash_equals($known,$hash)) || $salon->previouslyShown($number,$hash);
+    }
+
+    public static function reuse(array $archive, Salon $salon, string $number, string $expected): string {
+        if (!self::supplied($archive,$salon,$number,$expected)) {
+            throw new InvalidArgumentException('Please supply this original PNG once.');
+        }
+        // Never fetch from a URL supplied by the browser. Recheck the token and
+        // original at checkout, including any change since the number lookup.
+        $source = self::original($number,true);
+        if (!hash_equals($expected,$source['sha256'])) {
+            throw new InvalidArgumentException('The original changed. Check the bear again before paying.');
+        }
+        return self::printFromUpload($source['png'],$source);
     }
 
     // Read only the item JSON. Recommendations, thumbnails and redirects are
@@ -107,7 +127,7 @@ final class GuestArt {
             !(imagetypes() & IMG_PNG) || !(imagetypes() & IMG_JPG)) {
             throw new RuntimeException('PNG and JPEG support is required.');
         }
-        $side = min(1024, $size);
+        $side = min(1600, $size);
         $source = @imagecreatefromstring($png);
         if (!$source) throw new RuntimeException('Could not read the verified PNG.');
         $print = imagecreatetruecolor($side, $side);

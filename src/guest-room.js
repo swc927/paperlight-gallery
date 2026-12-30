@@ -1,5 +1,6 @@
 // The VVIP salon uses an independent renderer. Its only external resources
 // are the art URLs of confirmed entries on the currently selected page.
+import {createGuestVisitors} from './guest-visitors.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
@@ -53,7 +54,7 @@ function monogram(){
   return new T.ExtrudeGeometry(letters,{depth:.05,bevelThickness:.013,bevelSize:.012,bevelSegments:2});
 }
 
-export function createGuestRoom({renderer,canvas,onInspect,onApply}){
+export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[]}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.045,35);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textureSet=new Set();
@@ -253,6 +254,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply}){
   const keys=new Set(),stick=new T.Vector2(),ray=new T.Raycaster(),pointer=new T.Vector2();
   const home={x:0,z:4.91,yaw:0,pitch:.127};
   const eye={...home};
+  const patrons=createGuestVisitors({scene,camera,bears,exclude});
   const loader=new T.TextureLoader();
   function setEntries(entries){
     if(disposed)return;
@@ -389,11 +391,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply}){
       motes.rotation.y=time*.029;motes.position.y=.107*Math.sin(time*.49);
       halo.opacity=.75+.085*Math.sin(time*.96);glazing.uniforms.time.value=time;
     }
+    patrons.step(time,dt,index);
     renderer.render(scene,camera);
   }
   function dispose(){
     if(disposed)return;
     disposed=true;events.abort();reset();canvas.style.cursor='';
+    patrons.dispose();
     const geometry=new Set(),materials=new Set();
     scene.traverse(o=>{
       if(o.geometry&&!o.isSprite)geometry.add(o.geometry);

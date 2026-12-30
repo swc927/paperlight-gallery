@@ -12,5 +12,6 @@ owner.txt
 seen.json
 guest-config.php
 guest-live.php
+guest-sources.php
 .guest-room/
 *.sqlite*

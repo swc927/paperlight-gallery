@@ -281,7 +281,10 @@ function disposeDrawing(){
 }
 let guestSalon=null;
 function enterGuest(){
-  if(__PAGES__&&!mode&&!emerge)guestSalon=openGuest({openPanel,exit});
+  if(__PAGES__&&!mode&&!emerge){
+    const exclude=[...(bearMode?members:[]),...(visit?.rows??[]).map(r=>r.bear)];
+    guestSalon=openGuest({openPanel,exit,bears,exclude});
+  }
 }
 function openPanel(type,html){
   if(guestSalon){guestSalon.dispose();guestSalon=null}

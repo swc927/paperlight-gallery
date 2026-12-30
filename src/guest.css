@@ -59,3 +59,7 @@
 @media(max-width:510px){#gPage{right:0;bottom:92px;padding:0 6px;font-size:12px}}
 @media(max-width:402px){#companyRow #company button{padding-inline:6px;gap:4px}#friends,#vvip{padding-inline:7px}}
 @media(max-width:354px){#vvip svg,#friends svg{display:none}#companyRow #company button{padding-inline:5px}}
+#gCard .gSource{display:flex;align-items:center;gap:16px;border-block:1px solid #cca37350;padding:12px 0}
+#gCard .gSource img{width:96px;aspect-ratio:1;border:1px solid #e3b65e9e}
+#gCard .gSource strong{display:block;font-size:17px;margin-bottom:4px}
+#gCard .gSource a{display:inline-block;text-underline-offset:3px}

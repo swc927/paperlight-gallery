@@ -84,29 +84,42 @@ export function checkout({card,show,refresh}){
       if(!info.enabled)throw Error('Reservations are paused. You can still check a previous transfer.');
       if(info.number!==n||!/^https:\/\/raw2\.seadn\.io\/ethereum\/0x[0-9a-f]{40}\/[a-f0-9]{32}\.png$/i.test(info.original))
         throw Error('The original print could not be verified.');
-      upload(info);
+      artwork(info);
     });
   }
 
-  function upload(info){
-    const number=info.number;
+  function artwork(info){
+    const {number,size,sha256}=info;
+    const known=info.automatic===true&&/^[0-9a-f]{64}$/.test(sha256);
+    const resolution=Number.isSafeInteger(size)&&size>0&&size<=5656?size+' × '+size+' px':'PNG';
+    const field=known?'':'<label>Original artwork · Up to 8 MiB<input type="file" required accept=".png,image/png"></label>';
+    const help=known?'Your original matches the gallery archive. It’s ready to display.':
+      'First exhibition? Save the original PNG and choose it once. Future exhibitions can reuse this exact artwork.';
     render('02   /   03     ·     Ownership','PhantaBear #'+number,
-      '<p>Save the <a id="gOriginal"'+external+'>original PNG ↗</a> and choose it below. The gallery checks that the file matches this bear.</p>'+
-      '<form><label>Original artwork · Up to 8 MiB<input type="file" required accept=".png,image/png"></label>'+
+      '<div class="gSource">'+(known?'<img alt="PhantaBear #'+number+'">':'')+
+      '<div><strong>'+resolution+'</strong><a id="gOriginal"'+external+'>OpenSea original PNG ↗</a></div></div>'+
+      '<p>'+help+'</p><form>'+field+
       '<label class="gRights"><input type="checkbox" required>'+rights+'</label>'+
       '<p>Connect the owner’s account in MetaMask. If needed, approve switching to <b>Ethereum Mainnet</b>. You’ll review the payment next.</p>'+
       '<button type="submit" class="gGold">Connect MetaMask &amp; verify</button></form>'+
       '<button id="gRestart">Change bear</button>');
     get('#gOriginal').href=info.original;
+    if(known){
+      const image=get('.gSource img');
+      image.referrerPolicy='no-referrer';
+      image.onerror=()=>image.hidden=true;
+      image.src=info.original;
+    }
     get('#gRestart').onclick=start;
     submit(async v=>{
-      const art=get('input[type=file]').files[0];
-      if(!art||art.size>8388608)throw Error('Choose the original PNG up to 8 MiB.');
+      const art=get('input[type=file]')?.files[0];
+      if(!known&&(!art||art.size>8388608))throw Error('Choose the original PNG up to 8 MiB.');
       note('Waiting for MetaMask…');
       const wallet=await connectWallet();
       if(!current(v))return;
       note('Verifying your ownership and the original print…');
-      const order=await api('prepare',{number,payer:wallet.payer,art,consent:'yes'});
+      const source=known?{sourceHash:sha256}:{art};
+      const order=await api('prepare',{number,payer:wallet.payer,consent:'yes',...source});
       if(!current(v))return;
       validateOrder(wallet,order,number);
       if(order.recipient!==info.recipient)throw Error('The recipient changed. No payment requested.');
