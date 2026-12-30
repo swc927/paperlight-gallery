@@ -67,7 +67,7 @@ export async function locate(room){
 export function browse(open,close,overlay,reset=false){
   if(reset){scroll=0;query=''}
   open('catalogue',`<section class="panel folio">${close}
-    <div class="folioHead"><div><div class="caps">${owner} &nbsp; · &nbsp; PRIVATE EXHIBITION</div>
+    <div class="folioHead"><div><div class="caps">${owner} &nbsp; · &nbsp; ${__PAGES__?'FAN EXHIBITION':'PRIVATE EXHIBITION'}</div>
     <h2>${name}</h2></div><label class="findPrint"><input type="search" autocomplete="off" aria-label="Search by number or trait" placeholder="Number or trait" value="${escape(query)}">
     <span aria-live="polite"></span></label></div><div class="shelves"></div></section>`);
   const input=overlay.querySelector('input'),list=overlay.querySelector('.shelves');

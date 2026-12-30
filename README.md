@@ -1,10 +1,14 @@
 # Paperlight · Marina Bay Gallery
 
+**[Play the Jay Chou fan gallery on GitHub Pages](https://swc927.github.io/paperlight-gallery/)**
+
+The public game opens inside the theatre with 90 PhantaBear prints. Choose **Full wall** for the entire set or **Bears · 90** to switch companions. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of 90 original bear companions, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
 ## Play
 
-Open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, voices and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits and paintings you visited on this device.
+For offline play, open **Paperlight.html** in a WebGL 2 browser. The file contains the game, art, voices and fonts. No server, login or downloads are required to play. A browser may store a list of the portraits and paintings you visited on this device.
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
@@ -41,13 +45,13 @@ The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its s
 
 ## Collector’s theatre
 
-The personal edition opens inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. The other five visitors take separate routes along the walls, stop to study prints and step aside when you approach. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
+Both the public and personal editions open inside a Jay Chou fan tribute. The stage features an 88-key concert grand, a working astronomical clock, blue-and-white porcelain, red velvet curtains, a city backdrop and a mirrored floor. The piano is an exhibit. The other five visitors take separate routes along the walls, stop to study prints and step aside when you approach. The centre aisle stays open. Clicking and nearby prompts prioritise exhibits. Automatic conversation, talk prompts and speech bubbles are off here. You can still choose **Scenes** or **Talk** in the bear album.
 
 1. Choose **Full wall** for the complete collection. Click a print to read its details and choose **Enlarge** to look closer. **Piano** visits the stage. **Aisle** returns to the entrance of the theatre.
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
-The personal collection is a static offline exhibition. Only the supplied series appears in the theatre. Personal prints open as stills with catalogue details. The 60 original Paperlight works have pencil lessons. The local edition contains the display label, print images and metadata, so keep that file private.
+The public display is a fixed selection of 90 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
 
 ## Lightboxes and glass
 
@@ -116,9 +120,25 @@ npm run music
 npm run shine
 ```
 
-The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source archive and repository exclude the personal holdings. Append `#lobby` or `#salon` to the file URL to override the starting location.
+The build writes `dist/Paperlight.html`. A plain build opens the lobby and uses the 48 existing wing paintings as an artist selection for testing the room. To restore a private display from a saved personal edition, keep the HTML outside the repository and run `npm run build -- --collection "/path/to/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. The build reads only the embedded print data. The game makes no requests to a marketplace. The source branch excludes personal files. The separate `gh-pages` branch contains the reviewed public exhibition. Append `#lobby` or `#salon` to the file URL to override the starting location.
 
 Use a recent browser with AVIF support for a personal edition. The browser tests expect Google Chrome and accept a `CHROME` executable path override. On an Apple Silicon Mac use native Node and Chrome. A translated x64 launcher can make the first WebGL run much slower. Test screenshots and the saved group portrait stay in the ignored `test-results` directory.
+
+## Reproduce the public exhibition
+
+With this source branch checked out and dependencies installed, use the already published HTML for the print data.
+
+```sh
+git fetch origin gh-pages
+mkdir -p dist
+git show origin/gh-pages:index.html > dist/published.html
+npm run build -- --pages --collection dist/published.html
+cmp dist/pages/index.html dist/published.html
+```
+
+This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See [the handover](PROJECT_HANDOVER.md#github-pages) for deployment and verification.
+
+## Playback and storage
 
 The dialogue is scripted. Speech starts off in the lobby. Voices are bundled in the game and use Web Audio. Text bubbles work without speech. This is a single-player game. The bay illustration and gallery are fictional. No external AI service runs during play.
 

@@ -1,6 +1,6 @@
 # Paperlight handover
 
-Version 1.8.0 on the private [feature/gallery-piano branch](https://github.com/swc927/paperlight-gallery/tree/feature/gallery-piano). Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game is a standalone local HTML file. No public site, release or external service was deployed. The Singapore and PrismGallery repositories are unchanged.
+Version 1.8.0 on the public [feature/gallery-piano branch](https://github.com/swc927/paperlight-gallery/tree/feature/gallery-piano). Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The game runs online through GitHub Pages and as a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
 
 ## Recover
 
@@ -8,6 +8,16 @@ Version 1.8.0 on the private [feature/gallery-piano branch](https://github.com/s
 2. Run `npm test`, `npm run build`, `npm run smoke`, `npm run living`, `npm run replay`, `npm run collection`, `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. The last nine checks launch installed Chrome. An absolute executable path can be supplied in the CHROME environment variable. Use native arm64 Chrome on Apple Silicon.
 3. Open `dist/Paperlight.html`. Rebuild after source changes. The standalone file, screenshots and dependency tree are derived locally and excluded from Git.
 4. Keep the existing personal HTML outside the source tree. For an exact local rebuild, run `npm run build -- --collection "/path/to/saved/Paperlight.html"` followed by `npm run salon`, `npm run bears`, `npm run show`, `npm run music` and `npm run shine`. Without the saved data the theatre uses the existing 48 wing works. A bare checkout cannot reconstruct the private exhibit.
+
+## GitHub Pages
+
+[Play the public gallery](https://swc927.github.io/paperlight-gallery/). GitHub Pages serves the root of the separate `gh-pages` branch over HTTPS. The first release is `c547380`. The default branch remains the original 1.0 source. Use `feature/gallery-piano` for this edition. The online player is a single self-contained HTML file with 90 prints and their numbers and traits. The public label is Paperlight. The personal HTML, collector label, browser data and personal recordings stay separate.
+
+To reproduce it, follow the [public build instructions](README.md#reproduce-the-public-exhibition). The `--pages` option verifies the normalized print data in `pages-edition.mjs`, then builds the public title, icon and exhibition labels. If the data changes, inspect the actual differences and confirm the intended scope before updating the expected digest. Keep private inputs outside the repository. The pre-existing local build path still writes `dist/Paperlight.html`.
+
+For an authorized release, test the generated page, then use a separate checkout of `gh-pages` and copy only `index.html` and `.nojekyll` from `dist/pages`. Compare the full staged contents with the tested output, check for sensitive data including embedded media, then commit and push that branch. Check the GitHub Pages build, compare the anonymous HTTPS response against the file and try the gallery in a fresh browser. Check the 90 wall targets, character switching, the light show, touch controls and piano playback. Source branch pushes alone do not deploy. Revert a bad release on `gh-pages` and verify the served file again.
+
+The first Pages release returned HTTP 200 without authentication and matched the tested HTML byte for byte. A second build from that public HTML matched too. All 35 unit tests passed. Live Chrome checks selected all 90 rear prints and exercised catalogue search and room changes. Emulated touch checks decoded 90 distinct images, verified 90 companion choices, switched characters and tested music during the tour and after a room change. A physical phone was not tested.
 
 ## Architecture
 
@@ -81,11 +91,11 @@ A 90-item personal build starts with bears in the theatre. Each print number lin
 
 `K` opens the album and `N` advances through all companions. The scene selector provides 25 duets. The six performers cover 100 turns and 42 direct conversation lines. The two speaking roles and four voice cue offsets travel with each conversation. The Talk button starts the selected pair. Talk to opens replies. Early user mute choices are respected. Direct bear chat and scenes can enable voices on first interaction. The audio envelope drives the jaw and the text estimates the vowel shape.
 
-## Private exhibition
+## Exhibition data
 
 The lobby, six bays and independent salon use indices −1, 0–5 and 6. The first salon visit creates the theatre. Switching rooms passes all six existing characters to the new scene and recaptures the environment probe. The shoulder camera clips to the room and keeps the piano visible. A focused wall or side view hides the cast until movement, dragging or a camera change. The piano is decorative. This unofficial tribute includes original piano music and no celebrity likeness or performance.
 
-The personal build loads one series of static images. The public item information was checked against the profile listing in both directions and reduced to that series only. Preserve the latest working HTML privately because it contains the only portable copy needed for restoration. Do not put the catalogue, display label, identifiers, screenshots or personal HTML in Git. There is no wallet connection, authentication, price information, automatic refresh or trading facility. A new snapshot requires a new local input.
+The personal build loads one series of static images. The public item information was checked against the profile listing in both directions and reduced to that series only. Keep the owner-labelled original and personal captures private. Only the approved set of 90 numbered prints with its public labels and traits is published in the Pages build. There is no wallet connection, authentication, price information, automatic refresh or trading facility. A new snapshot requires a new local input.
 
 For local import, `--collection` accepts the previous personal HTML or a JSON object with `label`, `series` and `items`. Each item has a unique decimal string `number`, a `title`, a `traits` object of string pairs and an `image` containing base64 AVIF, PNG, JPEG or WebP data. Use trusted, single-frame pictures only. The packing code validates the shape and text fields. The browser decodes the images. Display order follows the input. The big wall uses two triangles per tile and one texture atlas. The frame selector shows 12 items per set, reusing the last full window at the end. Serial numbers protect against delayed image decodes overwriting a newer selection.
 
@@ -129,4 +139,4 @@ The gallery and its sunset skyline are fictional. See [the study notes](REFERENC
 
 The eye and metal highlights sample a 256 px per face cubemap of the gallery without the cast. Reuse it between cuts unless the new subject is more than about 25 cm away. The shader also uses stylised catchlights and a stylised iris. A 768 px depth map follows the current close-up. The room floor uses a lower-resolution planar pass, with separate static and animated silhouettes for the window light. The close-up background uses reduced resolution and a spiral blur.
 
-Continue the gallery on feature/gallery-piano. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the recovery repository private.
+Continue the gallery on feature/gallery-piano. Prioritise a physical phone check of the rear wall, memory use and touch targeting. For separate work, start from the stable version on main. Re-run the tests and inspect the resulting first-person and third-person views before merging. Keep the personal edition outside the public repository.

@@ -17,7 +17,7 @@ The six named friends and their stories are original to Paperlight. The built-in
 
 The character meshes, poses, expression maps, plants, ceiling mobiles, picture frames, wall washes, timber pattern, light shafts and particles are generated in code. The environment uses a warm afternoon palette. A low-resolution planar reflection responds to movement, while sunlight on the floor and contact shadows are approximations. The skyline is a still background mapped around the window.
 
-The offline file includes the Three.js MIT licence and the SIL Open Font License notices for Nunito and DM Serif Display. Dependency versions are pinned in package-lock.json. The game embeds six English dialogue tracks with 198 timed entries produced with OpenAI Sound from original scripts. No music is included.
+The offline file includes the Three.js MIT licence and the SIL Open Font License notices for Nunito and DM Serif Display. Dependency versions are pinned in package-lock.json. The game embeds six English dialogue tracks with 198 timed entries produced with OpenAI Sound from original scripts. Three original solo piano pieces made with OpenAI Sound accompany the theatre. The public display includes the 90 selected PhantaBear prints as still exhibits. The separate 3D companions are original designs. The theatre is an unofficial tribute.
 
 ## Drawing demonstrations
 

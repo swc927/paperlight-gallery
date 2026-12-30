@@ -1,13 +1,16 @@
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
 import {collectorInput,packPrints} from './collector-input.mjs';
 import {build} from 'esbuild';
+import {pagesCollection,pagesTemplate} from './pages-edition.mjs';
 const text = path=>read(path,'utf8');
 const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
 const arg=process.argv.indexOf('--collection');
-const prints=collectorInput(arg<0?'':text(process.argv[arg+1]));
+const pages=process.argv.includes('--pages');
+const input=collectorInput(arg<0?'':text(process.argv[arg+1]));
+const prints=pages?pagesCollection(input):input;
 const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
-const result=await build({entryPoints:['src/main.js'],bundle:true,minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
+const result=await build({entryPoints:['src/main.js'],bundle:true,define:{__PAGES__:String(pages)},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
 const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css'))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
@@ -18,12 +21,19 @@ const piano=['Porcelain Waltz','Lanterns on the Bay','After the Last Visitor'].m
   title,audio:read('piano/'+title.replaceAll(' ','-')+'.mp3').toString('base64')
 }));
 const cues=JSON.parse(text('voice/timing.json'));
-const doc=text('src/index.html').replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+const template=text('src/index.html');
+const doc=(pages?pagesTemplate(template):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('PIANO_DATA',()=>JSON.stringify(piano))
 .replace('PRIVATE_PRINTS',()=>packPrints(prints))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
-mkdirSync('dist',{recursive:true});
-write('dist/Paperlight.html',doc);
+if(pages){
+  mkdirSync('dist/pages',{recursive:true});
+  write('dist/pages/.nojekyll','');
+  write('dist/pages/index.html',doc);
+}else{
+  mkdirSync('dist',{recursive:true});
+  write('dist/Paperlight.html',doc);
+}
 console.log('Built self-contained gallery',Math.round(Buffer.byteLength(doc)/1024)+' KiB');
