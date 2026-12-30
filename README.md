@@ -2,9 +2,21 @@
 
 **[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
-Start in **Sakura Court**, the first of nine connected salons with up to 90 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+Start in **Sakura Court**, the first of nine connected salons with up to 90 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
+
+## VVIP Collectors’ Salon
+
+Select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. Select a frame, or use the arrows to move between frames. There are six lightboxes per room. A room selector appears as the exhibition grows. Select **Gallery** to return. The salon is a first-person viewing space. Friends can stay connected in the main gallery while you browse.
+
+1. Choose **Exhibit your bear**, enter its number and select **Check bear**. Use the original PNG link, upload the unchanged file (up to 8 MiB) and confirm display permission.
+2. Use the MetaMask extension or MetaMask browser with the account that directly owns the bear. Select **Connect MetaMask & verify** and approve Ethereum Mainnet if prompted. The gallery checks the owner and file before offering payment.
+3. Review the bear, sender, recipient and public reference. **Pay 0.01 ETH in MetaMask** requests a one-time transfer plus network gas. Verify the details in the wallet. Do not send an ordinary transfer to the recipient. It would lack the unique reservation reference. No NFT approval or transfer is required.
+4. Keep the bear in the same wallet until verification. Once the transaction is final and verified, the guest print is visible publicly for one calendar month, including after a later sale. The end is the same UTC time next month, clamped to the last day for shorter months. There is no automatic renewal.
+5. If interrupted, choose **Exhibit your bear → Already paid? Check payment**. Paste the hash from MetaMask Activity if needed. Do not make a second payment. A rejected or unverified transfer cannot activate a display. The gallery cannot reverse a transfer.
+
+Guest prints stay separate from the playable collection. Only phantabear.com and its www alias offer checkout. The [mirror](https://swc927.github.io/paperlight-gallery/#vvip) displays the exhibition and links to the main site. The offline edition contains no checkout. See the [service handover](PROJECT_HANDOVER.md#119-guest-exhibition) for testing and recovery.
 
 ## Collection updates
 
@@ -82,7 +94,7 @@ The public display is a fixed selection of 90 prints with numbers and traits. Th
 2. Choose **View on OpenSea** beside the voice controls or below the enlarged image. The button opens the exact bear in a separate tab. Use the number in the title to check the match.
 3. Check availability on OpenSea. Each item can have different purchase or offer options. Closing that tab returns you to the same artwork in the gallery.
 
-The gallery does not list items, request wallet access or handle orders. Only the external page needs internet access in the offline edition.
+These OpenSea links do not request wallet access. Any NFT sale happens on OpenSea. The optional VVIP payment is for display space only. Only the external page needs internet access in the offline edition.
 
 ## The nine lightbox salons
 

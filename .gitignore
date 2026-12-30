@@ -10,3 +10,7 @@ collector-key.php
 exhibit-owned.json
 owner.txt
 seen.json
+guest-config.php
+guest-live.php
+.guest-room/
+*.sqlite*

@@ -1,0 +1,117 @@
+import {WebGLRenderer} from 'three';
+import {createGuestRoom} from './guest-room.js';
+import {api,checkout,dateLabel,endpoint} from './guest-checkout.js';
+import {openSeaItem} from './opensea.js';
+
+const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12"/></svg>';
+export function addGuestButton(open){
+  const button=document.createElement('button');
+  button.id='vvip';button.innerHTML=crown+'VVIP';button.title='Visit the VVIP Collectors’ Salon';
+  button.onclick=open;document.getElementById('companyRow').append(button);
+}
+const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
+  '<canvas aria-label="Drag to look around. Use WASD or the arrow keys to walk."></canvas>'+
+  '<div class="gTools"><div class="gTop"><button id="gExit">‹ &nbsp; Gallery</button>'+
+  '<button id="gApply" class="gGold">'+crown+' Exhibit your bear</button></div>'+
+  '<div class="gBottom"><p id="gHint" role="status"></p><div class="gNav">'+
+  '<button id="gPrev" aria-label="Previous frame">‹</button><button id="gHome">Salon view</button>'+
+  '<button id="gNext" aria-label="Next frame">›</button></div>'+
+  '<label id="gPage" hidden>Room <select aria-label="Exhibition room"></select></label></div>'+
+  '<div id="gStick" aria-label="Drag to walk"><div></div></div></div>'+
+  '<div class="gCurtain" hidden><article role="dialog" aria-modal="true" aria-label="VVIP exhibition">'+
+  '<button id="gClose" aria-label="Close panel">×</button><div id="gCard"></div></article></div></section>';
+
+export function openGuest({openPanel,exit}){
+  openPanel('vvip',markup);
+  const root=document.querySelector('.gSalon'),get=s=>root.querySelector(s),canvas=get('canvas');
+  const card=get('#gCard'),curtain=get('.gCurtain'),hint=get('#gHint'),select=get('select');
+  let done=false,page=0,entries=[],artId=null,expiry,rev=0,clock=0,unavailable=false;
+  const now=()=>Math.floor((Date.now()+clock)/1000);
+  const renderer=new WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
+  const room=createGuestRoom({renderer,canvas,onInspect:inspect,onApply:()=>flow.start()});
+  const flow=checkout({card,show,refresh});
+  function show(html){
+    room.setPaused(true);get('.gTools').inert=true;
+    card.innerHTML=html;curtain.hidden=false;curtain.scrollTop=0;
+    get('#gClose').focus({preventScroll:true});
+  }
+  function back(){
+    if(flow.locked)return;
+    if(curtain.hidden){exit();return}
+    artId=null;flow.clear();card.replaceChildren();curtain.hidden=true;
+    room.setPaused(false);get('.gTools').inert=false;get('#gApply').focus({preventScroll:true});
+  }
+  function inspect(entry){
+    if(entry.expires<=now()){update();return}
+    artId=entry.id;
+    show('<small>VVIP · Guest exhibition</small><h2>PhantaBear #'+entry.number+'</h2>'+
+      '<img alt="Guest PhantaBear #'+entry.number+'">'+
+      '<p>On view until '+dateLabel(entry.expires)+'</p>'+
+      '<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>');
+    get('#gCard img').src=entry.image;
+  }
+  function update(){
+    clearTimeout(expiry);
+    const t=now();
+    entries=entries.filter(e=>e.expires>t);
+    if(artId&&!entries.some(e=>e.id===artId))back();
+    const count=Math.ceil(entries.length/6);
+    page=Math.min(page,Math.max(0,count-1));
+    get('#gPage').hidden=count<=1;
+    if(select.options.length!==count){
+      select.replaceChildren(...Array.from({length:count},(_,i)=>new Option((i+1)+' / '+count,''+i)));
+    }
+    select.value=String(page);
+    room.setEntries(entries.slice(page*6,page*6+6));
+    hint.textContent=unavailable?'Guest list unavailable · Reconnecting…':
+      (entries.length?entries.length+' on view  ·  ':'')+(matchMedia('(pointer: coarse)').matches?'Drag to look · Tap a frame':'WASD to walk · Drag to look · Select a frame');
+    if(entries.length){
+      const left=Math.min(...entries.map(e=>e.expires))*1000-Date.now()-clock;
+      expiry=setTimeout(update,Math.max(10,Math.min(left+10,86400000)));
+    }
+  }
+  async function refresh(number){
+    const serial=++rev;
+    try{
+      const feed=await api('feed');
+      if(done||serial!==rev)return;
+      if(!Number.isSafeInteger(feed.now)||!Array.isArray(feed.entries))throw Error();
+      clock=feed.now*1000-Date.now();
+      entries=feed.entries.filter(e=>openSeaItem('PhantaBear',e.number)&&/^[a-f0-9]{32}$/.test(e.id)
+        &&Number.isSafeInteger(e.expires)&&e.starts<=feed.now).map(e=>({...e,image:endpoint+'image&id='+e.id}));
+      const idx=entries.findIndex(e=>e.number===number);
+      if(idx>=0){page=Math.floor(idx/6);room.focus(idx%6)}
+      unavailable=false;
+    }catch{if(done||serial!==rev)return;unavailable=true}
+    update();
+  }
+  get('#gPrev').onclick=()=>room.next(-1);
+  get('#gNext').onclick=()=>room.next(1);
+  get('#gHome').onclick=()=>room.focus(-1);
+  get('#gExit').onclick=back;
+  get('#gApply').onclick=flow.start;
+  get('#gClose').onclick=back;
+  select.onchange=()=>{page=+select.value;update();room.focus(-1)};
+  const pad=get('#gStick'),knob=pad.firstElementChild;
+  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};
+  pad.onpointermove=e=>{
+    if(!pad.hasPointerCapture(e.pointerId))return;
+    const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;
+    const scale=Math.max(24,Math.hypot(x,y));
+    room.move(x/scale,-y/scale);knob.style.transform='translate('+x*22/scale+'px,'+y*22/scale+'px)';
+  };
+  pad.onlostpointercapture=()=>{room.move(0,0);knob.style.transform=''};
+  const resize=()=>room.resize();
+  const resume=()=>{if(!document.hidden){update();refresh()}};
+  window.addEventListener('resize',resize);
+  document.addEventListener('visibilitychange',resume);
+  const poll=setInterval(()=>{if(!document.hidden)refresh()},45000);
+  hint.textContent='Checking the exhibition…';
+  refresh();
+  return {back,step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
+    done=true;clearInterval(poll);clearTimeout(expiry);flow.clear();
+    window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resume);
+    room.dispose();renderer.dispose();renderer.forceContextLoss();
+  }};
+}

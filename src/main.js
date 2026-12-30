@@ -4,6 +4,7 @@ import {makeActor} from './actors.js';
 import {art,makeRoom} from './gallery.js';
 import {bearChats,bearTalk} from './bear-story.js';
 import {makeBear} from './bear-rig.js';
+import {addGuestButton,openGuest} from './guest.js';
 import {makeVisit} from './friends.js';
 import {friendActors} from './friend-actors.js';
 import {originalSlots,fitsSalons} from './edition.js';
@@ -278,7 +279,12 @@ function disposeDrawing(){
   album?.close();
   replay?.dispose();replay=null;storedPanel=null;
 }
+let guestSalon=null;
+function enterGuest(){
+  if(__PAGES__&&!mode&&!emerge)guestSalon=openGuest({openPanel,exit});
+}
 function openPanel(type,html){
+  if(guestSalon){guestSalon.dispose();guestSalon=null}
   reaction.stop();
   disposeDrawing();
   still=false;mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
@@ -287,6 +293,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  if(guestSalon){guestSalon.dispose();guestSalon=null}
   reaction.stop();
   pose?.preview?.dispose();
   disposeDrawing();
@@ -1188,6 +1195,7 @@ function bind(){
     if(e.metaKey||e.ctrlKey||e.altKey)return;
     const code=e.code;
     if(mode==='building')return;
+    if(guestSalon&&e.key==='Escape')return guestSalon.back();
     if(e.key==='Escape'){
       if(pose?.preview)return backToPrint();
       if(mode==='printZoom')inspect(currentPrint(),false,false);
@@ -1286,6 +1294,10 @@ let lastTime=0,still=false;
 function tick(stamp){
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
+  if(guestSalon){
+    if(visit?.active)visit.move(walkState());
+    guestSalon.step(stamp/1000,dt);requestAnimationFrame(tick);return;
+  }
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
   const desk=['art','zoom','printView','printZoom','catalogue','bears','salonMap'].includes(mode);
@@ -1376,6 +1388,11 @@ async function init(){
     remote=friendActors(bears,studio);
     visit=makeVisit({openPanel,exit,notify,bears,canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
+  }
+  if(__PAGES__){
+    addGuestButton(enterGuest);
+    window.addEventListener('hashchange',()=>{if(location.hash==='#vvip')enterGuest()});
+    if(entry==='#vvip')enterGuest();
   }
   await frame();tick(performance.now());
   await frame();$('loading').remove();document.body.dataset.ready='yes';

@@ -46,6 +46,28 @@ async function launch(){
     const panel=document.getElementById('loading');
     panel.querySelector('small').textContent=count?'Selected works on OpenSea':'The exhibition is between hangings.';
     panel.querySelector('.bar').remove();
+    // Paid guest displays remain accessible even if the main collection empties.
+    const {openGuest}=await import('./guest.js');
+    const overlay=document.getElementById('overlay'),button=document.createElement('button');
+    button.id='vvip';button.textContent='VVIP Salon';
+    let room=null,frame,last;
+    function exit(){
+      cancelAnimationFrame(frame);room.dispose();room=null;
+      overlay.hidden=true;overlay.replaceChildren();panel.hidden=false;button.focus();
+    }
+    function draw(t){
+      room.step(t/1000,(t-last)/1000);last=t;frame=requestAnimationFrame(draw);
+    }
+    button.onclick=()=>{
+      panel.hidden=true;
+      room=openGuest({openPanel:(type,html)=>{
+        overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;
+      },exit});
+      last=performance.now();draw(last);
+    };
+    panel.append(button);
+    window.addEventListener('keydown',e=>{if(e.key==='Escape')room?.back()});
+    if(location.hash==='#vvip')button.click();
     for(const item of data.items){
       const a=document.createElement('a');
       a.textContent=item.title;a.href=openSeaItem(data.series,item.number);a.rel='noopener noreferrer';
