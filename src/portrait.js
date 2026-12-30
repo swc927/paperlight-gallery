@@ -36,6 +36,20 @@ export function makeStudio(scene,room,renderer){
   });
   const wall=new T.Mesh(new T.PlaneGeometry(2,2),blur);
   wall.frustumCulled=false;wall.renderOrder=-100;stage.add(wall);
+  // In portrait mode the live scene is blurred behind the separate
+  // subject. Place a contact shadow on the subject's own floor plane.
+  const contact=new T.Mesh(new T.PlaneGeometry(1.16,.86),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 xy;
+      void main(){xy=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 xy;
+      void main(){
+        vec2 feet=vec2(abs(xy.x)-.235,xy.y);
+        float shade=.38*exp(-dot(xy,xy)*3.9)+.48*exp(-dot(feet,feet)*10.);
+        gl_FragColor=vec4(.05,.016,.038,shade);
+      }`
+  }));
+  contact.rotation.set(-Math.PI/2,0,0,'YXZ');stage.add(contact);
   const last=new T.Vector3(0,0,0);
   function capture(point){
     if(last.distanceToSquared(point)<.065)return;
@@ -51,6 +65,8 @@ export function makeStudio(scene,room,renderer){
     const subject=actor.root;
     const eye=actor.headPoint();
     const at=renderer.getRenderTarget();
+    contact.visible=!!subject.userData.bear&&!partner;
+    contact.position.copy(subject.position);contact.rotation.y=subject.rotation.y;
     stage.add(subject);
     if(partner)stage.add(partner.root);
     try{
@@ -97,8 +113,18 @@ export function compose(camera,actor,pose){
   if(pose.bears){
     // Keep the lens in place while the model shows its reverse.
     if(!lit)actor.root.rotation.y+=Math.PI;
-    const center=new T.Vector3(-.39,.823+.437*lens,z);
-    const radius=2.65,span=Math.max(2.69-1.85*lens,(1.53-.64*lens)/camera.aspect);
+    const center=new T.Vector3(-.39,.836+.413*lens,z);
+    const radius=3.12;
+    // Follow the carrying side around the figure on narrow screens.
+    // Gradually return to the face as the visitor zooms in.
+    const matched=actor.root.userData.collection;
+    if(matched){
+      const shift=.229*(1-lens)*clamp((1.25-camera.aspect)*1.7,0,1);
+      center.x+=shift*Math.cos(actor.root.rotation.y);
+      center.z-=shift*Math.sin(actor.root.rotation.y);
+    }
+    const width=matched?2.20-1.13*lens:1.53-.64*lens;
+    const span=Math.max(2.70-1.81*lens,width/camera.aspect);
     camera.position.set(Math.sin(a+theta)*radius*Math.cos(tilt),radius*Math.sin(tilt),Math.cos(a+theta)*radius*Math.cos(tilt)).add(center);
     camera.lookAt(center);
     return 360/Math.PI*Math.atan(span/(radius*2));

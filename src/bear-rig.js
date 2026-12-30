@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {dressBear} from './bear-clothes.js';
 import {headwear} from './bear-headwear.js';
+import {dressCollection} from './collection-rig.js';
 import {vinylFinish} from './vinyl-finish.js';
 
 const tau=2*Math.PI,{sin,cos,max,min,abs,sign}=Math;
@@ -57,15 +58,20 @@ function shield(width,height,z,roll){
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setIndex(ix);geo.computeVertexNormals();return geo;
 }
-function lipSurface(chin,u){
+function lipSurface(chin,u,collection=false){
   const geometry=new T.PlaneGeometry(.218,.113,16,10);
   const attr=geometry.attributes.position;
   for(let i=0;i<attr.count;i++){
     const x=attr.getX(i),y=attr.getY(i)-.034;
+    if(collection){
+      const v=y-.024;
+      attr.setXYZ(i,x,v,.094*Math.sqrt(1-(x/.205)**2-(v/.175)**2)+.002);
+      continue;
+    }
     attr.setXYZ(i,x,y,.101*Math.pow(Math.max(0,1-(abs(x)/.168)**2.5-(abs(y)/.096)**2.5),.4)+.0017);
   }
   const material=new T.ShaderMaterial({
-    uniforms:u,
+    uniforms:u,defines:collection?{PORTRAIT:1}:{},
     vertexShader:`
       varying vec2 xy;
       void main(){xy=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -73,6 +79,9 @@ function lipSurface(chin,u){
       uniform float jaw,smile,width,rounding;
       varying vec2 xy;
       void main(){
+        #ifdef PORTRAIT
+          if(jaw<.025)discard;
+        #endif
         float x=xy.x/(.63+.14*width+.12*smile-.29*rounding*jaw);
         float gap=.074+.64*jaw;
         float v=xy.y-.23*x*x*(.21+smile*1.1);
@@ -98,6 +107,15 @@ export function makeBear(spec,studio){
     gaze:{value:new T.Vector2()},iris:{value:new T.Color(iris)},probe:{value:studio?.probe??null}
   };
   u.pattern={value:spec.i%4};
+  if(spec.traits){
+    root.userData.collection=true;
+    const sides=[-1,1],arms=sides.map(s=>joint(body,s*.315,.126,0));
+    const parts={root,body,head,arms,chin:joint(head),ears:sides.map(()=>joint(head)),
+      paws:arms.map(arm=>joint(arm,0,-.39,.018)),legs:sides.map(s=>joint(root,s*.131,.29)),
+      shoes:sides.map(s=>joint(root,s*.132,.114))};
+    const attire=dressCollection(parts,spec,{shell,probe:u.probe.value,u,lipSurface});
+    return animate(parts,spec,u,attire);
+  }
   const vinyl=vinylFinish(u);
   const sets=new Map(),cream=0xfff1db,ink=0x151627,graphite=0x292943;
   const metal=seed%3?0xffbc65:0xcadbea;
@@ -230,6 +248,11 @@ export function makeBear(spec,studio){
   const attire=dressBear({root,body,head,arms,paws,ears,legs,shoes},spec);
   headwear(head,spec);
 
+  return animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire);
+}
+
+function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
+  const {seed}=spec,rest=chin.position.y;
   // Plant each foot for half a stride, then return it along a lifted arc.
   // Sweep phase from travelled distance to keep the contact speed consistent.
   let at=-1,phase=0,pace=0,step=.215,lastYaw=root.rotation.y,turn=0;
@@ -268,7 +291,7 @@ export function makeBear(spec,studio){
     u.width.value+=((acting.wide??.28)-u.width.value)*blend;
     u.rounding.value+=((acting.round??.18)-u.rounding.value)*quick;
     u.gaze.value.lerp(gazeTarget.set((acting.lookX??0)*.54+.045*sin(now*1.4),(acting.lookY??0)*.45+.044*cos(now*1.54)),blend);
-    chin.position.y=-.137-.009*u.jaw.value;
+    chin.position.y=rest-.009*u.jaw.value;
     chin.rotation.x=.046*u.jaw.value;
     for(let i=0;i<2;i++){
       const s=i?1:-1;
@@ -294,7 +317,7 @@ export function makeBear(spec,studio){
       leg.rotation.x=-Math.atan2(drag,riseY);
       leg.scale.y=Math.hypot(riseY,drag)/.354;
     }
-    attire?.(t,pace,phase);
+    attire?.(t,pace,phase,speech);
   }
   function dispose(){
     root.removeFromParent();

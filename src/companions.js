@@ -1,3 +1,5 @@
+import {collectionLook} from './collection-look.js';
+
 const names=[
   'Maple','Pip','Beryl','Taro','Clover','Nori',
   'Juno','Lychee','Teddy','Nico','Waffle','Poppy',
@@ -43,8 +45,7 @@ const bagTypes=[/DUFFEL/,/SHOULDER/,/GIG/,/PACK/,/TOTE/,/GUARDER|BAG/];
 const lighting=[[/COPPER/,0xff9044],[/GOLD|YELLOW/,0xffcf42],[/BLUE|NAVY/,0x63caff],
   [/RED|MAGENTA|PINK/,0xff608e],[/GREEN/,0x72ffba],[/WHITE/,0xd4f8ff]];
 
-// Only broad colour and clothing categories reach the model. Neither the
-// original artwork nor any artwork geometry is used as a face or a texture.
+// Keep the original family mapping for editions without a complete look.
 export function companions(numbers=[],wardrobe=[]){
   const keys=numbers.length?numbers:names.map((_,i)=>String(i+1));
   return keys.map((number,i)=>{
@@ -59,11 +60,11 @@ export function companions(numbers=[],wardrobe=[]){
     const iris=lighting.find(([rule])=>rule.test(t.Glasses))?.[1]??eyes[(i*5+group)%6];
     return {i,number,name:names[i%names.length]+(i>=names.length?' II':''),seed,
       fur:paints.get(t.Skin)??fur[(i+group*7)%fur.length],coat,accent,iris,hat,outfit,prop,cap,
-      style:[hats[hat],coats[outfit],props[prop]],pitch:.96+(i*11%13)*.008};
+      style:[hats[hat],coats[outfit],props[prop]],pitch:.96+(i*11%13)*.008,...collectionLook(t)};
   });
 }
 export function lookup(bear,q){
-  const words=[bear.name,'#'+bear.number,...bear.style].join(' ').toLowerCase();
+  const words=[bear.name,'#'+bear.number,...bear.style,...Object.values(bear.traits??{})].join(' ').toLowerCase();
   return q.trim().toLowerCase().split(/\s+/).every(part=>/^#\d+$/.test(part)?part==='#'+bear.number:words.includes(part));
 }
 export function party(count,first=0){

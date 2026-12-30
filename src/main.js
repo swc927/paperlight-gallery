@@ -24,7 +24,7 @@ import {galleryMusic} from './gallery-music.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
-import {printCount,printNumbers,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
+import {printCount,printNumbers,printImage,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
 const SALON=halls.length;
@@ -579,12 +579,25 @@ function previewStatus(){
 function loadPreview(id){
   pose.preview?.dispose();
   pose.id=id;pose.preview=makeBear(bears[id],studio);
+  const reference=$('printReference');
+  if(reference){
+    reference.src=printImage(id);
+    reference.alt='Original artwork #'+bears[id].number;
+  }
   syncStudio(overlay,pose,spring);previewStatus();
 }
 function previewBear(){
-  pose={id:0,z:stageZ(),theta:-.24,tilt:.06,lit:true,zoom:13,
+  pose={id:0,z:stageZ(),theta:-.325,tilt:.055,lit:true,zoom:9,
     bears:bears.map(b=>b.name+' #'+b.number)};
   openPanel('portrait',portraitControls(closeButton,svg));
+  if(bears[currentPrint()].traits){
+    const label=overlay.querySelector('.studioName');
+    const card=document.createElement('details');
+    card.className='referenceCard';
+    card.open=innerWidth>=840&&innerHeight>=540;
+    card.innerHTML='<summary>Original print</summary><img id="printReference" draggable="false" alt="">';
+    label.append(card);
+  }
   const play=overlay.querySelector('[data-cmd=save]');
   play.id='wearPreview';play.dataset.cmd='wearPreview';play.removeAttribute('aria-label');
   overlay.querySelector('[data-cmd=prev]').setAttribute('aria-label','Previous bear');
@@ -1181,6 +1194,12 @@ async function init(){
   const key=new T.DirectionalLight(0xffecd4,1.65);key.position.set(-3,6,-2);
   scene.add(key,new T.HemisphereLight(0xfff8f0,0xddd9ea,1.85));
   await Promise.all([document.fonts.load('400 36px Display'),document.fonts.load('700 15px Nunito')]);
+  // Only the card faces need small illustrations from the original prints.
+  const loader=new T.TextureLoader();
+  await Promise.all(bears.filter(b=>['JOKER CARD','PLAYING CARDS'].includes(b.traits?.Accessories)).map(async b=>{
+    b.image=await loader.loadAsync(printImage(b.i));
+    b.image.colorSpace=T.SRGBColorSpace;b.image.anisotropy=4;b.image.userData.keep=true;
+  }));
   await frame();room=await makeRoom(scene);lobby={scene,room};
   $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
   await frame();

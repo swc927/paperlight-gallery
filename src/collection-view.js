@@ -6,9 +6,10 @@ import {makeWall} from './print-wall.js';
 const payload=JSON.parse(document.getElementById('prints').textContent);
 export const personal=!!payload;
 export const printNumbers=payload?.items.length===90?payload.items.map(item=>item.number):[];
+export const printImage=i=>payload.items[i].image;
 export const wardrobe=printNumbers.length?payload.items.map(({traits})=>{
-  const {Skin,Head,Clothes,Bag,Glasses}=traits;
-  return {Skin,Head,Clothes,Bag,Glasses};
+  const {Skin,Head,Clothes,Bag,Glasses,Accessories,Necklace}=traits;
+  return {Skin,Head,Clothes,Bag,Glasses,Accessories,Necklace};
 }):[];
 const collection=payload??{
   label:'Paperlight',series:'Artist selection',

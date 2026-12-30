@@ -243,8 +243,25 @@ async function tour(touch){
     }
     await cmd('collect-'+(n-1));
     if(n===90){
-      const label=async index=>assert.ok(await el('#modelName').textContent()===badge(roster[index]),'3D preview number');
-      await cmd('previewBear');await label(89);await cmd('next');await label(0);
+      const label=async index=>{
+        assert.equal(await el('#modelName').textContent(),badge(roster[index]),'3D preview number');
+        if(await el('#printReference').count()){
+          const match=await el('#printReference').evaluate(async(img,i)=>{
+            await img.decode();
+            return img.src===JSON.parse(document.getElementById('prints').textContent).items[i].image;
+          },index);
+          assert.ok(match,'Preview and original must share the same print');
+        }
+      };
+      await cmd('previewBear');await label(89);
+      if(await el('.referenceCard').count()){
+        const original=el('#printReference'),shown=await original.isVisible();
+        await click('.referenceCard summary');
+        assert.notEqual(await original.isVisible(),shown);
+        await click('.referenceCard summary');
+        assert.equal(await original.isVisible(),shown);
+      }
+      await cmd('next');await label(0);
       await cmd('prev');await label(89);await cmd('light');await close();
       await el('#overlay.printView').waitFor();
       await cmd('buddy');await playing(last);

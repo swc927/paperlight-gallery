@@ -4,7 +4,7 @@
 
 The public game opens inside the theatre with 90 PhantaBear prints. Choose **Full wall** for the entire set or **Bears · 90** to switch companions. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
-Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of 90 original bear companions, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
+Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
 ## Walk with friends
 
@@ -45,15 +45,15 @@ Choose **Pencil study** to see the graphite portrait. Select **Bring … to life
 
 ## Bear companions
 
-Open **Bears · 90** or press **K**. Search by name, outfit or number. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
+Open **Bears · 90** or press **K**. Search by name, print number, outfit or accessory. Try **skateboard** or **gold glasses**. A leading # selects an exact number. Choose **Play** to walk as that bear, or **Talk** on another card to bring a friend into a voiced scene. **Talk to** in the scene opens three dialogue choices. In the lobby and the six promenade halls, you can also tap a visitor or approach and press E.
 
 Six bears share the floor at once. Select **Here now** to find them in the album. **New group** cycles through fifteen groups of six. Choose **Artists** to restore the six artists. The bear album stays available in every room. **Portrait** works with either cast. Reloading starts a fresh group.
 
-In a 90-print exhibit, open a print and choose **3D preview**. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and number plate. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
+In a 90-print exhibit, open a print and choose **3D preview**. Open **Original print** to compare the illustration with the model. Drag to orbit, zoom with the slider and choose **Turn around** to inspect the bag and back of the outfit. The arrows cycle through all 90 models. Close to return to the original print or choose **Play as** to take control. **Play companion** skips the preview. Looking at a model leaves the active player and multiplayer reservations unchanged.
 
-The 3D visitors are original designer toys. Their colour, visor lighting and broad clothing categories use the matching catalogue entry. The faces, glowing display patterns, jewellery, patterns and footwear are original designs. The models do not duplicate the illustrated characters, branded graphics or hand-held props. The standard build numbers its companions from 1 through 90 and supplies its own wardrobe.
+The PhantaBear edition uses the supplied drawings as visual references. Each bear has a sculpted face, two reflective star lenses and a matching set of headwear, clothing, jewellery, luggage and held objects. The preview, album, solo player and friends use the same model. Backs, feet and parts hidden by the pose are inferred. Small lettering and fabric patterns are approximate. The standard edition without these prints retains the original vinyl visitors.
 
-The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its speaking rate slightly. A guest may occupy a different speaking role when invited to a new group. The bears move their mouths to the speech, glance at one another, blink, gesture and react. Their outfits, ears and accessories move as they walk.
+The 25 bear scenes use the gallery’s six voice tracks. Each bear adjusts its speaking rate slightly. A guest may occupy a different speaking role when invited to a new group. The bears move their mouths to the speech, turn towards each other, gesture and react. Their outfits, ears and accessories move as they walk.
 
 ## Collector’s theatre
 

@@ -87,3 +87,17 @@
 #joinChat{position:absolute;left:var(--space);top:calc(var(--space) + env(safe-area-inset-top));background:#371c36dc;color:#fff2d8;border:1px solid #ffcf8b88;min-height:40px;font-size:14px}
 #joinChat:hover{background:#7c3844}
 @media(max-height:600px),(max-width:520px){#joinChat{font-size:12px;top:12px;min-height:35px}}
+
+/* The reference belongs to the selected print, including after wraparound. */
+.referenceCard{pointer-events:auto;margin-top:18px;padding:5px;width:fit-content;background:#291728cc;border:1px solid #ffdfb786;border-radius:15px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.referenceCard summary{display:flex;cursor:pointer;align-items:center;gap:15px;justify-content:space-between;color:#fff6e3;font-size:13px;padding:6px 10px;list-style:none}
+.referenceCard summary::-webkit-details-marker{display:none}
+.referenceCard summary:after{content:'+';font-size:16px;color:#ffd28a}
+.referenceCard[open] summary:after{content:'−'}
+.referenceCard img{display:block;width:clamp(148px,17vw,270px);height:auto;aspect-ratio:1;border-radius:10px;pointer-events:none}
+.referenceCard summary:focus-visible{outline:2px solid #ffd28a;border-radius:12px}
+@media(max-width:839px),(max-height:539px){
+ .referenceCard{margin-top:6px;padding:3px;border-radius:12px}
+ .referenceCard summary{padding:3px 7px;font-size:12px}
+ .referenceCard img{width:min(34vw,145px)}
+}

@@ -23,12 +23,17 @@ export function makeAlbum(renderer,studio,bears){
     const spec=bears[i],actor=model??makeBear(spec,studio);
     const {root}=actor,old=root.parent,where=root.position.clone(),before=root.rotation.clone();
     const visible=root.visible,rt=renderer.getRenderTarget();
+    const matched=!!spec.traits;
+    const span=matched?.813:.665;
+    Object.assign(camera,{left:-span,right:span,top:span,bottom:-span});
+    camera.updateProjectionMatrix();
     scene.background=new T.Color(spec.accent).lerp(new T.Color(0xffecd3),.48);
     try{
-      const center=spec.hat===4?1.375:1.29;
-      camera.position.y=center+.115;camera.lookAt(0,center,0);
+      const center=matched?1.196:spec.hat===4?1.375:1.29;
+      camera.position.set(matched?.08:0,center+.115,3);
+      camera.lookAt(camera.position.x,center,0);
       scene.add(root);root.visible=true;root.position.set(0,0,0);
-      root.rotation.set(0,i%2?.24:-.24,0);
+      root.rotation.set(0,matched?.38:i%2?.24:-.24,0);
       actor.update(0,0,false,true,true,{mood:'smile'});
       renderer.setRenderTarget(target);renderer.render(scene,camera);
       renderer.readRenderTargetPixels(target,0,0,size,size,buffer);
