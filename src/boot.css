@@ -1,0 +1,24 @@
+/* The public player can offer a way out before any large data block arrives. */
+#loading{overflow:auto;touch-action:pan-y;justify-content:flex-start;text-align:center;padding:24px 18px}
+#loading>*{flex:none}
+#loading .logo{margin-top:auto}
+#loading:after{content:"";margin-bottom:auto}
+#loading small{text-transform:uppercase;color:#ffe3b5;line-height:1.55}
+#loading .bar{width:min(260px,82vw);border-radius:8px;height:4px;margin-top:22px}
+#loading .bar:after{animation:none;width:var(--completed,0%);background:linear-gradient(90deg,#eb9e84,#ffdda1)}
+#bootNote,#loading noscript{font-size:14px;line-height:1.45;max-width:300px;margin-top:20px}
+#bootPhotos,#bootHelp a,#bootRetry{color:#fff3d6;font-size:14px;line-height:1.3;text-underline-offset:4px;
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding-inline:18px}
+#bootPhotos{margin-top:18px;font-weight:850;background:#ffedce;color:#422333;border-radius:40px;text-decoration:none}
+#bootPhotos:hover{background:#fff8ef}
+#bootHelp{display:flex;gap:4px;align-items:center;justify-content:center;margin-top:8px}
+#bootRetry{background:none;box-shadow:none;border:0;text-decoration:underline;transform:none}
+#loading a:focus-visible,#bootRetry:focus-visible{outline:3px solid #fff0ca;outline-offset:3px}
+#loading>#vvip{margin-top:16px}
+#loading>a:not(#bootPhotos){padding:6px}
+@media(max-height:470px){
+  #loading{padding:12px}
+  #loading .logo{height:40px;width:48px}
+  #loading h1{margin:6px 0;font-size:32px}
+  #bootNote,#loading noscript,#bootPhotos,#loading .bar{margin-top:10px}
+}

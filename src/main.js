@@ -313,6 +313,7 @@ function exit(){
 function help(){
   openPanel('help','<section class="panel">'+closeButton+'<div class="caps">Marina Bay Gallery</div><h2>How to play</h2>'+
     '<p>Explore as a bear or an artist. Find all six portraits to unlock a group photo.</p>'+
+    (__PAGES__?'<p><a href="https://phantabear.com/prints.php" target="_blank" rel="noopener noreferrer">Browse photos and find your original PNG ↗</a></p>':'')+
     '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
     (visit?'<b>Friends</b><span>Create a room and copy its link. Use K to change bears. Select a friend’s face to meet them.</span>':'')+
     '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
@@ -1362,8 +1363,10 @@ async function init(){
     b.image=await loader.loadAsync(printImage(b.i));
     b.image.colorSpace=T.SRGBColorSpace;b.image.anisotropy=4;b.image.userData.keep=true;
   }));
+  if(__PAGES__)window.paperlightBoot.phase(9,'Building the gallery');
   await frame();room=await makeRoom(scene);lobby={scene,room};
-  $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
+  if(__PAGES__)window.paperlightBoot.phase(10,'Hanging the prints');
+  else $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
   await frame();
   studio=makeStudio(scene,room,renderer);
   actors=names.map((name,i)=>{
@@ -1397,10 +1400,15 @@ async function init(){
     window.addEventListener('hashchange',()=>{if(location.hash==='#vvip')enterGuest()});
     if(entry==='#vvip')enterGuest();
   }
+  if(__PAGES__)window.paperlightBoot.phase(11,'Opening the doors');
   await frame();tick(performance.now());
-  await frame();$('loading').remove();document.body.dataset.ready='yes';
+  await frame();
+  if(__PAGES__)window.paperlightBoot.finish();
+  $('loading').remove();document.body.dataset.ready='yes';
 }
 init().catch(err=>{
-  console.error(err);$('loading').querySelector('small').textContent='Please open this file in Chrome with WebGL 2 enabled.';
+  console.error(err);
+  if(__PAGES__)return window.paperlightBoot.failed(!renderer);
+  $('loading').querySelector('small').textContent='Please open this file in Chrome with WebGL 2 enabled.';
   $('loading').querySelector('.bar').remove();
 });

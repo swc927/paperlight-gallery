@@ -2,6 +2,14 @@
 
 **[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
+## Photos and loading help
+
+[Browse photos](https://phantabear.com/prints.php) opens 12 works per page without the 3D player or a wallet. Choose any work to see it on OpenSea. To look up your own original, enter a PhantaBear number and select **Check MetaMask**. Pick the account that holds it directly. The site checks that address against the latest and finalized Ethereum owner and offers **Save original PNG** at the resolution OpenSea provides. A recent purchase may need time to settle. No signature, transfer or upload is needed to view a photo.
+
+Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to the game requires its owner to supply the original artwork once. The existing VVIP flow can reuse a matching previously supplied original.
+
+The solo gallery and photos run on the web host. Only a shared Friends session needs its creator's browser to stay open. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
+
 Start in **Sakura Court**, the first of nine connected salons with up to 90 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. Browsing, playing and visiting the VVIP Salon are free. Only exhibiting a guest print requires MetaMask.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.

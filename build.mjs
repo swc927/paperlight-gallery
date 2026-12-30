@@ -14,7 +14,7 @@ const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts,...(pages?['@noble/hashes']:[])].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
 const result=await build({entryPoints:[pages?'src/public-entry.js':'src/main.js'],bundle:true,
   define:{__PAGES__:String(pages),__PRINT_REVISION__:JSON.stringify(expected.slice(0,16))},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
-const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css'):''))
+const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/boot.css'):''))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
 const textures = ['rin','kai','yuna','haru','sora','rei','bay','pencil'].map(key=>url('art/'+key+'.webp','image/webp'));
@@ -25,7 +25,7 @@ const piano=['Morning Light','A Table by the Window','Blue Hour'].map(title=>({
 }));
 const cues=JSON.parse(text('voice/timing.json'));
 const template=text('src/index.html');
-const doc=(pages?pagesTemplate(template):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+const doc=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/boot.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('PRINT_VOICE',()=>url('voice/print.wav','audio/wav'))
 .replace('PIANO_DATA',()=>JSON.stringify(piano))
