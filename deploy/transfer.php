@@ -131,7 +131,15 @@ try {
 
 try {
     $lock = fopen(__DIR__ . '/holdings.php', 'r');
-    ensure($lock && flock($lock, LOCK_EX | LOCK_NB));
+    ensure($lock);
+    // Another tab may already be checking this transfer. Give it a short
+    // chance to finish, then read its committed result under the same lock.
+    // This waits only on a local file lock and never repeats an RPC call.
+    $until = microtime(true) + 5;
+    while (!flock($lock, LOCK_EX | LOCK_NB)) {
+        ensure(microtime(true) < $until);
+        usleep(80000);
+    }
     $snapshot = readCache();
     $file = $directory . '/events.json';
     $state = is_file($file) ? json_decode(file_get_contents($file), true, 8, JSON_THROW_ON_ERROR) : [];
@@ -140,8 +148,8 @@ try {
     // viewers. Bound anonymous RPC requests without retaining client addresses.
     if ($browser) {
         $last = $state['visit'] ?? 0;
-        if (isset($request['visit']) && $now - $last < 8 && empty($state['pending']))
-            eventReply(200, ['block' => $snapshot['block'], 'pending' => 0, 'changed' => false]);
+        if (isset($request['visit']) && $now - $last < (empty($state['pending']) ? 8 : 2))
+            eventReply(200, ['block' => $snapshot['block'], 'pending' => $state['pending'] ?? 0, 'changed' => false]);
         if (isset($request['tx']) && $request['tx'] === ($state['lastTx'] ?? '') &&
             $now - ($state['lastAt'] ?? 0) < 8)
             eventReply(200, ['block' => $snapshot['block'], 'pending' => $state['pending'] ?? 0, 'changed' => false]);
