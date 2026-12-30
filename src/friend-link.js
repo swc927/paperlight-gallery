@@ -1,4 +1,5 @@
 // PeerJS introduces browsers. The host alone assigns seats and accepts bear changes.
+import {editionKey} from './edition.js';
 import {capacity,visitState,pose,snapshot} from './visit-state.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>alphabet[x%32]).join('');
@@ -30,7 +31,7 @@ function send(c,msg){
   try{c.send(msg);return true}catch{return false}
 }
 export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
-  const hosting=!joinCode,code=joinCode||randomCode(),hostId='pl90-v1-'+code;
+  const hosting=!joinCode,code=joinCode||randomCode(),hostId='pl-v2-'+editionKey+'-'+code;
   const room=hosting?visitState():null,guests=new Map();
   let closed=false,peer,upstream,connected=false,sequence=0;
   let dirty=true,poseNow,previous='',lastSend=0,lastHeard=Date.now(),retryTimer;

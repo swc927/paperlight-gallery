@@ -2,7 +2,7 @@ import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
 import {collectorInput,packPrints} from './collector-input.mjs';
 import {build} from 'esbuild';
 import {localSoundtrack} from './local-soundtrack.mjs';
-import {pagesCollection,pagesTemplate} from './pages-edition.mjs';
+import {expected,pagesCollection,pagesTemplate} from './pages-edition.mjs';
 const text = path=>read(path,'utf8');
 const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
 const arg=process.argv.indexOf('--collection');
@@ -12,7 +12,8 @@ const input=collectorInput(arg<0?'':text(process.argv[arg+1]));
 const prints=pages?pagesCollection(input):input;
 const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
-const result=await build({entryPoints:['src/main.js'],bundle:true,define:{__PAGES__:String(pages)},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
+const result=await build({entryPoints:[pages?'src/public-entry.js':'src/main.js'],bundle:true,
+  define:{__PAGES__:String(pages),__PRINT_REVISION__:JSON.stringify(expected.slice(0,16))},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
 const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css'):''))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));

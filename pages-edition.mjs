@@ -3,7 +3,7 @@ import {packPrints} from './collector-input.mjs';
 
 // This fingerprint covers only the approved public exhibit, after label removal.
 // Any new selection, artwork or trait change needs a fresh publication review.
-const expected='27e6c5360ca48ed508fffcee8491305143b43a1175c0165109655f5ec3f88cc6';
+export const expected='27e6c5360ca48ed508fffcee8491305143b43a1175c0165109655f5ec3f88cc6';
 export function pagesCollection(prints){
   if(prints?.series!=='PhantaBear'||prints.items.length!==90)
     throw Error('The Pages edition requires the 90-print exhibition');

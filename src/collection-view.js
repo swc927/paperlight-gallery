@@ -1,3 +1,4 @@
+import {fitsSalons} from './edition.js';
 import {glassFinish} from './print-glass.js';
 import {works} from './exhibition.js';
 import {batch,printPage,matches} from './print-plan.js';
@@ -8,7 +9,7 @@ import {openSeaItem} from './opensea.js';
 
 const payload=JSON.parse(document.getElementById('prints').textContent);
 export const personal=!!payload;
-export const printNumbers=payload?.items.length===90?payload.items.map(item=>item.number):[];
+export const printNumbers=payload?.series==='PhantaBear'&&(__PAGES__||payload.items.length===90)?payload.items.map(item=>item.number):[];
 export const printImage=i=>payload.items[i].image;
 export const wardrobe=printNumbers.length?payload.items.map(({traits})=>{
   const {Skin,Head,Clothes,Bag,Glasses,Accessories,Necklace}=traits;
@@ -49,7 +50,7 @@ export function salonControls(inside,hall=false){
     return;
   }
   bar.innerHTML=`<div><button data-trip="list" title="Browse collection (J)">${name} · ${items.length}</button>
-    ${hall?'<button data-trip="theatre">Theatre</button>':printNumbers.length?'<button data-trip="arcade" title="Explore nine salons (L)">90 Lightboxes</button>':''}
+    ${hall?'<button data-trip="theatre">Theatre</button>':fitsSalons(printNumbers.length)?'<button data-trip="arcade" title="Explore nine salons (L)">'+printCount+' Lightboxes</button>':''}
     <button data-trip="wall">Full wall</button>${hall?'':'<button data-trip="stage">Piano</button>'}<button data-trip="entry">${hall?'Entrance':'Aisle'}</button></div>
     <div class="hanging"><button aria-label="Previous ${hall?'room':'frames'}" data-trip="back">${chevron}</button>
     ${hall?'<button class="frameText" data-trip="map" aria-haspopup="dialog" title="Choose a salon">Map <span id="pageLabel" aria-live="polite">1 / 9</span></button>':'<span class="frameText">Frames <span id="pageLabel" aria-live="polite">'+(page+1)+' / '+pages+'</span></span>'}
@@ -125,7 +126,7 @@ export function showPrint(i,open,close,fromWall=false){
     <div class="labelText"><div class="caps">${owner} &nbsp; · &nbsp; ${order.indexOf(i)+1} of ${order.length}</div>
     <h2>${title}</h2>${printCue(item)}<dl>${details}</dl>
     <div class="printActions">${printNumbers.length?'<button class="primary" data-cmd="previewBear">3D preview</button><button data-cmd="buddy">Play companion</button>':''}<button data-cmd="locate">See in room</button>
-    ${printNumbers.length&&!bar.querySelector('[data-trip=theatre]')?'<button data-cmd="findBox">Find lightbox</button>':'<button data-cmd="magnify">Enlarge</button>'}</div>
+    ${fitsSalons(printNumbers.length)&&!bar.querySelector('[data-trip=theatre]')?'<button data-cmd="findBox">Find lightbox</button>':'<button data-cmd="magnify">Enlarge</button>'}</div>
     <div class="pager"><button data-cmd="older" aria-label="Previous print">${chevron}</button>
     <button data-cmd="shelves">Collection</button>
     <button data-cmd="newer" aria-label="Next print">${chevron}</button></div></div></section>`);

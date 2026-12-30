@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {salons,placements,arcadeConstrain,bayFor} from '../src/arcade-plan.js';
+import {salons,placements,planSalons,arcadeConstrain,bayFor} from '../src/arcade-plan.js';
 import {makeArcadeRoutes} from '../src/arcade-routes.js';
 
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const around=(room,r,angle)=>({x:room.x+r*Math.sin(angle),y:0,z:room.z+r*Math.cos(angle)});
-function setup(room=salons[0],player=0){
-  const routes=makeArcadeRoutes(placements);
-  assert.equal(routes.count,72);
+function setup(room=salons[0],player=0,frames=placements){
+  const routes=makeArcadeRoutes(frames);
   const actors=Array.from({length:routes.count+1},(_,i)=>({
     height:1.65+i%7*.016,speed:0,root:{position:around(room,4.25,0),rotation:{y:0}}
   }));
@@ -17,6 +16,7 @@ function setup(room=salons[0],player=0){
 
 test('Eight readers per salon walk continuous loops, stopping to face all 90 real lightboxes',()=>{
   const {routes,actors,guests}=setup();
+  assert.equal(routes.count,72);
   const before=guests.map(g=>({...g.root.position})),seen=guests.map(()=>new Set());
   const looking=guests.map(()=>0),walking=salons.map(()=>0);
   const ticks=2400;
@@ -47,6 +47,29 @@ test('Eight readers per salon walk continuous loops, stopping to face all 90 rea
   assert.deepEqual(new Set(seen.flatMap(s=>[...s])),new Set(placements.map(frame=>frame.i)));
   assert.ok(looking.every(t=>t>ticks*.3&&t<ticks*.72));
   assert.ok(walking.every(t=>t>ticks*2&&t<ticks*6));
+});
+
+test('Readers follow the actual lightboxes after sales and purchases',()=>{
+  for(const total of [72,89,91,108]){
+    const {salons,placements,readersPerRoom}=planSalons(total);
+    const {routes,actors,guests}=setup(salons[0],0,placements);
+    assert.equal(routes.count,readersPerRoom*salons.length);
+    const seen=guests.map(()=>new Set()),before=guests.map(g=>({...g.root.position}));
+    for(let n=0;n<1560;n++){
+      routes.step(.1,actors,0);
+      for(const [i,g] of guests.entries()){
+        const {frame,phase}=g.visit,p=g.root.position;
+        const room=Math.floor(i/readersPerRoom);
+        assert.equal(placements[frame].room,room);
+        assert.equal(bayFor(p),room);
+        assert.ok(gap(before[i],p)<.2,'Reader jumped at collection size '+total);
+        Object.assign(before[i],p);
+        if(phase==='view')seen[i].add(frame);
+      }
+    }
+    for(const [i,frames] of seen.entries())
+      assert.equal(frames.size,salons[Math.floor(i/readersPerRoom)].count);
+  }
 });
 
 test('Readers stay clear of the lounge, doorways, each other and moving human visitors',()=>{

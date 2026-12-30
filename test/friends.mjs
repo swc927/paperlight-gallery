@@ -1,6 +1,7 @@
 // Set PLAYER_URL to the local HTTP preview to test a candidate before deploying.
 // Only report test stages. Playwright errors can contain private invitation links.
 import {chromium} from 'playwright';
+import {readersFor} from '../src/arcade-plan.js';
 
 const url=process.env.PLAYER_URL||'https://swc927.github.io/paperlight-gallery/';
 const wear='[data-cmd="wear-10"]';
@@ -32,10 +33,12 @@ async function visitor(browser,touch){
   page.setDefaultTimeout(30000);
   page.on('pageerror',()=>{failed=true});
   const el=s=>page.locator(s),press=s=>touch?el(s).first().tap():el(s).first().click();
+  let total;
   async function open(link){
     const response=await page.goto(link,{waitUntil:'domcontentloaded',timeout:150000});
     check(!response||response.ok());
     await el('body[data-ready]').waitFor({state:'attached',timeout:120000});
+    total=await el('#prints').evaluate(node=>JSON.parse(node.textContent).items.length);
   }
   async function friends(){
     if(!await el('#closeFriends').isVisible())await press('#friends');
@@ -48,13 +51,13 @@ async function visitor(browser,touch){
     await el('#hud').waitFor();
   }
   async function roster(count,expected){
-    const result=await page.waitForFunction(({count,expected})=>{
+    const result=await page.waitForFunction(({count,expected,total})=>{
       const rows=[...document.querySelectorAll('#visitRoster [data-guest]')];
       const bears=rows.map(n=>n.dataset.bear).sort();
       if(rows.length!==count||new Set(bears).size!==count||
-         !bears.every(n=>/^\d+$/.test(n)&&Number(n)<90))return false;
+         !bears.every(n=>/^\d+$/.test(n)&&Number(n)<total))return false;
       return !expected||bears.every((n,i)=>n===expected[i])?bears:false;
-    },{count,expected});
+    },{count,expected,total});
     return result.jsonValue();
   }
   async function album(){
@@ -62,7 +65,7 @@ async function visitor(browser,touch){
     await el('#overlay.bears').waitFor();
     await el(wear).first().waitFor({state:'attached'});
   }
-  return {page,open,el,press,friends,back,roster,album};
+  return {page,open,el,press,friends,back,roster,album,get total(){return total}};
 }
 
 // Use real touch input on the guest. Observe only the rendered label in the
@@ -173,9 +176,9 @@ async function main(){
     await host.back();
     pass();
 
-    stage='eight matching Moon Garden viewers and distinct player bears on both screens';
+    stage='matching Moon Garden viewers and distinct player bears on both screens';
     const ids=await Promise.all([host,guest].map(async viewer=>{
-      await viewer.page.waitForFunction(()=>window.moonReaders?.length===8);
+      await viewer.page.waitForFunction(n=>window.moonReaders?.length===n,readersFor(viewer.total));
       check(!await viewer.page.evaluate(()=>window.duplicateBear));
       return viewer.page.evaluate(()=>window.moonReaders.join(','));
     }));

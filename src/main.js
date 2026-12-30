@@ -6,6 +6,7 @@ import {bearChats,bearTalk} from './bear-story.js';
 import {makeBear} from './bear-rig.js';
 import {makeVisit} from './friends.js';
 import {friendActors} from './friend-actors.js';
+import {originalSlots,fitsSalons} from './edition.js';
 import {companions,party,assign} from './companions.js';
 import {makeAlbum,paw} from './bear-album.js';
 import {chats as artistChats,reactions,scenes} from './script.js';
@@ -37,7 +38,7 @@ const SALON=halls.length,ARCADE=SALON+1;
 const showVisitors=()=>!studyView||!!studyView.seat;
 const inTribute=()=>wing===SALON||wing===ARCADE;
 let arcade,bay=-1;
-const bears=companions(printNumbers,wardrobe);
+const bears=companions(printNumbers,wardrobe,originalSlots);
 let artists,album,members=party(bears.length),bearMode=false,chats=artistChats,groupStart=0;
 const bearAt=i=>bears[members[i]];
 const actorName=i=>bearMode?bearAt(i).name:names[i];
@@ -88,7 +89,7 @@ function showAccessory(){
   actor.flourish(elapsed);
   gesture=(gesture+1)%256;
 }
-const fullHouse=printNumbers.length===90&&bears.every(b=>b.traits);
+const fullHouse=fitsSalons(printNumbers.length)&&bears.every(b=>b.traits);
 const audience=fullHouse?makeAudience(bears.length):null;
 const gallerySeat=()=>wing===ARCADE?0:player;
 const galleryCast=()=>wing===ARCADE?[actors[player],...patrons.guests]:patrons?actors.concat(patrons.guests):actors;
@@ -309,7 +310,7 @@ function help(){
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
     '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
-    (fullHouse?'<b>Lightboxes</b><span>Press L to see all 90 works. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
+    (fullHouse?'<b>Lightboxes</b><span>Press L to see all '+printCount+' works. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
     '<b>Music</b><span>Select a recording or the three-piece piano playlist. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
     '<b>Listen</b><span>Press M for voices, C for two-person scenes, B for your sketchbook or Esc to return.</span>'+
     '<b>Galleries</b><span>Press G to explore 48 more works. Walk straight through the arches to visit each hall.</span>'+
@@ -363,7 +364,7 @@ function updateBay(){
 async function enterArcade(index=0,print=-1){
   if(!fullHouse)return;
   if(!arcade){
-    openPanel('building','<div class="panel"><div class="caps">Nine salons · 90 lightboxes</div><h2>Lighting all 90 prints…</h2></div>');
+    openPanel('building','<div class="panel"><div class="caps">Nine salons · '+printCount+' lightboxes</div><h2>Lighting all '+printCount+' prints…</h2></div>');
     await frame();
     try{
       const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
@@ -428,12 +429,12 @@ async function turnPage(delta){
 function salonMap(){
   // North is up, matching the view on arrival. Names match the door signs.
   const tiles=[6,7,8,5,4,3,0,1,2].map(i=>{
-    const {color,name}=salons[i];
+    const {color,name,first,count}=salons[i];
     return `<button data-cmd="salon-${i}" aria-current="${i===bay}" style="--ink:#${color.toString(16).padStart(6,'0')}">
-      <span>0${i+1}</span><strong>${name}</strong><small>${i===bay?'You are here':(10*i+1)+' – '+(10*i+10)}</small></button>`;
+      <span>0${i+1}</span><strong>${name}</strong><small>${i===bay?'You are here':(first+1)+' – '+(first+count)}</small></button>`;
   }).join('');
   openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
-    '<div class="caps">90 lightboxes · 9 rooms</div><h2>Choose a salon</h2>'+
+    '<div class="caps">'+printCount+' lightboxes · 9 rooms</div><h2>Choose a salon</h2>'+
     '<div class="salonGrid">'+tiles+'</div></section>');
 }
 function trip(cmd){
@@ -1371,7 +1372,7 @@ async function init(){
   if(inTribute()&&printNumbers.length){
     changeCompany(members);schedule(true);actors[player].root.rotation.y=-.23;
   }
-  if(__PAGES__&&printNumbers.length===90){
+  if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
     visit=makeVisit({openPanel,exit,notify,bears,canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});

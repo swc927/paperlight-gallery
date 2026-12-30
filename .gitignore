@@ -5,3 +5,8 @@ test-results/
 .env*
 *.log
 *.pem
+__pycache__/
+collector-key.php
+exhibit-owned.json
+owner.txt
+seen.json

@@ -1,4 +1,4 @@
-import {salons,placements,readersPerRoom as perRoom,arcadeConstrain,bayFor} from './arcade-plan.js';
+import {salons,placements,readersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -7,14 +7,13 @@ const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const inner=4.1,outer=8.5;
 
-// Follow the physical hanging, including the two chamfers, independent of
+// Follow the physical hanging, including any filled corners, independent of
 // catalogue order. Alternate circulation between rooms, never within a room.
-function tour(room,frames){
+function tour(room,frames,perRoom){
   const direction=room.i%2?-1:1;
-  const stops=placements.filter(box=>box.room===room.i).map(({i})=>{
-    const point=frames[i].point;
-    return {frame:i,point,angle:facing(room,point)};
-  }).sort((a,b)=>direction*(a.angle-b.angle));
+  const stops=frames.filter(box=>box.room===room.i)
+    .map(({i,point})=>({frame:i,point,angle:facing(room,point)}))
+    .sort((a,b)=>direction*(a.angle-b.angle));
   const people=Array.from({length:perRoom},(_,k)=>{
     const seed=room.i*perRoom+k,pace=1.04+.049*((seed*5)%8);
     // Enough separation for a pause at the closer pairs of pictures.
@@ -114,7 +113,7 @@ function move(group,actors,time,dt,initial){
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
     limit(p,room);
   }
-  // Eight readers per room. Check 28 pairs locally, never every spectator
+  // Up to eight readers per room. Check at most 28 pairs locally, never every spectator
   // against the entire gallery. Only repeat when a collision actually moved one.
   for(let pass=0;pass<16;pass++){
     let changed=false;
@@ -142,7 +141,8 @@ function move(group,actors,time,dt,initial){
 }
 
 export function makeArcadeRoutes(frames=placements){
-  const groups=salons.map(room=>tour(room,frames));
+  const perRoom=readersFor(frames.length);
+  const groups=salons.map(room=>tour(room,frames,perRoom));
   const readers=groups.flatMap(group=>group.people);
   let previousPlayer,time=0;
   function update(dt,actors,player,initial,friends=[]){

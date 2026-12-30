@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {guestSelection,makeAudience} from '../src/gallery-guests.js';
+import {planSalons} from '../src/arcade-plan.js';
 
 test('Spectators reserve no playable slots and only conflicting outfits change',()=>{
   const cast=[0,1,2,3,4,5],first=guestSelection(90,11,cast,[],[]);
@@ -30,5 +31,21 @@ test('A single roster keeps the theatre, all salons and every playable choice di
     assert.equal(new Set([...online,...other,...friends.map(f=>f.bear)]).size,89);
     assert.deepEqual(online,makeAudience(90)([],friends.reverse(),true));
     assert.deepEqual(hall,select(cast,[],true));
+  }
+});
+
+test('Smaller collections reserve six distinct players before assigning spectators',()=>{
+  for(let count=72;count<=108;count++){
+    const select=makeAudience(count),{readersPerRoom,salons}=planSalons(count);
+    assert.equal(readersPerRoom,Math.min(8,Math.floor((count-17)/9)));
+    const cast=[count-1,0,1,2,3,4],online=cast.map(bear=>({bear}));
+    for(const friends of [[],online]){
+      const hall=select(cast,friends,true),theatre=select(cast,friends,false);
+      assert.equal(hall.length,salons.length*readersPerRoom);
+      assert.equal(theatre.length,11);
+      const roster=[...cast,...hall,...theatre];
+      assert.ok(roster.every(i=>Number.isInteger(i)&&i>=0&&i<count));
+      assert.equal(new Set(roster).size,roster.length);
+    }
   }
 });

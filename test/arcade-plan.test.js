@@ -1,12 +1,46 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {salons,placements,bayFor,bayEntry,arcadeBoom,arcadePath,arcadeSight,arcadeConstrain} from '../src/arcade-plan.js';
+import {salons,placements,planSalons,bayFor,bayEntry,arcadeBoom,arcadePath,arcadeSight,arcadeConstrain} from '../src/arcade-plan.js';
+
+test('Every supported collection gets one reachable hanging per print and contiguous room labels',()=>{
+  for(const total of [71,109,90.5,NaN,'90',null])assert.throws(()=>planSalons(total),RangeError);
+  for(let total=72;total<=108;total++){
+    const {salons,placements}=planSalons(total);
+    assert.equal(placements.length,total);
+    assert.equal(new Set(placements.map(({point:p})=>p.x+','+p.z)).size,total);
+    let next=0;
+    for(const room of salons){
+      assert.equal(room.first,next);
+      assert.ok(room.count>=8&&room.count<=12);
+      assert.equal(room.walls.reduce((n,w)=>n+w.count,0),room.count);
+      for(const wall of room.walls){
+        if(wall.width>9)assert.equal(wall.count,2);
+        else assert.ok(wall.count===0||wall.count===1);
+      }
+      for(const {i,point,normal} of placements.slice(next,next+room.count)){
+        assert.equal(i,next++);
+        assert.equal(placements[i].room,room.i);
+        const p={x:point.x+normal.x*7.3,z:point.z+normal.z*7.3};
+        assert.equal(bayFor(p),room.i);
+        assert.deepEqual(arcadeConstrain({...p}),p);
+        assert.ok(arcadeSight(p,point));
+      }
+    }
+    assert.equal(next,total);
+  }
+  for(const total of [89,91]){
+    const plan=planSalons(total);
+    assert.deepEqual(plan.placements.slice(0,80),placements.slice(0,80));
+    assert.equal(plan.salons[8].count,total-80);
+  }
+});
 
 test('All 90 works have an unobstructed viewing position on desktop and phone',()=>{
   assert.equal(placements.length,90);
   for(const room of salons){
     const works=placements.filter(f=>f.room===room.i);
     assert.equal(works.length,10);
+    assert.deepEqual(room.walls.map(w=>w.count),room.i%2?[2,0,2,1,2,0,2,1]:[2,1,2,0,2,1,2,0]);
     for(const {point,normal} of works)for(const dist of [4.15,5.8,7.3]){
       const p={x:point.x+normal.x*dist,z:point.z+normal.z*dist};
       assert.equal(bayFor(p),room.i);

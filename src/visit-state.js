@@ -1,6 +1,7 @@
 import {arcadeWidth,arcadeLength} from './arcade-plan.js';
 export const capacity=6;
-const bearCount=90,turn=2*Math.PI;
+import {exhibitCount as bearCount} from './edition.js';
+const turn=2*Math.PI;
 const validId=id=>typeof id==='string'&&/^[a-z0-9]{1,16}$/.test(id);
 const validBear=bear=>Number.isInteger(bear)&&bear>=0&&bear<bearCount;
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));

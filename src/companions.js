@@ -46,10 +46,10 @@ const lighting=[[/COPPER/,0xff9044],[/GOLD|YELLOW/,0xffcf42],[/BLUE|NAVY/,0x63ca
   [/RED|MAGENTA|PINK/,0xff608e],[/GREEN/,0x72ffba],[/WHITE/,0xd4f8ff]];
 
 // Keep the original family mapping for editions without a complete look.
-export function companions(numbers=[],wardrobe=[]){
+export function companions(numbers=[],wardrobe=[],slots=[]){
   const keys=numbers.length?numbers:names.map((_,i)=>String(i+1));
   return keys.map((number,i)=>{
-    const group=Math.floor(i/6),seed=1+i*67;
+    const original=slots[i]??i,group=Math.floor(original/6),seed=1+original*67;
     const t=wardrobe[i]||{};
     const outfit=family(t.Clothes,coatTypes,i%6);
     const hat=family(t.Head,hatTypes,(i+group)%6);
@@ -58,9 +58,9 @@ export function companions(numbers=[],wardrobe=[]){
     const cap=/WHITE/.test(t.Head)?0xf6f2df:/BROWN/.test(t.Head)?0x915234:
       /BLACK| BK$/.test(t.Head)?0x202035:/ KH$/.test(t.Head)?0xc8af81:coat;
     const iris=lighting.find(([rule])=>rule.test(t.Glasses))?.[1]??eyes[(i*5+group)%6];
-    return {i,number,name:names[i%names.length]+(i>=names.length?' II':''),seed,
+    return {i,number,name:names[original%names.length]+(original>=names.length?' II':''),seed,
       fur:paints.get(t.Skin)??fur[(i+group*7)%fur.length],coat,accent,iris,hat,outfit,prop,cap,
-      style:[hats[hat],coats[outfit],props[prop]],pitch:.96+(i*11%13)*.008,...collectionLook(t)};
+      style:[hats[hat],coats[outfit],props[prop]],pitch:.96+(original*11%13)*.008,...collectionLook(t)};
   });
 }
 export function lookup(bear,q){

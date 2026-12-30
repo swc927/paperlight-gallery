@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {arcadeSight,bayFor,bays,readersPerRoom} from './arcade-plan.js';
+import {arcadeSight,bayFor,bays,readersFor,theatreReaders} from './arcade-plan.js';
 import {makeBear} from './bear-rig.js';
 
 // Reserve the six local cast slots and every real visitor. Only replace a
@@ -27,7 +27,7 @@ export function guestSelection(count,size,cast,friends,previous){
 // Online, the host roster replaces the local cast. Start from a common
 // assignment on every peer so arriving in a different order cannot change it.
 export function makeAudience(count){
-  const split=bays*readersPerRoom,size=split+11;
+  const split=bays*readersFor(count),size=split+theatreReaders;
   const seed=guestSelection(count,size,[],[],[]);
   let solo=seed;
   return (cast,friends,salons)=>{

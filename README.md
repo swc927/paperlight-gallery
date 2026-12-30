@@ -2,9 +2,15 @@
 
 **[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
-Start in **Sakura Court**, the first of nine connected salons with 90 PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
+Start in **Sakura Court**, the first of nine connected salons with up to 90 approved PhantaBear lightboxes. Choose **Map** to jump between salons, **[Theatre](https://phantabear.com/#theatre)** for the Jay Chou stage, **Full wall** for an overview or **Bears · 90** to switch companions. Press **X** or tap the sparkle beside the camera to show off your bear’s accessory. Tap once if the piano needs a gesture. The initial page contains about 32 MB of game data. Use a WebGL 2 browser. No account or wallet is required.
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
+
+## Collection updates
+
+The public gallery checks which approved bears are still held when a visit starts. Hostinger reads finalized Ethereum ownership once an hour. Simply listing a bear leaves it visible. After a transfer out, the next verified update hides it from displays, searches, characters and crowds. A previously approved bear can return. Refresh to start a new visit with the latest selection.
+
+New acquisitions are flagged privately for artwork and review. No wallet connection is needed. The site requests a public list of eligible print numbers, never a signature. If the check fails, the browser uses its last valid selection or the original exhibit on a first visit. Offline files and previously published copies keep their original artwork.
 
 ## Walk with friends
 
@@ -80,7 +86,7 @@ The gallery does not list items, request wallet access or handle orders. Only th
 
 ## The nine lightbox salons
 
-1. Open **[90 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. Each room has ten permanently mounted prints.
+1. Open **[90 Lightboxes](https://phantabear.com/#lightboxes)** or press **L**. You start in Sakura Court, facing north. Follow the names over the arches to walk freely between rooms. At 90 works each room has ten permanently mounted prints. Use **Map** for the current ranges after collection changes.
 2. Choose **Map** to travel directly to any salon. The arrows and **[** or **]** follow the numbered route. **Entrance** returns to the start of your current room. **Theatre** returns to the stage.
 3. Walk close to a sofa or stool and choose **View from seat** or press **E**. Drag to look around, then move or press **E** to return. The seat changes your camera locally. Friends still see your bear where you stopped.
 4. Open any print from a wall or the catalogue. The supplied 0.902-second “哎哟，不错哦” effect plays once and the background music softens briefly. Tap the phrase to replay it or the speaker beside it to toggle automatic reactions on this device. The roaming visitors stay quiet.
