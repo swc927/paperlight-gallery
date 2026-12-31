@@ -25,7 +25,7 @@ try{
       const issues=await page.evaluate(selector=>{
         const problems=[];
         const controls=[...document.querySelectorAll(selector)].filter(node=>node.offsetWidth&&node.offsetHeight);
-        const key=node=>node.id||node.dataset.cmd||node.dataset.trip||node.tagName;
+        const key=node=>node.id||node.dataset.sky||node.dataset.cmd||node.dataset.trip||node.tagName;
         controls.forEach((node,i)=>{
           const a=node.getBoundingClientRect();
           if(a.top<-.5||a.left<-.5||a.right>innerWidth+.5||a.bottom>innerHeight+.5)
@@ -90,7 +90,33 @@ try{
   await page.locator('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});
   await page.evaluate(()=>document.fonts.ready);
   const hud='#hud header,#hud button,#pad';
-  await check('gallery',hud);
+  const sky=key=>tap('#skyBar [data-sky="'+key+'"]');
+  const place=where=>page.waitForFunction(where=>document.getElementById('location').textContent.trim().toUpperCase()===where,where);
+  assert.deepEqual(await page.locator('#skyBar button:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.sky)),
+    ['menu','map','bears','friends','camera']);
+  await check('gallery · compact controls',hud);
+  await size(390,844);
+  if(cdp)await pinch();
+  await sky('map');
+  await tap('#overlay [data-sky=roof]');
+  await place('MARINA BAY ROOFTOP');
+  await check('rooftop',hud);
+  await size(390,844);
+  await sky('map');
+  await tap('[data-cmd=salon-0]');
+  await place('SAKURA COURT');
+  await sky('bears');
+  await page.locator('#overlay.bears').waitFor();
+  await tap('button.x');
+  await sky('camera');
+  await page.locator('#overlay h2').filter({hasText:'Photo studio'}).waitFor();
+  await tap('button.x');
+  console.log('PASS compact controls, rooftop round trip, bear album and photo studio');
+  // Keep exercising all previous direct controls through Full controls.
+  await sky('menu');
+  await tap('button[data-sky=extras]');
+  await page.locator('body.classic #hud').waitFor();
+  await check('gallery · full controls',hud);
   await size(390,844);
   // Reach VVIP from the floor plan without opening the exhibit checkout.
   await tap('[data-trip=map]');

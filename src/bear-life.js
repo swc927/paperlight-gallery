@@ -1,0 +1,193 @@
+// Extra hand props are scratch-built, shared and made only when first seen.
+// Each finished prop is a single draw and follows the free paw in body space.
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const {sin,cos,PI}=Math;
+const ink=0x171424,gold=0xffc15d,cream=0xfff1d3,rose=0xe64a83;
+const samples={};
+const sat=x=>Math.min(1,Math.max(0,x));
+const smooth=x=>(x=sat(x),x*x*(3-2*x));
+
+function prop(type){
+  if(samples[type])return samples[type].clone();
+  const pieces=[];
+  function add(shape,color,x,y,z){
+    const geo=(shape.index?shape.toNonIndexed():shape).translate(x,y,z);
+    geo.deleteAttribute('uv');
+    const n=geo.attributes.position.count,values=new Float32Array(3*n),rgb=new T.Color(color);
+    for(let i=0;i<n;i++)rgb.toArray(values,3*i);
+    geo.setAttribute('color',new T.BufferAttribute(values,3));
+    pieces.push(geo);
+  }
+  if(type==='coffee'){
+    const round=(c,y,a,b,h)=>add(new T.CylinderGeometry(b,a,h,24),c,0,y,0);
+    round(cream,0,.078,.096,.204);
+    round(0x267568,.007,.082,.095,.102);
+    round(gold,-.043,.086,.086,.007);
+    round(gold,.055,.096,.096,.007);
+    round(ink,.11,.108,.107,.026);
+    round(ink,.133,.095,.089,.028);
+    round(0x684030,.146,.056,.052,.004);
+    for(const s of [-1,1]){
+      add(new T.SphereGeometry(.032,14,7),gold,0,.011,s*.083);
+      add(new T.OctahedronGeometry(.022),cream,0,.011,s*.112);
+    }
+  }else{
+    const box=(x,y,z,w,h,d,c)=>add(new RoundedBoxGeometry(w,h,d,1,.009),c,x,y,z);
+    const tube=(z,r,w,c)=>add(new T.CylinderGeometry(r,r,w,22).rotateX(PI/2),c,.018,0,z);
+    box(0,0,0,.334,.202,.125,ink);
+    box(0,.078,0,.341,.049,.135,0xdec9ac);
+    box(0,-.093,0,.329,.014,.141,gold);
+    box(0,.121,0,.122,.056,.108,ink);
+    box(.004,.118,.049,.08,.031,.028,0xaeebff);
+    box(-.143,-.014,.058,.058,.157,.053,0x6a3346);
+    box(.116,.114,.015,.052,.024,.062,rose);
+    box(.133,.033,.068,.037,.024,.027,cream);
+    box(.029,0,-.065,.221,.143,.013,0x93ceec);
+    tube(.092,.087,.078,ink);tube(.122,.085,.012,gold);
+    tube(.141,.072,.035,ink);tube(.155,.054,.015,0x5b84bb);
+    tube(.161,.042,.011,0x181c49);
+    add(new T.SphereGeometry(.011,9,5),0xd8f4ff,.001,.025,.169);
+  }
+  const material=new T.MeshPhongMaterial({vertexColors:true,specular:0x91836d,shininess:44});
+  const mesh=new T.Mesh(mergeGeometries(pieces),material);
+  mesh.name=type==='coffee'?'Coffee cup':'Gallery camera';
+  material.userData.keep=mesh.geometry.userData.keep=true;
+  samples[type]=mesh;
+  return mesh.clone();
+}
+
+const down=new T.Vector3(0,-.39,.018).normalize();
+const items=['camera','glasses','coffee','wave','hat','lapel'];
+export function gestures({root,body,head,arms,paws,legs,shoes},seed){
+  const angle=new T.Quaternion(),aim=new T.Vector3();
+  const arm=arms[0],hand=paws[0],extras={};
+  let kind='',amount=0;
+  // Match the held object's base to the hand at the tip of the moving sleeve.
+  function held(item,dx,dy,dz){
+    if(!extras[item]){
+      extras[item]=prop(item);body.add(extras[item]);
+    }
+    const obj=extras[item];
+    obj.visible=true;
+    obj.scale.setScalar(smooth(amount*2.5));
+    obj.position.copy(hand.position).applyQuaternion(arm.quaternion).add(arm.position);
+    obj.position.x+=dx;
+    obj.position.y+=dy;
+    obj.position.z+=dz;
+    return obj;
+  }
+  return (t,dt,acting,close,speaking,pace,at,watchStart,turn,manual)=>{
+    const specified=root.userData.pose;
+    const concert=root.parent?.userData?.concert;
+    const seated=specified==='sit'||specified==='sitCoffee';
+    let next='',weight=0;
+    if(specified){
+      next=specified==='sitCoffee'?'coffee':specified;
+      weight=1;
+    }else if(root.parent&&!close&&!speaking&&pace<.12&&!manual){
+      if(at&&concert?.cheer>.001){
+        next='cheer';weight=concert.cheer;
+      }else if(at){
+        // Let many visitors simply point and look. The others take turns
+        // photographing the work, adjusting their frames or taking a sip.
+        const slot=Math.abs(turn+seed)%9;
+        const age=t-watchStart;
+        if(slot<items.length&&age>=0&&age<2.76){
+          next=items[slot];
+          weight=smooth(age/.56)*smooth((2.76-age)/.57);
+        }
+      }else if(!acting.phase){
+        const age=(t+seed*.043)%21-11;
+        if(age>0&&age<2.54){next='glasses';weight=smooth(age/.56)*smooth((2.54-age)/.54)}
+      }
+    }
+    if(manual&&!specified){next='';weight=0}
+    if(next!==kind&&amount>0)amount=Math.max(0,amount-6*dt);
+    else {
+      kind=next;
+      amount=specified?weight:amount+Math.max(-6*dt,Math.min(6*dt,weight-amount));
+    }
+    if(extras.camera)extras.camera.visible=false;
+    if(extras.coffee)extras.coffee.visible=false;
+    if(seated){
+      for(let i=0;i<2;i++){
+        const leg=legs[i],foot=shoes[i],s=i?1:-1;
+        leg.position.set(s*.134,.416,.132);
+        leg.scale.y=.87;leg.rotation.x=-1.31;
+        foot.position.set(s*.137,.282,.283);
+        foot.rotation.x=-.34+.07*sin(2.98*t+s);
+      }
+      body.rotation.x+=.063;head.rotation.x-=.05;
+    }
+    if(amount<=0||!kind||kind==='sit')return amount;
+    const wave=sin(8.4*t+seed*.02),sip=.5-.5*cos(t*3.18);
+    switch(kind){
+      case 'camera':
+        aim.set(.079,.207,.411);
+        head.rotation.x+=.114*amount;
+        head.rotation.y-=.178*amount;
+        break;
+      case 'coffee':
+        aim.set(.086,.093+.063*sip,.407);
+        head.rotation.y-=.156*amount;
+        head.rotation.x+=.17*amount*sip;
+        break;
+      case 'glasses':
+        aim.set(-.182,.309+.028*wave,.243);
+        head.rotation.z+=.071*amount;
+        head.rotation.y-=.056*amount;
+        break;
+      case 'hat':
+        aim.set(-.138,.47+.013*wave,.167);
+        head.rotation.x+=.13*amount;
+        head.rotation.z+=.09*amount;
+        break;
+      case 'lapel':
+        aim.set(.14,-.228+.05*wave,.236);
+        head.rotation.x+=.27*amount;
+        body.rotation.y-=.12*amount;
+        break;
+      case 'highfive':
+        aim.set(.126,.204,.443);
+        body.rotation.y+=.52*amount;
+        head.rotation.y-=.51*amount;
+        break;
+      case 'wave':
+        aim.set(-.301+.065*wave,.289,.165);
+        head.rotation.z+=amount*.123;
+        break;
+      case 'cheer': {
+        const beat=sin((concert?.time??t)*10);
+        aim.set(-.165+.053*beat,.352,.093);
+        body.position.y+=amount*.066*(.5+.5*beat);
+        head.rotation.x+=amount*(-.12+.063*beat);
+        head.rotation.z+=amount*.081*beat;
+        if(!specified){
+          const delta=Math.atan2(-root.position.x,-10.54-root.position.z)-root.rotation.y;
+          const turnToStage=T.MathUtils.clamp(Math.atan2(sin(delta),cos(delta)),-.86,.86);
+          body.rotation.y+=amount*turnToStage*.6;
+          head.rotation.y+=amount*turnToStage*.4;
+        }
+        break;
+      }
+      default:return;
+    }
+    arm.quaternion.slerp(angle.setFromUnitVectors(down,aim.normalize()),amount);
+    hand.rotation.x*=1-amount;hand.rotation.y*=1-amount;
+    if(kind==='camera'){
+      const camera=held('camera',.045,.087,.167);
+      camera.rotation.set(-.24,0,.021*wave);
+      if(at){
+        // Frame the actual hanging, even in a smaller or rotated salon.
+        camera.lookAt(at.x,at.y,at.z);
+      }
+    }else if(kind==='coffee'){
+      const cup=held('coffee',.096,.046,.138);
+      cup.rotation.set(-.49*sip,0,-.081);
+    }
+    return amount;
+  };
+}

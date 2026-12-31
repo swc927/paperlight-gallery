@@ -1,4 +1,6 @@
-import {placements} from './arcade-plan.js';
+import {placements,salons,bayFor} from './arcade-plan.js';
+import {visibleSalons} from './arcade-sightlines.js';
+import {trimSalons} from './salon-design.js';
 // Permanent hanging follows each salon's available walls and corners.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -140,11 +142,13 @@ const spillShader=`
   }`;
 
 function fittings(scene,frames,clock){
+  const parts=[];
   function repeat(shape,settings,name){
     const material=new T.ShaderMaterial({vertexShader,uniforms:{time:clock},...settings});
     const mesh=new T.InstancedMesh(shape,material,frames.length);
     frames.forEach((frame,i)=>mesh.setMatrixAt(i,frame.mesh.matrix));
-    mesh.name=name;scene.add(mesh);
+    mesh.computeBoundingSphere(); // Keep all-room bounds even after the visible subset changes.
+    mesh.name=name;scene.add(mesh);parts.push(mesh);
   }
   repeat(moulding(),{
     vertexColors:true,fragmentShader:metalShader,fog:true,
@@ -157,6 +161,14 @@ function fittings(scene,frames,clock){
     uniforms:{time:clock,finish:glassFinish,cue:{value:new T.Vector3(0,0,1)}},
     fragmentShader:glazingFrag,transparent:true,depthWrite:false
   },'Arcade glass');
+  return mask=>{
+    let count=0;
+    for(const frame of frames)if(mask&(1<<frame.room)){
+      for(const part of parts)part.setMatrixAt(count,frame.mesh.matrix);
+      count++;
+    }
+    for(const part of parts){part.count=count;part.instanceMatrix.needsUpdate=true}
+  };
 }
 
 function plate(c,item,i,count){
@@ -189,11 +201,25 @@ async function paint(source,c,x,y,size){
   }finally{image.removeAttribute('src')}
 }
 
+// An immediate catalogue card keeps each case identifiable and clickable
+// during a quick room change, and remains usable if a single image is bad.
+function catalogueCard(c,x,y,size,item){
+  const wash=c.createLinearGradient(x,y,x,y+size);
+  wash.addColorStop(0,'#4b3440');wash.addColorStop(1,'#201926');
+  c.fillStyle=wash;c.fillRect(x,y,size,size);
+  c.strokeStyle='#b18153';c.strokeRect(x+14.5,y+14.5,size-29,size-29);
+  c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f5cf94';
+  c.font='bold 14px Nunito, sans-serif';c.fillText('P H A N T A B E A R',x+size/2,y+75,size-38);
+  c.font='35px Display, Georgia, serif';c.fillText('#'+item.number,x+size/2,y+116,size-38);
+}
+
 export async function hangArcade(scene,{items}){
-  const clock={value:0},cell=200,columns=items.length>200?12:10,detail=new T.PlaneGeometry(face,face);
-  const prints=canvas(columns*cell,Math.ceil(items.length/columns)*cell);
-  const plaques=canvas(5*360,Math.ceil(items.length/5)*64);
-  const planes=[],labels=[];
+  const clock={value:0},cell=200,columns=4,detail=new T.PlaneGeometry(face,face);
+  const plaques=canvas(5*360,Math.ceil(items.length/5)*64),labels=[];
+  // Updating one salon costs a fraction of re-uploading an all-gallery atlas.
+  const rooms=salons.map(({i,first,count})=>({
+    i,first,prints:canvas(columns*cell,Math.ceil(count/columns)*cell),planes:[],waiting:[]
+  }));
   const frames=items.map((item,i)=>{
     const spot=placements[i];
     const point=new T.Vector3().copy(spot.point),normal=new T.Vector3().copy(spot.normal);
@@ -203,35 +229,73 @@ export async function hangArcade(scene,{items}){
     const x=i%5*360,y=Math.floor(i/5)*64;
     plaques.save();plaques.translate(x,y);plate(plaques,item,i,items.length);plaques.restore();
     labels.push(tile(2,.35,x+1,y+1,358,62,plaques.canvas).translate(0,plaqueY,plaqueZ).applyMatrix4(mesh.matrix));
-    planes.push(tile(face,face,i%columns*cell+4,Math.floor(i/columns)*cell+4,cell-8,cell-8,prints.canvas)
+    const room=rooms[spot.room],slot=i-room.first;
+    const u=slot%columns*cell,v=Math.floor(slot/columns)*cell;
+    catalogueCard(room.prints,u,v,cell,item);
+    room.planes.push(tile(face,face,u+4,v+4,cell-8,cell-8,room.prints.canvas)
       .translate(0,0,-.003).applyMatrix4(mesh.matrix));
-    return {i,mesh,point,normal,room:spot.room};
+    const frame={i,mesh,point,normal,room:spot.room};
+    room.waiting.push({frame,u,v});
+    return frame;
   });
-  async function thumbnail({image},i){
-    const x=i%columns*cell,y=Math.floor(i/columns)*cell,s=cell-8;
-    await paint(image,prints,x+4,y+4,s);
-    // Extrude the edge texels rather than cropping any of the original square.
-    for(const off of [0,cell-4]){
-      const edge=off===0?4:cell-5;
-      prints.drawImage(prints.canvas,x+edge,y+4,1,s,x+off,y+4,4,s);
-      prints.drawImage(prints.canvas,x+4,y+edge,s,1,x+4,y+off,s,4);
-    }
+  const overview=new T.Group(),titles=new T.Mesh(mergeGeometries(labels),unlit(plaques));
+  for(const room of rooms){
+    room.mesh=new T.Mesh(mergeGeometries(room.planes),unlit(room.prints));
+    room.mesh.name=salons[room.i].name+' prints';overview.add(room.mesh);
+    room.planes.length=0;
   }
-  for(let start=0;start<items.length;start+=6)
-    await Promise.all(items.slice(start,start+6).map((item,j)=>thumbnail(item,start+j)));
-  const overview=new T.Mesh(mergeGeometries(planes),unlit(prints));
-  const titles=new T.Mesh(mergeGeometries(labels),unlit(plaques));
   overview.name='Arcade prints';titles.name='Engraved catalogue plates';
   scene.add(overview,titles);
-  fittings(scene,frames,clock);
+  const showCases=fittings(scene,frames,clock);
 
-  // Decode only the closest prints at full detail. The overview is always
-  // visible while walking or teleporting and still raycasts on the same mesh.
-  const pending=new Set(),failed=new Set(),queue=[];
+  const ready=new Set(),pending=new Set(),failed=new Set(),queue=[];
+  const batch=globalThis.navigator?.maxTouchPoints>0?2:3;
+  let loading=false,remaining=frames.length,visible=-1;
+  async function thumbnail(prints,{frame,u:x,v:y}){
+    const s=cell-8;
+    try{
+      await paint(items[frame.i].image,prints,x+4,y+4,s);
+      // Extrude edge texels without cropping the original square.
+      for(const off of [0,cell-4]){
+        const edge=off===0?4:cell-5;
+        prints.drawImage(prints.canvas,x+edge,y+4,1,s,x+off,y+4,4,s);
+        prints.drawImage(prints.canvas,x+4,y+edge,s,1,x+4,y+off,s,4);
+      }
+    }catch{ /* Leave the catalogue card. A close-up can still retry. */ }
+    ready.add(frame);remaining--;
+  }
+  async function load(room){
+    loading=true;
+    const next=room.waiting.splice(0,batch);
+    await Promise.all(next.map(slot=>thumbnail(room.prints,slot)));
+    room.mesh.material.map.needsUpdate=true;loading=false;
+  }
+  // Only the landing room gates entry. Thereafter schedule at most one
+  // small group per rendered frame, reconsidering priority after each jump.
+  const hash=globalThis.location?.hash;
+  const entrance=rooms[hash==='#bridge'?3:0];
+  while(entrance.waiting.length)await load(entrance);
+  const eye=new T.Vector3();
+  function preload(){
+    const current=bayFor(eye);
+    let next,closest=Infinity;
+    for(const room of rooms){
+      if(!room.waiting.length)continue;
+      if(room.i===current){next=room;break}
+      const {x,z}=salons[room.i];
+      const score=(eye.x-x)**2+(eye.z-z)**2+((visible&(1<<room.i))?0:1e5);
+      if(score<closest){next=room;closest=score}
+    }
+    next.waiting.sort((a,b)=>a.frame.point.distanceToSquared(eye)-b.frame.point.distanceToSquared(eye));
+    load(next);
+  }
+
+  // The individual high-resolution faces stay on the original hit meshes.
   function sharpen(frame){
     const c=canvas(512,512);
     pending.add(frame);
     paint(items[frame.i].image,c,0,0,512).then(()=>{
+      if(frame.point.distanceToSquared(eye)>121||!(visible&(1<<frame.room)))return;
       const mesh=frame.mesh;
       mesh.material.dispose();mesh.material=unlit(c,false);mesh.visible=true;
     }).catch(()=>failed.add(frame)) // Keep the overview if a detail decode fails.
@@ -240,18 +304,25 @@ export async function hangArcade(scene,{items}){
   function step(t,camera){
     clock.value=t;
     if(!camera)return;
+    eye.copy(camera.position);
+    const mask=trimSalons(visibleSalons(eye),salons,camera);
+    if(mask!==visible){
+      visible=mask;showCases(mask);
+      for(const room of rooms)room.mesh.visible=!!(mask&(1<<room.i));
+    }
+    if(remaining&&!loading)preload();
     queue.length=0;
     for(const frame of frames){
-      const {mesh,point}=frame,d=point.distanceToSquared(camera.position);
-      if(d>121&&mesh.visible){
-        mesh.visible=false;mesh.material.map.dispose();mesh.material.map=null;
-      }else if(d<81&&!mesh.visible&&pending.size<3&&!pending.has(frame)&&!failed.has(frame)){
+      const {mesh,point,room}=frame,d=point.distanceToSquared(eye);
+      if(d>121||!(mask&(1<<room))){
+        if(mesh.visible){mesh.visible=false;mesh.material.map.dispose();mesh.material.map=null}
+      }else if(d<81&&!mesh.visible&&ready.has(frame)&&!pending.has(frame)&&!failed.has(frame)){
         queue.push(frame);
       }
     }
-    queue.sort((a,b)=>a.point.distanceToSquared(camera.position)-b.point.distanceToSquared(camera.position));
+    queue.sort((a,b)=>a.point.distanceToSquared(eye)-b.point.distanceToSquared(eye));
     for(const frame of queue){
-      if(pending.size===3)break;
+      if(pending.size>=batch)break;
       sharpen(frame);
     }
   }

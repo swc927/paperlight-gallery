@@ -61,8 +61,12 @@ export function collectionActions({root,head,body,arms,paws},seed){
       hand.rotation.x*=1-reach;
       hand.rotation.y*=1-reach;
     }
-    finger.position.y=-.044-.053*reach;
-    finger.scale.y=1+.76*reach;
+    // A prop flourish also turns the torso. Fade it out as the other paw
+    // frames a photograph, so the follow-up turn cannot spoil the aim.
+    const occupied=root.userData.perform?.(t,dt,acting,close,speaking,pace,at,watchStart,turn,t-manual<1.92)??0;
+    pose.play*=1-occupied;
+    finger.position.y=-.044-.053*reach*(1-occupied);
+    finger.scale.y=1+.76*reach*(1-occupied);
     return pose;
   }
   return {point,flourish,step};

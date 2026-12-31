@@ -3,6 +3,7 @@ import {collectionKit} from './collection-kit.js';
 import {collectionFace} from './collection-face.js';
 import {collectionHat} from './collection-hats.js';
 import {collectionOutfit} from './collection-outfit.js';
+import {gestures} from './bear-life.js';
 import {heldProp} from './collection-props.js';
 
 const {sin,cos,PI}=Math;
@@ -55,6 +56,7 @@ function paw(hand,spec,kit){
 export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   const {head,body,arms,paws,legs,shoes,chin}=joints;
   const {fur,coat,accent}=spec;
+  joints.root.userData.perform=gestures(joints,spec.seed);
   const kit=collectionKit(probe,shell);
   const {box,oval,tube}=kit;
   const skate=spec.traits.Accessories==='SKATEBOARD';

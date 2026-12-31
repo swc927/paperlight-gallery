@@ -1,7 +1,9 @@
+import {Vector3} from 'three';
+
 // An uninterrupted light cycle while exploring. Presets recall a colour state
 // without snapping the moving fixtures back to the start of their sweep.
 export const lighting=['Auto','Amber','Moonlight','Rose'];
-export const views=['Stage','Piano','Ceiling','Paintings','Balcony','Clock','Aisle'];
+export const views=['Stage','Piano','Ceiling','Paintings','Balcony','Clock','Aisle','Box seat'];
 export const takeLength=7;
 
 export function lightCue(seconds,choice=0){
@@ -12,10 +14,23 @@ export function lightCue(seconds,choice=0){
   const rose=choice?Number(choice===3):weight(2)/total;
   return {blue,rose,power:.72+.16*Math.sin(seconds*.68)+.12*Math.cos(seconds*.38)};
 }
+// Front row of the two velvet opera boxes. The camera looks inward over
+// the rail and misses the opposite gold pilaster even on the narrowest view.
+export function balconySeat(side=1,row=0){
+  const s=side<0?-1:1,x=s*4.88,z=row?-.24:-.93;
+  return {eye:new Vector3(x,6.08,z),position:new Vector3(s*5.46,5.445,row?-.29:-1.1),
+    yaw:Math.atan2(x-.18*s,z+10.78),pitch:Math.atan2(1.42,Math.hypot(z+10.78,x))};
+}
+
 export function showClock(reduced=false){
-  let time=0,style=0,moving=!reduced;
+  let time=0,style=0,moving=!reduced,live=!reduced,opened=0;
   const cue=lightCue(0);
   return {
+    get live(){return live},
+    concert(value){
+      live=!!value;
+      if(live){moving=true;opened=time}
+    },
     get time(){return time},get style(){return style},get moving(){return moving},
     move(value){moving=value},
     lighting(i){if(i>=0&&i<lighting.length)style=i},
@@ -23,7 +38,10 @@ export function showClock(reduced=false){
       const d=Math.max(0,Math.min(.1,dt));
       if(moving)time+=d;
       const target=lightCue(time,style),k=moving?1-Math.exp(-d*2.35):1;
-      for(const key of Object.keys(cue))cue[key]+=(target[key]-cue[key])*k;
+      for(const key of ['blue','rose','power'])cue[key]+=(target[key]-cue[key])*k;
+      cue.concert=live;
+      cue.running=moving;
+      cue.act=time-opened;
       return cue;
     }
   };
@@ -41,7 +59,8 @@ export function shot(index,u,aspect){
     [[-2.83+1.34*narrow,1.89,-3.16-3.45*f],[-6.7,1.99,-4.15-f*.73],54+14*narrow],
     [[1.58-2*f,5.74+.62*f,3.75-4.75*f],[6.75,6.62,1.65-1.6*f],45+15*narrow],
     [[-.98+1.96*f,4.67-.82*f,-6.15+3*narrow],[0,4.8,-13.31],56+20*narrow],
-    [[0,3.81-2.27*f,2.05+5.77*f],[0,4.45,-11.4],54+10*narrow]
+    [[0,3.81-2.27*f,2.05+5.77*f],[0,4.45,-11.4],54+10*narrow],
+    [[4.88-.16*f,6.08+.07*f,-.93-.21*f],[.17,4.69,-10.78],64+23*narrow]
   ][index];
   if(portrait&&index===2)select[1][2]= -4.86;
   return {eye:select[0],focus:select[1],fov:select[2]};

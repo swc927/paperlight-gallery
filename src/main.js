@@ -1,3 +1,11 @@
+import {createRooftop} from './rooftop.js';
+import {salonLift} from './salon-design.js';
+import {balconySeat} from './show.js';
+import {bridgeLimit,stairs,miniTreasures,runway,clues} from './sky-levels.js';
+import {engagement,mark,has,shareLink} from './collectors.js';
+import {mountClub,tool,glyph,clubMenu,actionMenu,studioMenu,passport,roomStamp,gamesMenu,personalShelf,souvenir,progress,phases,effects,poses,tips,card} from './club.js';
+import {makePlaytime,spots} from './playtime.js';
+import * as kitLighting from './collection-kit.js';
 import * as T from 'three';
 import {makeStudio,compose,portraitControls,syncStudio,orbit} from './portrait.js';
 import {makeActor} from './actors.js';
@@ -37,10 +45,15 @@ import {salonBoom,salonConstrain} from './print-plan.js';
 import {printCount,printNumbers,printImage,wardrobe,personal,feature,salonControls,fillSalon,slotIndex,slotName,changeFrames,locate,
   browse,showPrint,fillArcade,printTitle,currentPrint,offsetPrint,zoomPrint} from './collection-view.js';
 
-const SALON=halls.length,ARCADE=SALON+1;
+const SALON=halls.length,ARCADE=SALON+1,ROOF=ARCADE+1;
 const showVisitors=()=>!studyView||!!studyView.seat;
-const inTribute=()=>wing===SALON||wing===ARCADE;
-let arcade,bay=-1;
+const inTribute=()=>wing===SALON||wing===ARCADE||wing===ROOF;
+let arcade,bay=-1,deck,treasures,catwalk,upper=false,ride=null,studioSession=null;
+let quality=0,low=matchMedia('(pointer:coarse)').matches,light=1,concert=true,guide=-1,hunting=false;
+let emote='',until=0,curator=null,walkShow=null,scale=1,perfFrames=0,perfMs=0,tagText='',promptText='';
+const games=makePlaytime();
+const mobile=matchMedia('(pointer:coarse)').matches;
+
 const bears=companions(printNumbers,wardrobe,originalSlots);
 let artists,album,members=party(bears.length),bearMode=false,chats=artistChats,groupStart=0;
 const bearAt=i=>bears[members[i]];
@@ -48,9 +61,13 @@ const actorName=i=>bearMode?bearAt(i).name:names[i];
 const badgeName=i=>bearMode?actorName(i)+' #'+bearAt(i).number:names[i];
 const role=i=>bearMode?'Companion #'+bearAt(i).number:roles[i];
 let cinema=null,studyView=null,salon,lobby,promenade,wing=-1,episode=0,turnIndex=0;
-const constrain=(p,r)=>(wing<0?lobbyConstrain:wing===SALON?salonConstrain:wing===ARCADE?arcadeConstrain:hallConstrain)(p,r);
-const boom=(...args)=>(wing<0?lobbyBoom:wing===SALON?salonBoom:wing===ARCADE?arcadeBoom:hallBoom)(...args);
-const stageZ=()=>wing<0?-2.9:wing===SALON ? .45 : wing===ARCADE ? -5.5 : -8-stride*wing;
+const constrain=(p,r)=>wing===ROOF?deck.constrain(p,r):wing===ARCADE&&upper?bridgeLimit(p,r):(wing<0?lobbyConstrain:wing===SALON?salonConstrain:wing===ARCADE?arcadeConstrain:hallConstrain)(p,r);
+function roofBoom(p,x,z,d){
+  const stop=(limit,from,axis)=>Math.abs(axis)<.001?d:Math.max(0,(Math.sign(axis)*limit-from)/axis);
+  return Math.min(d,stop(14.83,p.x,x),stop(z>0&&Math.abs(p.x+x*d)<2.8?13.28:14.7,p.z,z));
+}
+const boom=(...args)=>wing===ROOF?roofBoom(...args):wing===ARCADE&&upper?args[3]:(wing<0?lobbyBoom:wing===SALON?salonBoom:wing===ARCADE?arcadeBoom:hallBoom)(...args);
+const stageZ=()=>wing===ROOF?4:wing<0?-2.9:wing===SALON ? .45 : wing===ARCADE ? -5.5 : -8-stride*wing;
 
 const $=id=>document.getElementById(id);
 const svg=id=>'<svg><use href="#'+id+'"/></svg>';
@@ -62,6 +79,7 @@ const face=i=>'<span class="face" data-face="'+i+'"></span>';
 const closeButton='<button class="round x" aria-label="Close" data-cmd="close">'+svg('close')+'</button>';
 const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'+cmd+'">'+label+'</button>';
 let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
+let aimDrag=null;
 let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0;
 let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
 let studio,pose,spring=false,alternate,replay,storedPanel;
@@ -168,7 +186,7 @@ function changeCompany(indices){
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
   const p=saved?.p||a.root.position;
-  return {bear:members[player],wing,gesture,x:p.x,z:p.z,yaw:saved?.r??a.root.rotation.y,speed:mode?0:a.speed};
+  return {bear:members[player],wing,gesture,y:p.y,pose:walkShow?'runway':emote,...games.packet(visit),x:p.x,z:p.z,yaw:saved?.r??a.root.rotation.y,speed:mode?0:a.speed};
 }
 function nextBear(){
   let id=bearMode?(members[player]+1)%bears.length:members[player];
@@ -211,11 +229,13 @@ function visitUpdate({first:arrived,switched,me}){
 async function meetFriend(id,arrival=false){
   if(!visit?.active)return;
   if(id===visit.mine().id)return bearBook();
+  if(!arrival&&games.state(visit)?.game==='seek')return notify('Find your friends on foot during hide and seek.');
   const target=visit.rows.find(r=>r.id===id);
   if(!target)return;
   if(!arrival)exit();
   if(wing!==target.wing){
-    if(target.wing===ARCADE)await enterArcade(bayFor(target));
+    if(target.wing===ROOF)await enterRoof();
+    else if(target.wing===ARCADE)await enterArcade(bayFor(target));
     else if(target.wing===SALON)await enterSalon();
     else if(target.wing<0)home();
     else await travel(target.wing);
@@ -223,6 +243,7 @@ async function meetFriend(id,arrival=false){
   if(!visit.active||target.wing!==wing)return;
   const row=visit.rows.find(r=>r.id===id);
   if(!row||row.wing!==wing)return;
+  if(wing===ARCADE){upper=row.y>3;actors[player].root.position.y=upper?3.3:0}
   // Try both sides of the host and avoid piling up at doors or paintings.
   const others=visit.others().filter(g=>g.wing===wing);
   const actor=actors[player],p=actor.root.position;
@@ -231,7 +252,7 @@ async function meetFriend(id,arrival=false){
   const seat=arrival?Math.max(0,visit.rows.findIndex(r=>r.id===visit.mine().id)-1):0;
   for(let k=0;k<spots.length;k++){
     const [dx,dz]=spots[(k+seat)%spots.length];
-    const q=new V(row.x+dx,0,row.z+dz);constrain(q);
+    const q=new V(row.x+dx,upper?3.3:0,row.z+dz);constrain(q);
     if(wing===ARCADE&&(bayFor(row)!==bayFor(q)||!arcadeSight(row,q)))continue;
     const gap=Math.min(...others.map(o=>separation(q,o)));
     if(gap>best){best=gap;p.copy(q)}
@@ -263,7 +284,7 @@ function syncWalk(dt){
     shadow:actors[player].shadow,host:'host'});
 }
 function soloAgain(){
-  remote.clear();meetView=null;
+  remote.clear();meetView=null;games.end();
   if(pose?.preview)previewStatus();
   if(mode==='bears'||mode==='duet'||observer)exit();
   castButtons();schedule(true);
@@ -315,10 +336,10 @@ function throughDoor(){
   if(actors[player].root.position.z> -2)standAt(threshold.x,-2.5,pi,-.08);
   enterGuest();
 }
-function enterGuest(){
+function enterGuest(exhibit=null){
   if(__PAGES__&&!mode&&!emerge){
     const exclude=[...(bearMode?members:[]),...(visit?.rows??[]).map(r=>r.bear)];
-    guestSalon=openGuest({openPanel,exit,bears,exclude});
+    guestSalon=openGuest({openPanel,exit,bears,exclude,exhibit:typeof exhibit==='string'?exhibit:null});
   }
 }
 function openPanel(type,html){
@@ -331,6 +352,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  if(studioSession)releaseSession();
   if(guestSalon){guestSalon.dispose();guestSalon=null}
   reaction.stop();
   pose?.preview?.dispose();
@@ -367,11 +389,13 @@ function directory(){
   openPanel('map',exhibitionMap(wing,closeButton,action,svg,feature));
 }
 function locationLabel(){
-  $('location').textContent=wing<0?'MARINA BAY GALLERY':wing===SALON?'JAY CHOU TRIBUTE':wing===ARCADE?'GRAND LIGHTBOX HALL':halls[wing];
+  $('location').textContent=wing===ROOF?'MARINA BAY ROOFTOP':wing<0?'MARINA BAY GALLERY':wing===SALON?'JAY CHOU TRIBUTE':wing===ARCADE?'GRAND LIGHTBOX HALL':halls[wing];
   $('pointArt').hidden=!inTribute()||!actors[player].point;
   salonControls(inTribute(),wing===ARCADE);bay=-1;musicState();
+  document.body.dataset.level=wing===ROOF?'roof':wing===ARCADE?'salons':wing===SALON?'theatre':'art';
 }
 function moveTo(next,number){
+  if(wing!==number){upper=false;ride=walkShow=null;emote='';if(wing===ARCADE)guide=-1}
   if(patrons&&next.scene!==scene){
     patrons.dispose();patrons=null;visitors=null;
   }
@@ -386,6 +410,7 @@ function moveTo(next,number){
   }
 }
 function standAt(x,z,heading,tilt,eyes=true){
+  aimDrag=null;
   const root=actors[player].root;
   root.position.set(x,0,z);constrain(root.position);root.rotation.y=heading+pi;
   meetView=null;yaw=heading;pitch=tilt;first=eyes;range=targetDistance=3.75;updateView();
@@ -404,7 +429,8 @@ function recitalSpot(view){
 function updateBay(){
   const next=bayFor(actors[player].root.position);
   if(next===bay)return;
-  bay=next;
+  bay=next;roomStamp(bay);
+  if(upper){$('location').textContent='SKY BRIDGE';return}
   $('location').textContent=salons[bay].name.toUpperCase();
   $('pageLabel').textContent=(bay+1)+' / '+bays;
 }
@@ -416,15 +442,19 @@ async function enterArcade(index=0,print=-1){
     try{
       const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
       const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
+      treasures=miniTreasures(hall);
       arcade={scene:hall,room:{...space,seats:lounge.seats,frames:pictures.frames,step(time,dt){
         door?.step(time,dt,camera.position,actors[player].root.position);
-        lounge.step(time,camera);space.step(time,dt,camera);pictures.step(time,camera);
+        lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
+        treasures.step(time,actors[player].root.position,hunting&&!upper);
       }}};
     }catch(error){
       console.error(error);exit();notify('Could not open the lightbox hall. Please retry.');return;
     }
   }
   exit();
+  upper=false;ride=null;bay=-1;
+  guide=-1;curator=null;walkShow=null;
   if(wing!==ARCADE)moveTo(arcade,ARCADE);
   if(print>=0)facePrint(room.frames[print]);
   else {
@@ -449,12 +479,14 @@ async function enterSalon(view='entry'){
 function inspect(i,wall=false,announce=true){
   showPrint(i,openPanel,closeButton,wall);
   reaction.show(announce);
+  if(printNumbers[i])engagement(overlay.querySelector('.labelText'),printNumbers[i]);
 }
 function openCollection(){
   $('toast').style.display='none';browse(openPanel,closeButton,overlay,true);
 }
 async function toFrame(){
   const id=currentPrint();
+  if(wing!==SALON&&wing!==ARCADE||upper)return enterArcade(0,id);
   const f=wing===ARCADE?room.frames[id]:await locate(room);
   if(mode!=='printView'||id!==currentPrint()||!f)return;
   exit();facePrint(f);
@@ -469,6 +501,7 @@ function facePrint(f){
 }
 async function turnPage(delta){
   if(wing===ARCADE)return enterArcade(bay+delta);
+  if(wing!==SALON)return;
   if(await changeFrames(room,delta)&&wing===SALON){
     nearest=null;$('interact').hidden=true;
     if(studyView==='wall'&&!mode)recitalSpot('entry');
@@ -489,11 +522,12 @@ function salonMap(){
   const newWorks=ids.length?`<button class="seeArrival" data-cmd="collect-${printCount}">View ${start?'arrivals':'new arrivals'} · #${ids[0]}${ids.length>1?' + '+(ids.length-1):''}</button>`:'';
   openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
     '<div class="caps">'+hangingCount+' lightboxes · '+bays+' rooms</div><h2>Choose a salon</h2>'+
-    volumes+newWorks+entrance+'<div class="salonGrid">'+tiles+'</div></section>');
+    '<div class="skyLinks">'+tool('roof','Infinity pool')+tool('lift','Glass lift')+tool('theatre','Theatre')+'</div>'+volumes+newWorks+entrance+'<div class="salonGrid">'+tiles+'</div></section>');
 }
 function trip(cmd){
   if(mode||emerge)return;
   if(cmd==='arcade')return enterArcade();
+  if(wing===ROOF&&!['music','list','shine'].includes(cmd))return cmd==='map'?salonMap():enterSalon(cmd);
   if(!inTribute())return enterSalon();
   if(wing===ARCADE){
     if(cmd==='map')return salonMap();
@@ -839,7 +873,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='buddy')return playBear(currentPrint());
   if(cmd==='salon')return enterSalon();
   if(cmd?.startsWith('salon-'))return enterArcade(Number(cmd.slice(6)));
-  if(__PAGES__&&cmd==='door'&&wing===ARCADE)return atEntrance();
+  if(__PAGES__&&cmd==='door')return goDoor();
   if(cmd==='findBox')return enterArcade(0,currentPrint());
   if(cmd==='locate')return toFrame();
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
@@ -871,6 +905,12 @@ const separation=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
 const distToPlayer=i=>separation(actors[i].root.position,actors[player].root.position);
 function schedule(reset=false) {
+  if(wing===ROOF){
+    actors.filter((_,i)=>i!==player).forEach((a,k)=>{
+      const [x,z]=[[-4.55,5.3],[5,4.1],[-4.9,8.6],[8.85,7.2],[-11,-4]][k];
+      a.root.position.set(x,0,z);a.root.rotation.y=-Math.sign(x)*.82;a.speed=0;
+    });return;
+  }
   if(inTribute()){
     plan=[];currentLine='';sound.stop();
     if(!visitors||(reset&&wing!==ARCADE))visitors=wing===ARCADE?makeArcadeRoutes(room.frames,bears.length):makeVisitorRoutes(room.frames,printCount,fullHouse);
@@ -911,6 +951,8 @@ function movePlayer(dt) {
     if(emerge.t>=1.29)emerge=null;
     return;
   }
+  if(ride){travelVertical(dt);return}
+  if(walkShow){advanceRunway(dt);return}
   const held=(...codes)=>codes.some(code=>keys.has(code))?1:0;
   const right=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x;
   const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y;
@@ -918,7 +960,7 @@ function movePlayer(dt) {
   if(studyView?.seat)studyView.yaw+=spin;
   else yaw+=spin;
   const v=new V(right*Math.cos(yaw)-forward*Math.sin(yaw),0,-forward*Math.cos(yaw)-right*Math.sin(yaw));
-  if(v.lengthSq()>.0025)autowalk=null;
+  if(v.lengthSq()>.0025){autowalk=null;emote='';guide=-1}
   if(autowalk){
     v.copy(autowalk).sub(p);v.y=0;
     if(v.length()<.13){v.set(0,0,0);autowalk=autowalk.next??null}
@@ -929,7 +971,7 @@ function movePlayer(dt) {
   const ox=p.x,oz=p.z;
   p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
   constrain(p);
-  if(__PAGES__&&wing===ARCADE){
+  if(__PAGES__&&wing===ARCADE&&!upper){
     clearGuards(p);
     if(p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
   }
@@ -937,6 +979,15 @@ function movePlayer(dt) {
   if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
 }
 function stepFriends(dt) {
+  if(wing===ROOF){
+    const at=[[-4.55,5.3],[5,4.1],[-4.9,8.6],[8.85,7.2],[-11,-4]];
+    actors.filter((_,i)=>i!==player).forEach((a,k)=>{
+      const [x,z]=at[k],t=elapsed*.38+k*2;
+      a.root.userData.pose=['camera','wave','glasses','coffee','camera'][k];
+      a.root.position.set(x+.46*Math.sin(t),0,z+.25*Math.cos(t));a.speed=.14;
+      a.root.rotation.y=-Math.sign(x)*.82+Math.sin(t)*.28;
+    });return;
+  }
   if(inTribute()){
     const nearby=visit?.active?visit.others().filter(g=>g.wing===wing):[];
     return visitors.step(dt,galleryCast(),gallerySeat(),nearby);
@@ -982,7 +1033,9 @@ function look(dt=0){
     fov+=Math.max(0,Math.min(97,2*Math.atan(.464/aspect)*180/pi)-fov)*alignment*approach;
   }
   actors.forEach(a=>a.root.visible=true);
-  if(cinema){
+  if(studioSession||walkShow){
+    fov=shootView(p,aspect);
+  }else if(cinema){
     actors.forEach(a=>a.root.visible=false);
     fov=cinema.step(camera,dt);
   }else if(mode==='duet'){
@@ -1040,11 +1093,11 @@ function look(dt=0){
     const center=meetView?p.clone().lerp(meetView.mid,meetView.weight):p;
     const dist=boom(center,dir.x,dir.z,range*Math.cos(pitch));
     const hidden=first||dist<.91;
-    const y=hidden?head:Math.min(5.14,Math.max(.31,1.46+p.y*.55+dist*Math.tan(pitch)));
+    const y=(wing===ARCADE?p.y:0)+(hidden?head:Math.min(5.14,Math.max(.31,1.46+(wing===ARCADE?0:p.y*.55)+dist*Math.tan(pitch))));
     actors[player].root.visible=!hidden;
     camera.position.set(hidden?p.x:center.x,y,hidden?p.z:center.z).addScaledVector(dir,hidden?0:dist);
     // Offset the shoulder view without sliding the camera through the walls.
-    if(inTribute()&&!hidden){
+    if(inTribute()&&!hidden&&wing!==ROOF&&!upper&&!ride){
       const shoulder=Math.min(1.26,aspect*.93)*Math.min(1,(dist-.91)/1.9)*(1-(meetView?.weight||0));
       camera.position.x-=dir.z*shoulder;
       camera.position.z+=dir.x*shoulder;
@@ -1096,7 +1149,7 @@ function chatBubbles(){
   if(currentLine!==activeLine){currentLine=activeLine;if(toSay)sound.say(...toSay);else sound.stop()}
 }
 function proximity(){
-  if(mode||emerge){$('interact').hidden=true;nearest=null;return}
+  if(mode||emerge||ride||walkShow){$('interact').hidden=true;nearest=null;return}
   const position=actors[player].root.position;
   let best=Infinity,found=null;
   function consider(type,i,p,y,range,source){
@@ -1118,18 +1171,22 @@ function proximity(){
     Math.cos(yaw)<-.58&&screen(threshold,1.7).visible)found={type:'door',source:threshold};
   if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
+  const cue=nearCue(position);
+  if(cue)found={type:'sky',source:cue[0],label:cue[1]};
+  else if(upper)found=null;
   if(nearest?.source===found?.source)return;
   nearest=found;
   $('interact').hidden=!found;
   if(!found)return;
   const actions={door:'Enter VVIP',seat:'View from seat',leaveSeat:'Return to walk',prints:'Browse prints',lobby:'Return to lobby'};
   const i=found.i;
-  const label=actions[found.type]??(found.type==='talk'?'Talk to '+actorName(i):
+  const label=found.label??actions[found.type]??(found.type==='talk'?'Talk to '+actorName(i):
     'View '+(wing<0?titles[i]:wing===SALON?slotName(i):wing===ARCADE?printTitle(i):works[i].title));
   $('interact').innerHTML='<kbd>E</kbd> '+label;
 }
 function interact(){
   if(!nearest||mode)return;
+  if(nearest.type==='sky')return command(nearest.source);
   if(nearest.type==='door')return throughDoor();
   if(nearest.type==='seat'){
     const seat=nearest.source;
@@ -1146,6 +1203,9 @@ function pick(x,y,hover=false){
   if(mode||emerge)return;
   const rect=world.getBoundingClientRect();
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera);
+  if(wing===ARCADE&&hunting&&treasures?.finds[bay]?.visible&&ray.intersectObject(treasures.finds[bay],true).length){
+    if(!hover)command('found');return true;
+  }
   if(__PAGES__&&wing===ARCADE&&bay===0&&ray.ray.direction.z>.05){
     const t=(threshold.z-camera.position.z)/ray.ray.direction.z;
     const q=ray.ray.at(t,new V());
@@ -1188,7 +1248,8 @@ function pick(x,y,hover=false){
     }
   }
   if(!hover){
-    const pt=ray.ray.intersectPlane(ground,new V());
+    const pt=ray.ray.intersectPlane(upper?new T.Plane(up,-3.3):ground,new V());
+    if(pt&&(wing===ROOF||upper)){autowalk=constrain(pt);return false}
     if(pt&&wing===ARCADE){
       if(Math.abs(pt.x)<arcadeWidth&&pt.z<0&&pt.z>-arcadeLength&&arcadeSight(camera.position,pt)){
         const path=arcadePath(actors[player].root.position,constrain(pt));
@@ -1203,7 +1264,7 @@ function resize(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   if(observer)frameDialogue();
   if(studyView==='wall'&&!mode)recitalSpot('wall');
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(3200000/(innerWidth*innerHeight))));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,quality===2?1.65:low?1.1:1.45,Math.sqrt((low?810000:2150000)/(innerWidth*innerHeight)))*scale);
   renderer.setSize(innerWidth,innerHeight,false);
 }
 function full(){
@@ -1236,7 +1297,7 @@ function bind(){
   pad.onlostpointercapture=()=>{stickId=null;knob.style.transform='';stick.set(0,0)};
   world.onpointerdown=e=>{
     if((mode&&!pose)||emerge||e.button!==0)return;
-    tap=null;world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:studyView?.yaw??yaw,pitch:studyView?.pitch??pitch,theta:pose?.theta,tilt:pose?.tilt};
+    aimDrag=null;tap=null;world.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:studyView?.yaw??yaw,pitch:studyView?.pitch??pitch,theta:pose?.theta,tilt:pose?.tilt};
   };
   world.onpointermove=e=>{
     if(drag&&e.pointerId===drag.id){
@@ -1248,8 +1309,10 @@ function bind(){
         return;
       }
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)studyView=null;
-      yaw=drag.yaw-(e.clientX-drag.x)*.0055;
-      pitch=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
+      const next=drag.yaw-(e.clientX-drag.x)*.0055;
+      const tilt=clamp(drag.pitch+(first?1:-1)*(e.clientY-drag.y)*.004,-1.13,1.04);
+      if(mobile&&fullHouse&&!ride&&guide<0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)aimDrag={yaw:next,pitch:tilt};
+      else{yaw=next;pitch=tilt}
       world.style.cursor='grabbing';
     }else if(!drag)world.style.cursor=pick(e.clientX,e.clientY,true)?'pointer':'grab';
   };
@@ -1277,6 +1340,7 @@ function bind(){
     if(mode==='building')return;
     if(guestSalon&&e.key==='Escape')return guestSalon.back();
     if(e.key==='Escape'){
+      if(walkShow){walkShow=null;return}
       if(pose?.preview)return backToPrint();
       if(mode==='printZoom')inspect(currentPrint(),false,false);
       else if(mode==='zoom')returnToArt();
@@ -1372,8 +1436,356 @@ function bind(){
   $('journal').onclick=()=>{if(!emerge)journal()};$('help').onclick=()=>{if(!emerge)help()};$('interact').onclick=interact;
   $('view').onclick=()=>{if(!emerge)changeView()};$('full').onclick=full;
 }
+async function enterRoof(){
+  exit();
+  if(!deck){
+    openPanel('building','<section class="panel"><h2>Going up to the pool…</h2></section>');
+    await frame();
+    deck=createRooftop({mobile});
+    catwalk=runway(deck.scene);
+    deck.room={frames:[],seats:[],setCasters(){},setReflections(){},
+      step(t,dt){deck.step(t,dt,camera,low)}};
+    exit();
+  }
+  walkShow=null;moveTo(deck,ROOF);standAt(deck.spawn.x,deck.spawn.z,0,.1,true);
+  schedule(true);flash=.13;
+}
+async function deepLink(key){
+  if(!fullHouse||guestSalon?.locked||ride||emerge||mode==='building')return;
+  if(key==='#rooftop')return enterRoof();
+  if(key==='#bridge')return command('bridge');
+  if(key==='#passport')return command('passport');
+  const frame=key.match(/^#bear-(\d{1,5})$/);
+  if(frame){
+    const i=printNumbers.indexOf(String(Number(frame[1])));
+    if(i<0)return notify('This print has left the collection.');
+    exit();return inspect(i,true,false);
+  }
+  const guest=key.match(/^#exhibition-([a-f0-9]{32})$/);
+  if(guest){exit();enterGuest(guest[1])}
+}
+async function goDoor(){if(wing!==ARCADE||upper)await enterArcade();atEntrance()}
+function budget(ms){
+  if(ms>210||ms<1||quality!==0||ride)return;
+  perfMs+=ms;perfFrames++;
+  if(perfMs<2800)return;
+  const fps=perfFrames*1000/perfMs;
+  perfMs=perfFrames=0;
+  const last=scale,old=low;
+  if(fps<29){low=true;scale=Math.max(.68,scale-.1)}
+  if(fps>51){scale=Math.min(1,scale+.05);if(scale===1&&!mobile)low=false}
+  if(old!==low||last!==scale)resize();
+}
+function floorMenu(){
+  openPanel('club',card(closeButton,'Glass lift','<p>Lotus Garden · Passenger lift</p><div class="skyGrid">'+
+    tool('roof','R  ·  Infinity pool','bayButton')+tool('bridge','2  ·  Sky bridge')+tool('pond','1  ·  Lotus Garden')+tool('library','Spiral stairs')+'</div>'));
+}
+async function upright(kind,up){
+  exit();const spiral=kind==='stairs';
+  if(wing!==ARCADE)await enterArcade(spiral?3:4);
+  upper=false;studyView=autowalk=meetView=walkShow=null;keys.clear();stick.set(0,0);
+  actors[player].speed=0;first=true;pitch=.06;updateView();
+  ride={spiral,up,t:0};bay=-1;travelVertical(0);
+}
+function travelVertical(dt){
+  const p=actors[player].root.position;
+  const {spiral,up}=ride;
+  ride.t+=dt/(matchMedia('(prefers-reduced-motion: reduce)').matches?.1:spiral?3.15:2.1);
+  const k=clamp(ride.t,0,1),ease=k*k*(3-2*k),u=up?ease:1-ease;
+  if(spiral){
+    stairs(u,p);yaw=4.21*u+(up?-pi/2:pi/2);actors[player].speed=2;
+  }else{
+    const level=.31+2.83*u;
+    salonLift(level,Math.min(1,Math.abs(2*k-1)**6));
+    p.set(0,level+.19,-33);yaw=pi;
+  }
+  if(k===1){
+    ride=null;upper=up;salonLift(up?3.14:.31,1);
+    if(up){
+      standAt(spiral?20.1:1.36,-33,spiral?pi/2:-pi/2,.05);
+      p.y=3.3;
+    }else standAt(spiral?22:0,-29.4,pi,.08);
+    bay=-1;updateBay();actors[player].speed=0;
+    notify(up?'Sky bridge · Walk across to the other landing':spiral?'Reading Room':'Lotus Garden');
+  }
+}
+function nearCue(p){
+  if(wing===ROOF&&Math.hypot(p.x,p.z-13)<3.35)return ['lift','Glass lift'];
+  if(wing!==ARCADE)return;
+  if(upper){
+    if(p.x<2.85)return ['lift','Glass lift'];
+    if(p.x>18.9)return ['descend','Walk downstairs'];
+    return;
+  }
+  if(hunting&&treasures?.finds[bay]?.visible&&separation(p,treasures.finds[bay].position)<2.15)return ['found','Collect gold bear'];
+  if(bay===4&&Math.hypot(p.x,p.z+29.5)<2.9)return ['lift','Glass lift'];
+  if(bay===3&&Math.hypot(p.x-22,p.z+29.5)<3.6)return ['stairs','Climb spiral stairs'];
+  if(bay===6&&Math.hypot(p.x+22,p.z+51.6)<3.1)return ['coffee','Coffee break'];
+}
+function releaseSession(){
+  const old=studioSession;
+  studioSession=null;emote='';
+  if(deck?.risers)deck.risers.visible=false;
+  for(const [i,a] of actors.entries()){
+    a.root.userData.pose='';
+    a.root.position.copy(old.loc[i]);a.root.rotation.y=old.turn[i];
+  }
+  first=old.first;updateView();
+}
+function photoMode(group=false){
+  exit();walkShow=null;studyView=autowalk=meetView=null;
+  const p=actors[player].root.position;
+  studioSession={first,group,loc:actors.map(a=>a.root.position.clone()),turn:actors.map(a=>a.root.rotation.y)};
+  const groupShot=group&&!visit?.active;
+  if(groupShot){
+    if(!deck.risers){
+      const step=new T.Mesh(new T.BoxGeometry(5.35,.84,1.63),new T.MeshStandardMaterial({color:0x762144,roughness:.58}));
+      step.position.set(0,.42,3.73);
+      const gold=new T.Mesh(new T.BoxGeometry(5.4,.035,1.66),new T.MeshStandardMaterial({color:0xffd996}));
+      gold.position.y=.42;step.add(gold);deck.scene.add(step);deck.risers=step;
+    }
+    deck.risers.visible=true;
+    actors.forEach((a,i)=>{
+      const u=(i%3-1)*(i<3?1.64:1.33);
+      a.root.position.set(u,i<3?.86:0,i<3?3.73:5.62);a.root.rotation.y=-u*.1;
+      a.root.userData.pose=poses[i];
+    });
+  }else actors[player].root.rotation.y=yaw;
+  emote='wave';until=Infinity;
+  openPanel('postcard','<div class="skyCamera">'+tool('snap','Save photo','lit')+tool('nextpose','Pose')+tool('wide','Zoom')+(wing===ARCADE?tool('cycle','Light'):'')+tool('close','Done')+'</div>');
+}
+function shootView(p,aspect){
+  const m=studioSession,group=m?.group&&!visit?.active;
+  const angle=group||walkShow?0:yaw,dx=Math.sin(angle),dz=Math.cos(angle);
+  let center=group?new V(0,0,4.65):p;
+  if(m?.group&&visit?.active){
+    const near=visit.others().filter(g=>g.wing===wing&&separation(p,g)<7);
+    center=p.clone();for(const r of near){center.x+=r.x;center.z+=r.z}
+    center.x/=near.length+1;center.z/=near.length+1;
+  }
+  const d=(walkShow?4.25:m.group?5.35:3.25)*(m?.wide?1.34:1);
+  const dist=m?.group?Math.min(8.45,Math.max(d,3.7/aspect)):d;
+  camera.position.set(center.x+dx*dist,group?4.47:p.y+2.02,center.z+dz*dist);
+  if(!group&&wing===ARCADE)camera.position.set(center.x+dx*boom(center,dx,dz,d),p.y+1.85,center.z+dz*boom(center,dx,dz,d));
+  if(wing===ROOF&&camera.position.z>13.26&&Math.abs(camera.position.x)<2.75)camera.position.z=13.26;
+  camera.lookAt(center.x,group?1.46:p.y+(walkShow?1.04:1.21),center.z);
+  actors.forEach((a,i)=>a.root.visible=!!group||i===player);
+  return clamp(51+Math.max(0,1-aspect)*30+(m?.group&&m.wide?9:0),46,88);
+}
+function snapPhoto(){
+  draw();
+  const link=document.createElement('a');
+  link.href=world.toDataURL('image/png');link.download='Paperlight-'+(bearAt(player)?.number||'Bay')+'-'+Date.now()+'.png';link.click();
+}
+function advanceRunway(dt){
+  const a=actors[player],k=walkShow.t+=dt;
+  const t=k<4.8?k/4.8:k<7?1:Math.max(0,1-(k-7)/4.8);
+  a.root.position.set(0,.04,3.4+5.46*t);
+  a.speed=k>4.8&&k<7?0:1.52;
+  a.root.rotation.y=k<4.8?0:k<7?2*pi*(k-4.8)/2.2:pi;
+  if(k>11.8){walkShow=null;a.root.position.y=0;a.speed=0;first=false;updateView();yaw=0;pitch=.075;notify('Take a bow!')}
+}
+function menu(markup){exit();openPanel('club',markup)}
+async function curatorTour(index){
+  await enterArcade(index);
+  guide=index;curator=null;hunting=false;
+  const r=salons[guide],dest=room.frames[r.first].point;
+  const p=actors[player].root.position;
+  const goal=dest.clone().addScaledVector(room.frames[r.first].normal,3.25);
+  goal.y=0;
+  const path=arcadePath(p,constrain(goal));
+  autowalk=path.reduceRight((next,q)=>Object.assign(new V(q.x,0,q.z),{next}),null);
+  first=true;updateView();
+  notify(tips[index]||'Take a closer look at this salon.');
+}
+function whereNow(){
+  if(wing===ROOF)return spots[2];
+  if(wing===ARCADE&&!upper)return salons[bay]?.name;
+}
+async function command(cmd,button){
+  if(ride||emerge||guestSalon||mode==='building')return;
+  if(cmd==='snap'){snapPhoto();button.textContent='Saved ✓';return}
+  if(cmd==='close')return exit();
+  if(cmd==='cycle'&&studioSession){light=(light+1)%3;notify(phases[light]);return}
+  if(cmd==='wide'&&studioSession){studioSession.wide=!studioSession.wide;return}
+  if(cmd==='nextpose'&&studioSession){
+    emote=poses[(poses.indexOf(emote)+1)%poses.length];button.textContent=emote==='highfive'?'High five':emote;return;
+  }
+  if(cmd==='stamp')return souvenir();
+  if(cmd==='menu')return menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live));
+  if(cmd==='passport')return menu(passport(closeButton));
+  if(cmd==='play')return menu(gamesMenu(closeButton,visit?.active,visit?.mine()?.id==='host',games.state(visit)));
+  if(cmd==='camera')return menu(studioMenu(closeButton));
+  if(cmd==='action')return menu(actionMenu(closeButton));
+  if(cmd==='favs'||cmd==='new')return menu(personalShelf(closeButton,cmd==='new'));
+  if(cmd==='lift'){exit();return floorMenu()}
+  exit();
+  if(cmd==='extras'){document.body.classList.toggle('classic');return}
+  if(cmd==='map')return salonMap();
+  if(cmd==='bears')return bearBook();
+  if(cmd==='friends')return visit?.open();
+  if(cmd==='roof')return enterRoof();
+  if(cmd==='bridge')return upright('lift',true);
+  if(cmd==='stairs')return upright('stairs',true);
+  if(cmd==='descend')return upright('stairs',false);
+  if(cmd==='pond')return upright('lift',false);
+  if(cmd==='library')return enterArcade(3);
+  if(cmd==='theatre')return enterSalon();
+  if(cmd==='vvip')return enterGuest();
+  if(cmd==='catalogue')return openCollection();
+  if(cmd==='fit')return $('fitView').click();
+  if(cmd==='self'||cmd==='group'){
+    if(cmd==='group'&&!visit?.active&&wing!==ROOF)await enterRoof();
+    if(wing===ARCADE&&upper&&!visit?.active)await enterRoof();
+    return photoMode(cmd==='group');
+  }
+  if(cmd.startsWith('shoot')){
+    if(cmd==='shootRoof')await enterRoof();
+    else await enterArcade({shootSakura:0,shootLotus:4,shootMoon:8}[cmd]);
+    return photoMode();
+  }
+  if(cmd==='endShow'){walkShow=null;actors[player].root.position.y=0;return}
+  if(cmd==='runway'){
+    await enterRoof();first=false;updateView();walkShow={t:0};return;
+  }
+  if(cmd==='help')return help();
+  if(cmd==='portrait')return portrait();
+  if(cmd==='point')return pointToArt();
+  if(cmd==='prop')return showAccessory();
+  if(cmd==='coffee'){
+    emote='coffee';until=elapsed+7;first=false;updateView();actors[player].root.rotation.y=yaw;return;
+  }
+  if(cmd.startsWith('pose')){
+    emote=poses[+cmd.at(-1)];until=elapsed+4;first=false;updateView();
+    const other=visit?.others().find(g=>g.wing===wing&&separation(g,actors[player].root.position)<2.2);
+    const r=actors[player].root;
+    if(other&&emote==='highfive')r.rotation.y=Math.atan2(other.x-r.position.x,other.z-r.position.z);
+    else r.rotation.y=yaw;
+    return;
+  }
+  if(cmd==='balcony'||cmd==='concert'){
+    if(wing!==SALON)await enterSalon();
+    if(cmd==='balcony'){
+      const seat=balconySeat(1,0);
+      studyView={seat,yaw:seat.yaw,pitch:seat.pitch};notify('Box seat · Move to return');return;
+    }
+    concert=!room.show.live;room.show.concert(concert);notify(concert?'Concert lights on':'Piano recital');return;
+  }
+  if(cmd==='music')return music.open(openPanel,closeButton);
+  if(cmd==='shine'||cmd==='show')return trip(cmd);
+  if(cmd.startsWith('feature'))return inspect(Number(cmd.slice(7)),true,false);
+  if(cmd.startsWith('room'))return enterArcade(Number(cmd.slice(4)));
+  if(cmd.startsWith('light')){
+    light=+cmd.at(-1);
+    if(wing!==ARCADE)await enterArcade();
+    notify(phases[light]);return;
+  }
+  if(cmd.startsWith('quality')){
+    quality=+cmd.at(-1);scale=1;low=quality===1||!quality&&mobile;
+    perfFrames=perfMs=0;resize();notify(effects[quality]+' graphics');return;
+  }
+  if(cmd==='walk')return curatorTour(0);
+  if(cmd==='nextstop'){
+    if(guide+1>=salons.length){guide=-1;return command('passport')}
+    return curatorTour(guide+1);
+  }
+  if(cmd==='stop'){if(curator)curator.pointTime=undefined;curator=null;hunting=false;guide=-1;autowalk=null;return}
+  if(cmd==='treasure'){
+    if(wing!==ARCADE||upper)await enterArcade();
+    if(progress('gold')>=9)return command('passport');
+    if(has('gold'+bay)||bay>=9)await enterArcade(clues.findIndex((_,i)=>!has('gold'+i)));
+    guide=-1;hunting=true;return;
+  }
+  if(cmd==='found'&&treasures.take(bay)){
+    notify('Gold bear · '+progress('gold')+' of 9');
+    if(progress('gold')===9){hunting=false;return command('passport')}
+    return;
+  }
+  if(cmd==='endGame'){if(!visit?.active||visit.mine().id==='host')games.end();return}
+  if(cmd==='seek'||cmd==='race'){
+    if(cmd==='seek'&&(!visit?.active||visit.rows.length<2)){notify('Invite a friend before starting.');return visit?.open()}
+    if(!games.start(cmd,visit))return notify('Ask the room host to start a round.');
+    guide=-1;hunting=false;return;
+  }
+  if(cmd==='capture'){
+    if(games.snap(visit,whereNow())){snapPhoto();notify('Challenge photo saved!')}
+    else command('map');
+    return;
+  }
+}
+function nearGuide(){
+  const cast=patrons?.guests||[];
+  if(guide<0||guide!==bay||upper||wing!==ARCADE){curator=null;return}
+  const p=actors[player].root.position;
+  if(!curator?.rig||bayFor(curator.root.position)!==guide)curator=cast.find(g=>!g.seated&&g.rig&&bayFor(g.root.position)===guide);
+  if(!curator)return;
+  const f=room.frames[salons[guide].first],p2=curator.rig.root.position;
+  const moving=!!autowalk;
+  if(moving){
+    const view=autowalk.clone().sub(p);yaw=turn(yaw,Math.atan2(-view.x,-view.z),.05);
+    p2.copy(p).addScaledVector(view.normalize(),1.76);constrain(p2);
+    curator.rig.root.rotation.y=yaw+pi;
+  }else{
+    if(!curator.pointTime)yaw=Math.atan2(f.normal.x,f.normal.z);
+    p2.copy(f.point).addScaledVector(f.normal,1.6);p2.y=0;p2.x+=1.3*f.normal.z;p2.z-=1.3*f.normal.x;
+    curator.rig.root.rotation.y=Math.atan2(f.point.x-p2.x,f.point.z-p2.z);
+    if(!curator.pointTime||elapsed-curator.pointTime>3){curator.rig.point?.(elapsed,f.point);curator.pointTime=elapsed}
+  }
+  curator.rig.root.visible=true;curator.rig.shadow.position.set(p2.x,.008,p2.z);
+}
+function clubTick(dt){
+  if(elapsed>until)emote='';
+  kitLighting.setBearLight(wing===ARCADE?light:wing===ROOF?3:4,elapsed);
+  if(aimDrag){
+    if(mode||ride||walkShow||studyView||guide>=0)aimDrag=null;
+    else{
+      const f=1-Math.exp(-dt*28);
+      yaw+=(aimDrag.yaw-yaw)*f;pitch+=(aimDrag.pitch-pitch)*f;
+      if(Math.abs(aimDrag.yaw-yaw)+Math.abs(aimDrag.pitch-pitch)<.0008)aimDrag=null;
+    }
+  }
+  actors[player].root.userData.pose=emote;
+  if(wing!==ROOF&&!studioSession)for(const [i,a] of actors.entries())if(i!==player)a.root.userData.pose='';
+  if(catwalk)catwalk.visible=!!walkShow||!!visit?.others().some(g=>g.wing===ROOF&&g.pose==='runway');
+  if(!__PAGES__||!$('skyBar'))return;
+  const state=games.state(visit);
+  const host=visit?.mine()?.id==='host';
+  document.body.classList.toggle('counting',!!(state?.game==='seek'&&host&&state.seconds));
+  if(state){
+    games.step(visit,walkState());
+    if($('scores')){
+      const rows=visit?.active?visit.rows:[{bear:members[player],turn:state.start,points:state.score}];
+      const scores=rows.map(g=>'#'+printNumbers[g.bear]+' '+(state.game==='race'?((g.turn===state.start?g.points:0)+'/3'):g.id==='host'?'Seeker':state.caught.includes(g.id)?'Found':'Hiding')).join(' · ');
+      const winner=state.win.replace(/#(\d+)/,(_,i)=>'#'+printNumbers[i]);
+      const line=scores+(winner?' · '+winner:'');
+      if($('scores').textContent!==line)$('scores').textContent=line;
+    }
+  }
+  if(state?.game==='seek')document.body.dataset.hideTags='1';
+  else if(document.body.dataset.hideTags)delete document.body.dataset.hideTags;
+  const msg=wing===ROOF?tool('lift','↓ &nbsp;Glass lift'):tool('roof',glyph('roof')+'Infinity pool');
+  if(tagText!==msg){$('skyTag').innerHTML=tagText=msg}
+  let prompt='';
+  if(walkShow)prompt=tool('endShow','Leave runway');
+  else if(state?.game==='race'){
+    const next=spots[state.score],correct=next===whereNow();
+    const result=state.win.replace(/#(\d+)/,(_,i)=>'#'+printNumbers[i]);
+    prompt=tool(next?'capture':'play',next?(correct?'Take photo · ':'Go to ')+next+' · '+(state.score+1)+'/3':result||'3 of 3 · Complete!')+tool('play','Scores');
+  }else if(state?.game==='seek'){
+    const count=state.caught.length;
+    const found=state.caught.includes(visit.mine()?.id);
+    prompt=tool('play',state.seconds?(host?'Count down · ':'Hide! ')+state.seconds+'s':count>=visit.rows.length-1?'All found!':(host?'Seek':found?'Found':'Stay hidden')+' · '+count+'/'+(visit.rows.length-1));
+  }else if(guide>=0){
+    prompt=tool('nextstop','Tour · '+(guide+1)+'/'+salons.length+' &nbsp; Next →')+tool('stop','End');
+  }else if(hunting){
+    prompt=tool('treasure',has('gold'+bay)||!clues[bay]?'Next gold bear →':clues[bay])+tool('stop','End');
+  }
+  if(prompt!==promptText)$('skyHint').innerHTML=promptText=prompt;
+}
+
 let lastTime=0,still=false;
 function tick(stamp){
+  if(lastTime&&fullHouse&&!mode&&!document.hidden)budget(stamp-lastTime);
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
   if(guestSalon){
@@ -1382,12 +1794,15 @@ function tick(stamp){
   }
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
-  const desk=['art','zoom','printView','printZoom','catalogue','bears','salonMap'].includes(mode);
-  if(desk&&still&&flash===0){requestAnimationFrame(tick);return}
+  const desk=['art','zoom','printView','printZoom','catalogue','bears','salonMap','club'].includes(mode);
+  if(desk&&still&&flash===0){
+    if(visit?.active){clubTick(0);visit.move(walkState())}
+    requestAnimationFrame(tick);return
+  }
   still=desk;
   elapsed+=dt;
   if(!mode){
-    movePlayer(dt);
+    if(!document.body.classList.contains('counting'))movePlayer(dt);
     if(wing===ARCADE)updateBay();
     if(wing>=0&&wing<SALON){
       const bay=bayAt(actors[player].root.position);
@@ -1399,15 +1814,17 @@ function tick(stamp){
   if(mode==='duet'&&sound.over&&!document.hidden){
     if(turnIndex===3)beginScene(1);else speakTurn(turnIndex+1);
   }
+  if(fullHouse)clubTick(dt);
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
-  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position);
+  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,actors[player].root.position);
+  if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   for(const [i,a] of actors.entries()){
     const p=a.root.position;
-    a.shadow.position.set(p.x,.008,p.z);
+    a.shadow.position.set(p.x,(upper||ride||studioSession?p.y:0)+.008,p.z);
     a.shadow.visible=a.root.visible;
-    a.shadow.material.opacity=.78*clamp(1-p.y,0,1);
+    a.shadow.material.opacity=.78*(upper||ride?1:clamp(1-p.y,0,1));
     const performance=sound.acting(i),speaking=!!performance.speaking;
     if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
     if(mode==='duet'&&a.root.visible){
@@ -1430,7 +1847,7 @@ function tick(stamp){
 async function init(){
   scene=new T.Scene();scene.background=new T.Color(0xffeebc);
   camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.034,145);
-  renderer=new T.WebGLRenderer({canvas:world,antialias:true,powerPreference:'high-performance'});
+  renderer=new T.WebGLRenderer({canvas:world,antialias:!mobile,powerPreference:'high-performance'});
   resize();
   const key=new T.DirectionalLight(0xffecd4,1.65);key.position.set(-3,6,-2);
   scene.add(key,new T.HemisphereLight(0xfff8f0,0xddd9ea,1.85));
@@ -1474,7 +1891,12 @@ async function init(){
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){
-    addGuestButton(enterGuest);
+    addGuestButton(()=>enterGuest());
+    if(fullHouse){
+      mountClub(hud,command);document.body.classList.add('clubReady');
+      window.addEventListener('hashchange',()=>deepLink(location.hash));
+      await deepLink(entry);
+    }
     window.addEventListener('hashchange',()=>{if(location.hash==='#vvip')enterGuest();
       if(location.hash==='#entrance'&&!mode&&wing===ARCADE)atEntrance()});
     if(entry==='#vvip')enterGuest();

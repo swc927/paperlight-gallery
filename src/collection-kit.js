@@ -4,23 +4,56 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+// Shared by every joint, star lens, and the ushers' wraparound shades. The
+// clock only moves the softbox, so paused/reduced-motion modes can freeze it.
+const environments=[
+  [1.01,1.01,1.05],[1.10,.965,.85],[.76,.82,.98],[.91,1.02,1.09],[1,1,1]
+];
+export const bearLightUniforms={
+  bearKey:{value:new T.Vector4(1,1,1,4)},
+  bearSweep:{value:new T.Vector2()}
+};
+export function setBearLight(mode=4,time=0){
+  if(!Number.isInteger(mode)||!environments[mode])mode=4;
+  if(!Number.isFinite(time))time=0;
+  const [r,g,b]=environments[mode];
+  bearLightUniforms.bearKey.value.set(r,g,b,mode);
+  bearLightUniforms.bearSweep.value.set(.057*Math.sin(time*.77)+.029*Math.sin(time*.33),.065*Math.sin(time*.61));
+}
+
 const vertexShader=`
   attribute float finish;
   attribute vec3 tint;
   varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
-  varying float gloss;
+  varying float gloss,spill;
+  uniform vec4 bearKey;
   void main(){
     normalW=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     point=(modelMatrix*vec4(position,1.)).xyz;
     localPoint=position;
     dye=tint;gloss=finish;coord=uv;
+    spill=0.;
+    if(bearKey.w<2.5){
+      // Fold each 22 m salon onto a quadrant. A single vertex calculation
+      // approximates bounce from its nearest light box or corner window.
+      vec2 bay=mod(point.xz+vec2(11.,0.),22.)-11.,q=abs(bay);
+      vec2 frame=q.x>q.y?vec2(10.7,4.2):vec2(4.2,10.7);
+      vec2 delta=frame-q,corner=vec2(8.5)-q;
+      if(dot(corner,corner)<dot(delta,delta))delta=corner;
+      vec3 toBox=vec3(delta.x*sign(bay.x),2.25-point.y,delta.y*sign(bay.y));
+      float d2=dot(toBox,toBox);
+      float facing=dot(normalW,toBox)*inversesqrt(1.+d2);
+      spill=(.32+.68*max(0.,facing))*(1.-smoothstep(1.,26.,d2));
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
   }`;
 const fragmentShader=`
   varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
-  varying float gloss;
+  varying float gloss,spill;
+  uniform vec4 bearKey;
+  uniform vec2 bearSweep;
   uniform samplerCube probe;
   uniform sampler2D decal;
   void main(){
@@ -89,7 +122,7 @@ const fragmentShader=`
     float strip=exp(-abs(R.x+.61)*42.)*smoothstep(.07,.38,R.y);
     // Warm key and cool softbox. Polished pieces pick up a narrow white
     // streak, whereas rough fibres catch a broad grazing light.
-    float panel=(1.-smoothstep(.035,.20,abs(R.x-.47+.16*R.y)))*smoothstep(-.26,.32,R.y);
+    float panel=(1.-smoothstep(.035,.20,abs(R.x-.47+.16*R.y-bearSweep.x)))*smoothstep(-.26,.32,R.y);
     panel+=.58*(1.-smoothstep(.022,.093,abs(R.x+.72+.07*R.y)))*smoothstep(.17,.62,-R.z);
     float polished=smoothstep(.16,.91,gloss);
     vec3 spec=vec3(1.,.94,.84)*(.35*highlight+.21*strip)
@@ -99,13 +132,19 @@ const fragmentShader=`
     col+=rim*vec3(.07,.085,.115);
     col=mix(col,col*.52+base*(.24+.9*bounce+.40*smoothstep(.05,.21,R.y))
       +(.26*strip+.33*panel+.24*highlight)*(1.+.29*grain),metal);
+    col*=bearKey.rgb;
+    col+=spill*vec3(1.,.85,.64)*(.26*base+.013+rim*.087+glossiness*.16*panel);
+    if(bearKey.w==3.)col+=vec3(.02,.097,.14)*(.83*rim+.28*max(-N.y,0.));
     if(gloss>2.){
       // A twin studio reflection over the deep star inserts. Local UVs
       // keep the stripe on the optical surface as the camera moves.
-      float d=coord.x-.61*coord.y-.18+.13*R.x;
+      float d=coord.x-.61*coord.y-.18+.13*R.x-bearSweep.x;
       float flares=1.-smoothstep(.073,.089,abs(d));
       flares+=.86*(1.-smoothstep(.020,.031,abs(d-.145)));
-      col=mix(base*(.66+.48*coord.y)+bounce*.17+.10*rim,vec3(1.,.99,.95),min(1.,flares));
+      float band=1.-smoothstep(.018,.084,abs(coord.y-.63-bearSweep.y+.08*R.y));
+      vec3 lens=base*(.66+.48*coord.y)+bounce*(.17+.15*spill)+.10*rim;
+      lens+=vec3(.055,.078,.1)*band*(.48+spill);
+      col=mix(lens*bearKey.rgb,vec3(1.,.99,.95),min(1.,flares));
     }
     col*=.22+.78*smoothstep(.025,.18,nv);
     gl_FragColor=vec4(col,1.);
@@ -117,7 +156,7 @@ export function collectionKit(probe,shell){
   function surface(map){
     const mat=new T.ShaderMaterial({
       vertexShader,fragmentShader,side:T.DoubleSide,
-      uniforms:{probe:{value:probe},decal:{value:map}},
+      uniforms:{...bearLightUniforms,probe:{value:probe},decal:{value:map}},
       defines:{...(probe?{PROBE:1}:{}),...(map?{DECAL:1}:{})}
     });
     // The actor's normal disposal path releases per-instance maps.

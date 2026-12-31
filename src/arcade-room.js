@@ -1,12 +1,27 @@
+import {lightCycle} from './sky-levels.js';
 // Connected salons. Architecture uses the same octagonal wall planes
 // as the collection and walking routes. Positive local Z faces into a room.
 import * as T from 'three';
+import {trimSalons} from './salon-design.js';
 import {visibleSalons} from './arcade-sightlines.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {salons,arcadeWidth,arcadeLength} from './arcade-plan.js';
 
 const {PI,cos,sin}=Math,half=PI/2,tau=2*PI,sides=[-1,1];
 const oak=0xcf935d,walnut=0x824b2f,brass=0xe5ae62,opal=0xfff6cf;
+// Plaster, woodwork, shadow moulding, metal trim, lamp and dome lining.
+const finishes=[
+  [0xffecd9,oak,walnut,brass,opal,0xfffefe],
+  [0x989b9f,0x322c29,0x171923,0xbb8b59,0xffd6ae,0x635553],
+  [0xfff7ce,0xfff3ce,0x996a38,0xe7b859,0xffffef,0xfff5cc],
+  [0xc08c6d,0x733923,0x411d15,0xdba750,0xffdc97,0xa37453],
+  [0xbcd4c4,0x487c6e,0x214443,0xdca259,0xffe7b4,0xb0dbd0],
+  [0xf2baa2,0xbb7047,0x673a35,0xf7be8c,0xffdeb9,0xf5bf99],
+  [0xe5d3b3,0x39725c,0x573529,0xe6b266,0xffebba,0xc9ceae],
+  [0x738bc7,0x3d5480,0x201f41,0xb4eaff,0x83f5ff,0x607cd4],
+  [0x706598,0x453754,0x231937,0xf8c881,0xffdfb2,0x514b8e]
+];
+const bridgePortal=(i,neighbor)=>(i===3&&neighbor===4)||(i===4&&neighbor===3);
 const num=n=>String(n).padStart(2,'0');
 
 function paint(w,h,draw){
@@ -85,7 +100,7 @@ function floor(scene){
   const base=Reflector.ReflectorShader;
   const mirror=new Reflector(new T.PlaneGeometry(arcadeWidth*2,arcadeLength),{
     textureWidth:720,textureHeight:408,multisample:0,clipBias:.001,
-    shader:{...base,uniforms:{...base.uniforms,stone:{value:null},lightMap:{value:null},live:{value:true}},
+    shader:{...base,uniforms:{...base.uniforms,stone:{value:null},marble:{value:null},lightMap:{value:null},live:{value:true}},
       vertexShader:`uniform mat4 textureMatrix;
         varying vec3 world;
         varying vec2 st;
@@ -96,13 +111,18 @@ function floor(scene){
           ray=textureMatrix*vec4(position,1.);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         }`,
-      fragmentShader:`uniform sampler2D stone,tDiffuse,lightMap;
-        uniform bool live;
+      fragmentShader:`uniform sampler2D stone,tDiffuse,lightMap,marble;
+        uniform bool live;uniform vec3 dayTint;uniform float clock;
         varying vec3 world;
         varying vec2 st;
         varying vec4 ray;
         void main(){
           vec3 grain=texture2D(stone,st).rgb;
+          // Distinct stone in the ink room, smoked parquet under the
+          // collections with low ambient light and the blue light sculpture.
+          if(abs(world.x)<11. && world.z>-22.)grain=texture2D(marble,st).rgb;
+          if(world.x>11. && world.z<-22. && world.z>-44.)grain*=vec3(.47,.41,.41);
+          if(world.z<-44. && world.z>-66. && world.x>-11.)grain*=vec3(.19,.34,.72);
           vec2 uv=st/vec2(3.,${arcadeLength/22}.);
           vec3 pool=texture2D(lightMap,uv).rgb;
           vec3 base=grain*(.38+1.35*pool);
@@ -123,21 +143,27 @@ function floor(scene){
             float f=.155+.43*grazing*grazing;
             base=mix(base,reflected*vec3(1.,.937,.84),f);
           }
+          base*=dayTint*(1.+pool*.08*sin(clock*.13+world.x*.38));
           gl_FragColor=vec4(mix(base,vec3(1.,.896,.738),1.-exp(-dot(d,d)*.00032)),1.);
           #include <colorspace_fragment>
         }`}
   });
   mirror.rotation.x=-half;mirror.position.set(0,0,-arcadeLength/2);scene.add(mirror);
-  const u=mirror.material.uniforms;u.stone.value=parquet();u.lightMap.value=bouncedLight();
+  const u=mirror.material.uniforms;u.dayTint={value:new T.Color(0xffffff)};u.clock={value:0};u.stone.value=parquet();u.lightMap.value=bouncedLight();
+  u.marble.value=marble();
   const render=mirror.onBeforeRender,target=mirror.getRenderTarget();
   mirror.onBeforeRender=function(renderer,scene,camera){
     if(!u.live.value)return;
     // Keep the same pixel budget when a phone rotates.
     const portrait=camera.aspect<1;
     target.setSize(portrait?408:720,portrait?720:408);
+    if(this.userData.low&&this.userData.painted&&++this.userData.turn%3)return;
+    this.userData.painted=true;
+    this.userData.turn??=0;
     render.call(this,renderer,scene,camera);
   };
   return {
+    floorLight:u,quality(low){mirror.userData.low=low},
     setReflections(on){u.live.value=on},
     setCasters(actors){for(const {root,shadow} of actors)if(shadow)shadow.visible=root.visible}
   };
@@ -150,6 +176,33 @@ function polygon(c,color,...xy){
 }
 function oval(c,color,x,y,w,h=w,angle=0){
   c.beginPath();c.ellipse(x,y,w,h,angle,0,tau);c.fillStyle=color;c.fill();
+}
+function marble(){
+  const tile=paint(768,768,(c,w,h)=>{
+    const random=seed(85);
+    fill(c,grad(c,0,0,w,h,'#1b1e25','#3c4048','#141926','#463e3b','#26252c'),0,0,w,h);
+    function vein(x,z,u,v,thickness,depth){
+      const dx=u-x,dz=v-z;
+      if(depth<=0){
+        line(c,'#a1bbcf0b',thickness*7,x,z,u,v);
+        line(c,'#ecdacb29',thickness,x,z,u,v);return;
+      }
+      const jitter=(random()-.5)*.46;
+      const a=(x+u)/2+dz*jitter,b=(z+v)/2-dx*jitter;
+      vein(x,z,a,b,thickness,depth-1);
+      vein(a,b,u,v,thickness,depth-1);
+      if(random()<.075)vein(a,b,a+dz*.7,b-dx*.7,thickness*.4,depth-1);
+    }
+    for(let i=-4;i<8;i++)vein(117*i,-6,117*i-453,789,1.9*random()+.42,7);
+    for(let j=0;j<8;j++){
+      const x=j*96;
+      line(c,'#0d131bce',1,x,0,x,w);line(c,'#0d131bce',1,0,x,w,x);
+      line(c,'#ebcb9144',1,x+1,0,x+1,w);line(c,'#ebcb9144',1,0,x+1,w,x+1);
+    }
+    c.translate(384,384);
+    for(const r of [123,125,130,225])circle(c,r,'#e2b873',r===125?2:1);
+  });
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;return tile;
 }
 function parquet(){
   const map=paint(1760,1760,(c,w,h)=>{
@@ -199,7 +252,34 @@ function parquet(){
 
 // Stippled tree crowns over distant ridges and a harbour. A raised wooden
 // surround, projecting sill, fanlight and glazing bars sit in front of it.
+function moonlight(){
+  return paint(1024,864,(c,w,h)=>{
+    const rnd=seed(1703);
+    fill(c,grad(c,0,0,0,h,'#141632','#413b74','#aa6097','#563c72','#10182b'),0,0,w,h);
+    for(let i=0;i<253;i++)oval(c,'#ffeee6bd',rnd()*w,rnd()*400,rnd()*1.85+.4);
+    glow(c,329,247,205,192,'#ebb5ffac');oval(c,'#ffebcd',329,247,65);
+    for(let i=0;i<57;i++){
+      const x=rnd()*w,y=369+rnd()*177,d=17+rnd()*37;
+      fill(c,i%2?'#161635':'#231d46',x,y,d,554-y);
+      for(let j=y+5;j<550;j+=9)for(let a=3;a<d-4;a+=6)
+        if(rnd()>.54)fill(c,rnd()<.38?'#fed690':'#72b5d8',x+a,j,3,4);
+    }
+    for(let i=0;i<3;i++){
+      const x=528+111*i;
+      polygon(c,'#232343',x,311,x+78,311,x+67,544,x-32,544);
+      for(let j=0;j<40;j++)line(c,j%2?'#fee0aa':'#97bcfe',1.3,x+2-j*.64,321+5.3*j,x+73-j*.28,321+5.3*j);
+    }
+    polygon(c,'#f1b187',464,289,908,289,881,315,505,315);
+    fill(c,'#fff8c2',462,285,447,5);
+    glow(c,638,287,312,83,'#fab397a3');
+    for(let i=0;i<2190;i++){
+      const x=rnd()*w,y=557+rnd()*(h-557);
+      fill(c,x>473&&x<830?'#ffb27569':x<355&&x>298?'#fffadb99':'#7dbafb49',x,y,2+rnd()*35,1+rnd()*2);
+    }
+  });
+}
 function panorama(index){
+  if(index===3)return moonlight();
   return paint(1280,1024,(c,w,h)=>{
     const rand=seed(415+index),sun=310+310*index;
     const sky=['#83bdd2','#94b9df','#e8bb9b'][index];
@@ -383,7 +463,7 @@ function fittings(scene){
   const batches=new Map(),obj=new T.Object3D();
   let room=0;
   const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,8,6),ring=new T.TorusGeometry(1,.017,5,48);
-  const arc=new T.TorusGeometry(1,.03,4,28,PI);
+  const arc=new T.TorusGeometry(1,.03,4,24,PI),ribbon=new T.TorusGeometry(1,.018,4,16);
   const metal=new T.MeshPhongMaterial({specular:0x9c774b,shininess:47});
   const wood=new T.MeshLambertMaterial({map:timber()});
   const porcelain=new T.MeshBasicMaterial();
@@ -410,8 +490,8 @@ function fittings(scene){
     }
     batches.clear();
     let previous=-1;
-    return eye=>{
-      const mask=visibleSalons(eye);
+    return (eye,camera)=>{
+      const mask=trimSalons(visibleSalons(eye),salons,camera);
       if(mask===previous)return;
       previous=mask;
       for(const {mesh,list} of parts){
@@ -430,10 +510,10 @@ function fittings(scene){
   const wall=kind=>draw(kind==='portal'?panel('door'):flat,new T.MeshBasicMaterial({map:plaster(kind)}));
   return {
     wood:draw(cube,wood),trim:draw(cube,metal),led:draw(cube,porcelain),orb:draw(ball,porcelain),
-    arch:draw(arc,wood),iron:draw(arc,metal),hoop:draw(ring,metal),loop:draw(ring,porcelain),
+    arch:draw(arc,wood),iron:draw(arc,metal),lace:draw(ribbon,metal),hoop:draw(ring,metal),loop:draw(ring,porcelain),
     wall:wall('panel'),bay:wall('bay'),view:wall('view'),portal:wall('portal'),
     drop:draw(crystal(),quartz),aura:draw(new T.PlaneGeometry(),lampGlow()),
-    glass:[0,1,2].map(i=>draw(window,new T.MeshBasicMaterial({map:panorama(i)}))),
+    glass:[0,1,2,3].map(i=>draw(window,new T.MeshBasicMaterial({map:panorama(i)}))),
     draw,flush,select(i){room=i}
   };
 }
@@ -457,12 +537,13 @@ function wayfinding(scene){
     }
   });
   const verts=[],uv=[],ix=[];
-  for(const {walls} of salons)for(const {door,neighbor,x,z,nx,nz} of walls){
+  for(const {i:room,walls} of salons)for(const {door,neighbor,x,z,nx,nz} of walls){
     if(!door)continue;
     const n=verts.length/3;
     for(const j of [0,1])for(const k of [0,1]){
       const u=(k-.5)*4.38;
-      verts.push(x+u*nz+.206*nx,5.32+j*.705,z-u*nx+.206*nz);
+      const y=bridgePortal(room,neighbor)?2.389+j*.593:5.32+j*.705;
+      verts.push(x+u*nz+.206*nx,y,z-u*nx+.206*nz);
       uv.push(k,1-(neighbor*168+4+(1-j)*160)/height);
     }
     ix.push(n,n+1,n+2,n+2,n+1,n+3);
@@ -480,9 +561,14 @@ function buildWall(kit,room,face,j){
     part(c,x+u*nz+d*nx,y,z-u*nx+d*nz,w,h,depth,rotation,roll);
   }
   const {wall,portal,trim,wood,led,orb,arch,iron}=kit;
-  const accent=new T.Color(room.color),ivory=new T.Color(0xfff6eb);
-  const tint=ivory.clone().lerp(accent,long?.39:.61);
-  if(door)at(portal,tint,0,0,.002,1,1,1);
+  const [plaster,oak,walnut,brass,opal]=finishes[room.i]||finishes[0];
+  const accent=new T.Color(room.color),ivory=new T.Color(plaster);
+  const tint=ivory.clone().lerp(accent,room.i>0&&room.i<=8?.17:long?.39:.61);
+  const walk=bridgePortal(room.i,face.neighbor);
+  if(walk){
+    for(const s of sides)at(wall,tint,s*4.2,0,.002,3.604,6.6,1);
+    at(wood,walnut,0,6.27,.015,4.84,.675,.28);
+  }else if(door)at(portal,tint,0,0,.002,1,1,1);
   else at(long?kit.bay:count?wall:kit.view,tint,0,0,.002,width+.005,6.6,1);
   for(const s of sides){
     const post=s*(width/2-.07);
@@ -502,7 +588,17 @@ function buildWall(kit,room,face,j){
       at(led,opal,s*2.41,1.52,.127,.018,3.04,.022);
     }
   }
-  if(door){
+  if(walk){
+    // A second clear opening passes over the first gallery arch. Its
+    // spanning beam carries the room label on the approach from either side.
+    for(const side of sides){
+      at(wood,walnut,side*2.51,4.56,.065,.23,3.04,.175);
+      at(trim,brass,side*2.44,4.56,.153,.041,3.04,.042);
+      at(led,opal,side*2.41,4.56,.13,.024,3.04,.022);
+    }
+    at(wood,walnut,0,2.698,.061,4.86,.681,.216);
+    for(const y of [2.365,3.026,5.96])at(trim,brass,0,y,.154,4.86,.052,.037);
+  }else if(door){
     at(arch,oak,0,3.04,.078,2.52,1.87,3.5);
     at(iron,brass,0,3.04,.079,2.424,1.778,1.98);
     at(iron,brass,0,3.04,.059,2.633,1.968,1.15);
@@ -519,8 +615,10 @@ function buildWall(kit,room,face,j){
   }
   if(!door&&(long||count===0)&&hasWindow(room,j)){
     // Panoramic bay behind a segmental fanlight.
-    const r=long?2.15:3,base=.58,h=5.21,top=base+h*.57;
-    at(kit.glass[(room.i+j)%3],0xffffff,0,base,.011,r,h,1);
+    const sun=room.i===2;
+    const r=long?2.15:sun?3.13:3,base=sun?.11:.58,h=sun?5.87:5.21,top=base+h*.57;
+    const sky=room.i===8?3:sun?1:(room.i+j)%3;
+    at(kit.glass[sky],0xffffff,0,base,.011,r,h,1);
     at(wood,oak,0,base-.046,.14,2*r+.34,.137,.295);
     at(trim,brass,0,base-.082,.284,2*r+.325,.021,.026);
     at(wood,walnut,0,top,.092,r*2,.094,.09);
@@ -532,7 +630,7 @@ function buildWall(kit,room,face,j){
     }
     for(let i=-2;i<=2;i++)
       at(wood,walnut,r*i/3,base+h*.285,.048,.042,h*.57,.048);
-    for(let k=1;k<12;k++){
+    for(let k=sun?2:1;k<12;k+=sun?2:1){
       const a=PI*k/12,dx=r*cos(a),dy=h*.43*sin(a);
       at(trim,brass,dx*.5,top+dy*.5,.046,.033,Math.hypot(dx,dy),.048,-Math.atan2(dx,dy));
     }
@@ -550,6 +648,35 @@ function buildWall(kit,room,face,j){
         at(orb,opal,offset,2.54+k*.418,.245,.15,.27,.15);
         kit.aura(opal,x+offset*nz+.35*nx,2.54+k*.418,z-offset*nx+.35*nz,1.85);
       }
+    }
+  }
+  if(room.i===3&&long){
+    // Backlit, leather-bound editions line both tiers of the reading room.
+    for(const side of sides){
+      const offset=side*4.201;
+      at(wood,walnut,offset,5.15,.061,2.91,1.41,.106);
+      for(const t of sides)at(wood,oak,offset+t*1.44,5.15,.119,.091,1.54,.197);
+      for(let r=0;r<3;r++){
+        const y=4.439+r*.478;
+        at(wood,oak,offset,y,.122,2.99,.056,.24);
+        at(trim,brass,offset,y-.006,.246,2.91,.016,.018);
+        for(let n=-10;n<=10;n++){
+          const h=.31+.064*sin(n*3.74+j+r)+.039;
+          at(trim,[0x91423a,0x236455,0x9d5d37,0xe3be84,0x3d3036][(n+10+j+r)%5],
+            offset+n*.13,y+.036+h/2,.151,.116,h,.092);
+          at(trim,brass,offset+n*.13,y+.118,.20,.11,.017,.015);
+        }
+      }
+      at(led,opal,offset,5.866,.189,2.91,.041,.078);
+    }
+  }
+  if((room.i===1||room.i===7||room.i===6)&&long){
+    for(const s of sides)for(let k=0;k<6;k++){
+      const x=s*(5.548+k*.058);
+      at(room.i===7&&k===0?led:wood,room.i===7&&k===0?opal:walnut,x,3.27,.035,.034,5.64,.055);
+    }
+    for(const y of [4.58,5.901]){
+      for(const s of sides)at(wood,oak,s*4.15,y,.025,2.88,.052,.064);
     }
   }
   // Deep continuous crown, backlit soffit, and individual gallery lamps.
@@ -645,13 +772,48 @@ function ceilings(kit){
   for(const {i,x,z,color} of salons){
     kit.select(i);
     const accent=new T.Color(color);
-    roof(new T.Color(0xfffefe).lerp(accent,.20),x,0,z);
-    light(new T.Color(0xffffff).lerp(accent,.09),x,0,z);
+    const [,oak,walnut,brass,opal,lining]=finishes[i]||finishes[0];
+    roof(new T.Color(lining).lerp(accent,.20),x,0,z);
+    light(new T.Color(i===8?0x4778b1:i===7?0x9acafa:0xffffff).lerp(accent,.09),x,0,z);
     for(let j=0;j<4;j++)for(const rib of ribs)rib(oak,x,-.056,z,1,1,1,j*half);
     for(const [y,r,c] of [[8.29,4.69,walnut],[8.12,4.63,brass],[8.05,4.62,oak]])
       hoop(c,x,y,z,r,r,6,0,0,half);
     loop(opal,x,8.2,z,4.56,4.56,3,0,0,half);
-    const y=5.97+.16*(i%3),radius=3.36+.19*(i%3),n=12+4*(i%3);
+    const y=(i===3||i===4?6.75:5.97)+.16*(i%3),radius=3.36+.19*(i%3),n=12+4*(i%3);
+    if(i===1||i===4||i===6||i===7){
+      // Paper lanterns, tea room pendants and a bank of tilted LED halos
+      // replace the court chandelier in the four smaller themed galleries.
+      if(i===7){
+        for(let j=0;j<5;j++){
+          const r=radius+j*.31;
+          hoop(walnut,x,y+j*.36,z,r,r,4,j*.55,0,half+.163);
+          loop(j%2?opal:0xc5b1ff,x,y+j*.36-.042,z,r,r,2.15,j*.55,0,half+.163);
+        }
+        continue;
+      }
+      hoop(oak,x,y,z,radius,radius,6,0,0,half);
+      loop(opal,x,y-.07,z,radius,radius,1.5,0,0,half);
+      for(let n=0;n<16;n++){
+        const a=tau*(n+.5)/16,dx=cos(a),dz=sin(a);
+        const px=x+radius*dx,pz=z+radius*dz;
+        const fall=.53+(n%2)*.376;
+        trim(brass,px,(9.36+y-fall)*.5,pz,.024,9.36-y+fall,.024);
+        if(i===6){
+          orb(opal,px,y-fall,pz,.181,.19,.181);
+          trim(oak,px,y-fall+.093,pz,.48,.066,.48,-a);
+          trim(brass,px,y-fall+.14,pz,.284,.067,.284,-a);
+        }else{
+          orb(i===4&&n%2===0?0xffb286:opal,px,y-fall,pz,.235,.345,.235);
+          for(const s of sides)trim(walnut,px,y-fall+s*.313,pz,.27,.053,.27,-a);
+          for(const dy of [-.156,0,.156]){
+            const r=.235*(dy?.903:1);
+            kit.lace(brass,px,y-fall+dy,pz,r,r,.6,0,0,half);
+          }
+        }
+        aura(opal,px,y-fall,pz,1.4);
+      }
+      continue;
+    }
     // Round lanterns, elongated drops and paired pearls alternate across
     // successive rows. The inner ring hangs just above the tree canopy.
     const row=Math.floor(i/3)%3;
@@ -695,9 +857,9 @@ export function makeArcade(scene){
   }
   ceilings(kit);wayfinding(scene);
   const show=kit.flush();
-  return {...floor(scene),step(t,dt,camera){
-    show(camera?.position);
-    sky.intensity=1.63+.044*sin(t*.25);
-    key.intensity=1.43+.052*cos(t*.33);
+  const surface=floor(scene),lights=lightCycle(scene,key,sky,surface.floorLight);
+  return {...surface,step(t,dt,camera,light=1,low=false,pictures){
+    show(camera?.position,camera);
+    surface.quality(low);lights(t,dt,camera,light,low,pictures);
   }};
 }

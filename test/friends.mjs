@@ -25,6 +25,13 @@ async function visitor(browser,touch){
         const roots=world.children.filter(o=>o.visible&&o.userData.collection);
         const ids=roots.map(o=>o.userData.bearNumber);
         if(ids.length!==new Set(ids).size)window.duplicateBear=true;
+        // Inspect the other visitor's rendered paw as well as the pose name.
+        // A correct local button state alone cannot pass this check.
+        window.highFives=roots.filter(o=>{
+          if(o.userData.spectator||o.userData.pose!=='highfive')return false;
+          const paw=o.getObjectByName('pointer')?.parent;
+          return paw&&paw.matrixWorld.elements[13]>paw.parent.matrixWorld.elements[13];
+        }).map(o=>Number(o.userData.bearNumber));
         window.moonReaders=roots.filter(o=>o.userData.spectator&&
           Math.hypot(o.position.x-22,o.position.z+55)<9).map(o=>o.userData.bearNumber).sort();
       };
@@ -40,8 +47,23 @@ async function visitor(browser,touch){
     await el('body[data-ready]').waitFor({state:'attached',timeout:120000});
     total=await el('#prints').evaluate(node=>JSON.parse(node.textContent).items.length);
   }
+  async function fullControls(){
+    await press('#skyBar [data-sky=menu]');
+    await press('button[data-sky=extras]');
+    await el('body.classic #hud').waitFor();
+  }
+  async function compactControls(){
+    if(await el('body.classic').count()){
+      await press('#skyBar [data-sky=menu]');
+      await press('button[data-sky=extras]');
+    }
+    await el('#skyBar [data-sky=friends]').waitFor();
+  }
   async function friends(){
-    if(!await el('#closeFriends').isVisible())await press('#friends');
+    if(!await el('#closeFriends').isVisible()){
+      const compact='#skyBar [data-sky=friends]';
+      await press(await el(compact).isVisible()?compact:'#friends');
+    }
     await el('#closeFriends').waitFor();
   }
   async function back(){
@@ -65,7 +87,27 @@ async function visitor(browser,touch){
     await el('#overlay.bears').waitFor();
     await el(wear).first().waitFor({state:'attached'});
   }
-  return {page,open,el,press,friends,back,roster,album,get total(){return total}};
+  return {page,open,el,press,friends,back,roster,album,fullControls,compactControls,get total(){return total}};
+}
+
+async function clubAction(viewer,group,action){
+  await viewer.press('#skyBar [data-sky=menu]');
+  await viewer.press('.skyPanel [data-sky='+group+']');
+  await viewer.press('.skyPanel [data-sky='+action+']');
+}
+async function endGame(host,guest){
+  await host.press('#skyHint [data-sky=play]');
+  await host.press('.skyPanel [data-sky=endGame]');
+  await Promise.all([host,guest].map(v=>v.el(
+    'body:not(.counting):not([data-hide-tags]) #skyHint:empty'
+  ).waitFor({state:'attached'})));
+}
+async function takePhoto(viewer,place){
+  const capture='#skyHint [data-sky=capture]';
+  await viewer.el(capture).filter({hasText:'Take photo · '+place}).waitFor();
+  const [photo]=await Promise.all([viewer.page.waitForEvent('download'),viewer.press(capture)]);
+  check(/\.png$/i.test(photo.suggestedFilename())&&!await photo.failure());
+  await photo.delete();
 }
 
 // Use real touch input on the guest. Observe only the rendered label in the
@@ -111,7 +153,7 @@ async function main(){
     stage='desktop room creation';
     await host.open(url);
     await checkEntrance(host);
-    check(await host.el('[data-trip=theatre]').isVisible());
+    check(await host.el('#skyBar [data-sky=friends]').isVisible());
     await host.friends();await host.press('#hostVisit');
     await host.page.waitForFunction(()=>document.querySelector('#inviteLink')?.value.includes('#room='));
     const invite=new URL(await host.el('#inviteLink').inputValue());
@@ -131,6 +173,12 @@ async function main(){
     check((await guest.el('#friendNote').textContent()).includes('joined as'));
     await guest.back();await host.back();
     await guest.el('[data-friend=host]:visible').waitFor();
+    pass();
+
+    stage='full controls accessible from compact desktop and touch menus';
+    await host.fullControls();await guest.fullControls();
+    check(await host.el('[data-trip=theatre]').isVisible());
+    check(await guest.el('#gesture').isVisible());
     pass();
 
     stage='touch accessory gesture visible to host and keyboard gesture visible to guest';
@@ -207,6 +255,58 @@ async function main(){
     await guest.el('[data-friend=host]:visible').waitFor();
     await host.friends();
     await host.el('#visitRoster [data-guest]').filter({hasText:'Neon Circuit'}).nth(1).waitFor();
+    pass();
+
+    stage='host countdown, guest hiding prompt and shared end of hide and seek';
+    const number=async id=>Number((await host.el('#visitRoster [data-bear="'+id+'"] em').textContent()).slice(1));
+    const hostNumber=await number(owner),guestNumber=await number(10);
+    await host.back();
+    await Promise.all([host.compactControls(),guest.compactControls()]);
+    await clubAction(host,'play','seek');
+    await host.el('body.counting #skyHint').filter({hasText:/Count down · \d+s/}).waitFor();
+    await guest.el('body[data-hide-tags] #skyHint').filter({hasText:/Hide! \d+s/}).waitFor();
+    await endGame(host,guest);
+    pass();
+
+    stage='host photo challenge and Sakura Court score reach the mobile guest';
+    await clubAction(host,'play','race');
+    const capture='#skyHint [data-sky=capture]';
+    await guest.el(capture).filter({hasText:'Sakura Court · 1/3'}).waitFor();
+    await host.press(capture);await host.press('[data-cmd=salon-0]');
+    await takePhoto(host,'Sakura Court');
+    await host.el(capture).filter({hasText:'Moon Garden · 2/3'}).waitFor();
+    await host.press(capture);await host.press('[data-cmd=salon-8]');
+    await guest.press('#skyHint [data-sky=play]');
+    await guest.el('#scores').filter({hasText:'#'+hostNumber+' 1/3'}).waitFor();
+    check((await guest.el('#scores').textContent()).includes('#'+guestNumber+' 0/3'));
+    await guest.press('.skyPanel [data-sky=endGame]');
+    await takePhoto(host,'Moon Garden');
+    await host.el(capture).filter({hasText:'Marina Bay rooftop · 3/3'}).waitFor();
+    pass();
+
+    stage='guest follows host to the rooftop and sees the completed race score';
+    await host.press('#skyTag [data-sky=roof]');
+    await takePhoto(host,'Marina Bay rooftop');
+    await host.el('#skyHint').filter({hasText:'You finished first'}).waitFor();
+    await guest.friends();
+    await guest.el('[data-guest=host]').filter({hasText:'Marina Bay rooftop'}).waitFor();
+    await guest.press('[data-meet=host]');
+    await guest.el('#skyTag [data-sky=lift]').waitFor();
+    await guest.el('[data-friend=host]:visible').waitFor();
+    await guest.press('#skyHint [data-sky=play]');
+    await guest.el('#scores').filter({hasText:'#'+hostNumber+' 3/3'}).waitFor();
+    await guest.press('.skyPanel [data-sky=endGame]');
+    await endGame(host,guest);
+    pass();
+
+    stage='both rooftop high-five gestures animate on the other screen';
+    await Promise.all([host,guest].map(v=>clubAction(v,'action','pose1')));
+    await Promise.all([
+      host.page.waitForFunction(n=>window.highFives?.includes(n),guestNumber),
+      guest.page.waitForFunction(n=>window.highFives?.includes(n),hostNumber)
+    ]);
+    await Promise.all([host.fullControls(),guest.fullControls()]);
+    await host.friends();
     pass();
 
     stage='host ends room, both return to solo with released bears';

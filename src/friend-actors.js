@@ -68,7 +68,9 @@ function animate(friend,guest,dt,elapsed,frames){
     root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16));
     if(dt>0)speed=Math.min(4.1,gap*blend/dt);
   }
-  contact.position.set(p.x,.008,p.z);
+  p.y=guest.y||0;
+  root.userData.pose=guest.pose==='runway'?'glasses':guest.pose||'';
+  contact.position.set(p.x,p.y+.008,p.z);
   if(guest.gesture!==friend.gesture){
     friend.aim=null;
     if(guest.gesture!=null&&friend.gesture!=null){
@@ -120,8 +122,8 @@ export function friendActors(bears,studio){
       const distance=Math.hypot(dx,dz);
       root.visible=contact.visible=distance>.44;
       // Project just above the tallest hat, without following the gait bob.
-      anchor.set(p.x,actor.height+.29,p.z).project(camera);
-      if(!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||
+      anchor.set(p.x,p.y+actor.height+.29,p.z).project(camera);
+      if(document.body.dataset.hideTags||!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||
          wing===7&&!arcadeSight(eye,p)||
          promenade(wing)&&hallBoom(eye,dx/distance,dz/distance,distance)<distance-.05){
         tag.hidden=true;

@@ -34,6 +34,11 @@ async function tour(touch){
   const trip=id=>click('[data-trip="'+id+'"]'),cmd=id=>click('[data-cmd="'+id+'"]');
   await page.goto(url.href);
   await page.locator('body[data-ready]').waitFor({state:'attached',timeout:120000});
+  if(await page.locator('#skyBar').count()){
+    await click('#skyBar [data-sky=menu]');
+    await click('button[data-sky=extras]');
+    await page.locator('body.classic #hud').waitFor();
+  }
   assert.equal(await page.locator('[data-trip=theatre]').count(),1,'Build with the collection first');
   const total=await page.locator('#prints').evaluate(n=>JSON.parse(n.textContent).items.length);
   const {salons,placements,readersPerRoom}=planSalons(total);
@@ -49,7 +54,12 @@ async function tour(touch){
   await trip('forward');assert.equal(await page.textContent('#pageLabel'),'1 / 9');
   // Count the actual models per room, including a viewer chosen as the player.
   const audience=new Set();
-  const current=room=>page.evaluate(({x,z})=>seats.filter(r=>r.reader&&Math.hypot(r.x-x,r.z-z)<9).map(r=>r.number),room);
+  const current=async room=>{
+    // Smooth mode builds just one new visitor per frame after a map jump.
+    // Wait for the full local roster before sampling identities.
+    await page.waitForFunction(({x,z,readers})=>seats.filter(r=>r.reader&&Math.hypot(r.x-x,r.z-z)<9).length===readers,room);
+    return page.evaluate(({x,z})=>seats.filter(r=>r.reader&&Math.hypot(r.x-x,r.z-z)<9).map(r=>r.number),room);
+  };
   for(const room of salons){
     await trip('map');
     assert.equal(await page.locator('.salonGrid button').count(),9);
@@ -63,7 +73,8 @@ async function tour(touch){
   }
   assert.equal(audience.size,salons.reduce((n,r)=>n+r.readers,0));
   await trip('theatre');
-  await page.waitForFunction(()=>seats.length===17);
+  // Several visible salons can also total 17 while changing scenes.
+  await page.waitForFunction(()=>seats.length===17&&seats.some(r=>!r.reader&&r.z>0));
   const company=await page.evaluate(()=>seats.map(r=>r.number));
   assert.equal(new Set([...audience,...company]).size,audience.size+company.length);
   await trip('arcade');

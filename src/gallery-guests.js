@@ -1,5 +1,5 @@
 import {Vector3} from 'three';
-import {arcadeSight,bayFor,salonReadersFor,theatreReaders} from './arcade-plan.js';
+import {arcadeSight,bayFor,salons,salonReadersFor,theatreReaders} from './arcade-plan.js';
 import {makeBear} from './bear-rig.js';
 
 // Reserve the six local cast slots and every real visitor. Only replace a
@@ -40,8 +40,15 @@ export function makeAudience(count,displays=count){
 // Keep a persistent route and reserved identity for every reader. Only nearby
 // readers need a fully articulated rig, textures and a separate contact shadow.
 export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
-  const guests=Array.from({length:size},()=>({
-    root:{position:new Vector3(),rotation:{y:0}},height:1.7,speed:0,rig:null
+  // Routes are grouped by room. Seat the last Tea Room reader at the centre
+  // stool, leaving the first route free for a guide in every salon. Keep the
+  // route proxy untouched so the crowd solver never pushes a stool into traffic.
+  const tea=large&&salons.find(room=>room.name==='Tea Room');
+  const seat=tea&&new Vector3(tea.x,.16,tea.z+1.86);
+  const sitter=tea?salons.slice(0,tea.i+1).reduce((sum,r)=>sum+r.readers,0)-1:-1;
+  const guests=Array.from({length:size},(_,i)=>({
+    root:{position:new Vector3(),rotation:{y:0}},height:1.7,speed:0,rig:null,
+    seated:i===sitter,phase:(i*.618034)%1,rate:0,tick:-1
   }));
   let roster=[];
   function release(g){
@@ -49,7 +56,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     g.rig.dispose();
     g.rig.shadow.removeFromParent();
     g.rig.shadow.material.dispose();
-    g.rig=null;
+    g.rig=null;g.pointTime=undefined;
   }
   function reserve(cast,friends){
     const ids=audience(cast,friends,large);
@@ -66,20 +73,64 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     scene.add(a.root,a.shadow);
     return a;
   }
-  function step(time,walking,show,camera){
-    for(const [i,g] of guests.entries()){
-      const p=g.root.position,d=Math.hypot(camera.x-p.x,camera.z-p.z);
-      if(large&&d>27){release(g);continue}
-      const visible=show&&d>.79&&(!large||bayFor(camera)===bayFor(p)||arcadeSight(camera,p));
-      if(!visible&&!g.rig)continue;
-      const a=g.rig??=spawn(roster[i]);
-      a.root.visible=a.shadow.visible=visible;
-      if(!visible)continue;
-      a.root.position.copy(p);
-      a.root.rotation.y=g.root.rotation.y;
-      a.shadow.position.set(p.x,.008,p.z);
-      a.update(time,walking?g.speed:0,false,false,false,g.visit);
+  function draw(i,time,walking,d2,low,visitor){
+    const g=guests[i],fresh=!g.rig?.root.visible,a=g.rig??=spawn(roster[i]);
+    // nearGuide positions its presenter after step. During the point keep
+    // that transform for the arm solver instead of targeting from the route.
+    const pointing=!fresh&&g.pointTime!=null&&time-g.pointTime<1.92;
+    a.root.visible=a.shadow.visible=true;
+    if(!pointing){
+      a.root.position.copy(g.seated?seat:g.root.position);
+      a.root.rotation.y=g.seated?Math.PI:g.root.rotation.y;
     }
+    if(g.seated)a.root.userData.pose='sitCoffee';
+    else if(large&&visitor&&i%3===1){
+      const here=a.root.position,dx=visitor.x-here.x,dz=visitor.z-here.z;
+      const near=dx*dx+dz*dz<5.7&&visitor.y<1&&!pointing;
+      if(near&&!g.near&&time>(g.until??-12)+7)g.until=time+1.7;
+      g.near=near;
+      const waving=near&&time<g.until&&g.speed<.15;
+      a.root.userData.pose=waving?'wave':'';
+      if(waving){
+        const w=Math.sin(Math.PI*(g.until-time)/1.7),r=a.root.rotation;
+        const delta=Math.atan2(dx,dz)-r.y;
+        r.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*w;
+      }
+    }
+    a.shadow.position.set(a.root.position.x,.008,a.root.position.z);
+    // Always move the root and contact shadow at display rate. Stagger only
+    // distant joint updates. 12 Hz stays within the animator's 85 ms step.
+    const rate=low&&!pointing?(d2>144?12:d2>36?20:0):0;
+    const tick=Math.floor(time*rate+g.phase);
+    if(!fresh&&rate&&rate===g.rate&&tick===g.tick)return;
+    g.rate=rate;g.tick=tick;
+    const routed=!g.seated&&!pointing;
+    a.update(time,walking&&routed?g.speed:0,false,false,false,routed?g.visit:undefined);
+  }
+  function step(time,walking,show,camera,low=false,visitor){
+    const here=large?bayFor(camera):-1;
+    let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
+    for(let i=0;i<guests.length;i++){
+      const g=guests[i],p=g.seated?seat:g.root.position;
+      const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
+      const far=large&&d2>27*27;
+      const home=!large||!far&&here===bayFor(p);
+      if(!show||far||d2<.79*.79||(!home&&!arcadeSight(camera,p))){
+        if(g.rig){
+          g.rig.root.visible=g.rig.shadow.visible=false;
+          if(far&&(!low||releases++<2))release(g);
+        }
+        continue;
+      }
+      // A teleport can expose two salons at once. Build just one new rig
+      // per mobile frame, starting with the first guide, then near faces.
+      if(low&&!g.rig){
+        const priority=large&&home&&lead&&!g.seated?-1:d2+(home?0:1000);
+        if(priority<rank){next=i;nextD2=d2;rank=priority}
+      }else draw(i,time,walking,d2,low,visitor);
+      if(home&&!g.seated)lead=false;
+    }
+    if(next>=0)draw(next,time,walking,nextD2,low);
   }
   function dispose(){
     guests.forEach(release);

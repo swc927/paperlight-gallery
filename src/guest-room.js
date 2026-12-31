@@ -209,20 +209,122 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   }
   part(gem,light,ivory,0,4.16,cz,.132,.265,.132);glowAt(0,4.33,cz,1.66);
 
+  // Hand-cut tufted backrests, watch-chain piping and cross-grain velvet.
+  // The inserts share batches with the existing upholstery and brasswork.
+  const velvet=new T.MeshPhongMaterial({shininess:13,specular:0x5b2e45});
+  velvet.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 nap;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n nap=position;');
+    shader.fragmentShader='varying vec3 nap;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float edge=1.0-abs(dot(normalize(vNormal),normalize(vViewPosition)));
+      float pile=0.91+0.11*sin(dot(nap,vec3(3.3,1.2,6.2)));
+      float weave=sin(nap.y*422.)*cos(nap.z*356.);
+      diffuseColor.rgb*=pile+.083*weave*(1.-smoothstep(.001,.007,length(fwidth(nap))));
+      diffuseColor.rgb+=pow(clamp(edge,0.,1.),3.)*vec3(.118,.039,.047);
+    `);
+  };
+  const spark=[];
+  const flute=new T.LatheGeometry([[.003,0],[.024,.024],[.038,.074],[.04,.159],[.038,.169]]
+    .map(([r,y])=>new T.Vector2(r,y)),14);
+  const glass=new T.MeshPhongMaterial({shininess:80,specular:0xfffcf2,transparent:true,opacity:.44,depthWrite:false});
+  const bead=new T.TorusGeometry(1,.082,5,18);
+  function servingCart(side){
+    // Keep the central aisle clear and stay outside the visitors' walk.
+    const x=2.18*side,z=1.67;
+    obstacles.push({x,z,w:.49,d:.78});
+    shadow(x,z,1.47,2.22);
+    const stand=(c,dx,y,dz,r,h)=>part(drum,metal,c,x+dx,y,z+dz,r,h,r);
+    for(const y of [.184,.789]){
+      box(metal,gold,x,y,z,.592,.05,1.07);
+      box(satin,0x351628,x,y+.025,z,.572,.022,1.049);
+      for(const s of [-1,1])box(metal,bronze,x+s*.282,y+.038,z,.015,.036,1.059);
+    }
+    for(const dx of [-.253,.253]){
+      for(const dz of [-.496,.496]){
+        stand(gold,dx,.484,dz,.022,.713);
+        part(globe,metal,gold,x+dx,.845,z+dz,.035,.035,.035);
+        part(drum,metal,onyx,x+dx,.081,z+dz,.077,.055,.077,0,0,Math.PI/2);
+        part(drum,metal,gold,x+dx,.081,z+dz,.047,.063,.047,0,0,Math.PI/2);
+      }
+      stand(gold,dx,.944,.496,.015,.212);
+      box(metal,gold,x+dx,.505,z,.014,.022,1.02);
+    }
+    box(metal,gold,x,1.049,z+.496,.537,.033,.033);
+    box(satin,onyx,x,1.049,z+.496,.278,.043,.043);
+    for(let i=0;i<3;i++){
+      const dx=(i===1?.116:-.085)*side,dz=-.39+i*.161;
+      stand(gold,dx,.835,dz,.053,.009);
+      stand(ivory,dx,.898,dz,.005,.128);
+      part(flute,glass,0xffedd0,x+dx,.952,z+dz,1,1,1);
+      part(flute,metal,0xffc57c,x+dx,.953,z+dz,.92,.545,.92);
+      stand(0xffecb4,dx,1.046,dz,.035,.005);
+      part(bead,metal,gold,x+dx,1.12,z+dz,.038,.038,.038,Math.PI/2);
+      spark.push(x+dx,1.12,z+dz+.031);
+      for(let k=0;k<4;k++)part(gem,light,ivory,x+dx+.013*Math.sin(k*9),1+.011*k,z+dz+.025,.003,.003,.003);
+    }
+    if(side===1){
+      // Chilled bottle in a spun-brass ice bucket.
+      stand(onyx,0,.93,.27,.127,.198);
+      for(const y of [.838,.875,1.024])stand(gold,0,y,.27,.136,.013);
+      stand(0x125344,0,1.087,.27,.076,.129);
+      part(globe,metal,0x174433,x,1.158,z+.27,.076,.075,.076);
+      stand(ivory,0,1.093,.27,.078,.075);
+      for(const face of [-1,1]){
+        part(gem,metal,gold,x+.074*face,1.093,z+.27,.01,.031,.025);
+        part(gem,metal,onyx,x+.082*face,1.093,z+.27,.01,.022,.016);
+      }
+      stand(gold,0,1.25,.27,.032,.109);
+      stand(onyx,0,1.307,.27,.036,.027);
+      for(let j=0;j<8;j++)part(gem,metal,0xf6f1dd,x+.097*Math.sin(j*.785),1.032,z+.27+.097*Math.cos(j*.785),.026,.033,.024,.47,j);
+      spark.push(x,1.286,z+.299);
+    }else{
+      // A tier of pastel petits fours with brass cake-stand finial.
+      stand(gold,0,1.037,.26,.014,.409);
+      for(let i=0;i<2;i++){
+        const y=.937+.19*i,r=.171-.032*i;
+        stand(gold,0,y,.26,r,.015);
+        stand(ivory,0,y+.011,.26,r*.96,.009);
+        for(let j=0;j<5;j++){
+          const a=j*1.257,dx=r*.61*Math.sin(a),dz=.26+r*.61*Math.cos(a);
+          const c=[0x884b36,0xf3b995,0xee8497,0xf0a76a,0x83b589][j];
+          stand(c,dx,y+.06,dz,.039,.077);
+          part(globe,satin,ivory,x+dx,y+.098,z+dz,.038,.014,.038);
+          part(globe,satin,0xbc1745,x+dx,y+.119,z+dz,.014,.014,.014);
+        }
+      }
+      part(globe,metal,gold,x,1.245,z+.26,.029,.029,.029);
+      spark.push(x,1.245,z+.28);
+    }
+    for(let k=0;k<5;k++)stand(k%2?ivory:gold,0,.24+k*.017,.24,.205,.014);
+    for(let j=0;j<3;j++){
+      part(cushion,velvet,j===2?0xb48967:0x65192e,x,.255+.078*j,z-.236,.407,.088,.366);
+    }
+  }
   function seating(side){
-    // Facing settees flank the arrival aisle.
     const x=side*3.25,z=2.11;
     obstacles.push({x,z,w:.82,d:1.46});
     shadow(x,z,2.49,4.78);
     for(const dx of [-.39,.39])for(const dz of [-1,1])part(drum,metal,gold,x+dx,.119,z+dz,.055,.22,.055);
     box(metal,gold,x,.24,z,1.035,.088,2.42);
-    part(cushion,satin,0x75223a,x,.40,z,1.09,.33,2.51);
-    part(cushion,satin,0x8d2944,x+side*.47,.75,z,.28,.93,2.56,0,0,-side*.134);
-    for(const dz of [-1.12,1.12]){
-      part(cushion,satin,0xab3e53,x,.65,z+dz,1.07,.44,.25);
-      part(cushion,satin,0x286464,x+.16*side,.83,z+dz*.69,.28,.54,.55,.21,.09,-side*.28);
+    box(light,0xffcf7c,x,.247,z,1.044,.016,2.43);
+    part(cushion,velvet,0x5c152e,x,.344,z,1.09,.191,2.51);
+    part(cushion,velvet,0x7a1a37,x+side*.47,.75,z,.28,.93,2.56,0,0,-side*.134);
+    for(let j=-3;j<=3;j++){
+      const t=z+j*.298;
+      part(cushion,velvet,j%2?0x8f233e:0x992a49,x+side*.33,.847,t,.241,.714,.316,0,0,-side*.135);
+      for(const y of [.714,1.037])part(globe,metal,gold,x+side*(y<.75?.191:.239),y,t,.022,.023,.021);
     }
-    for(let j=-3;j<=3;j++)part(globe,metal,gold,x+.31*side,1,z+j*.279,.022,.022,.022);
+    for(const s of [-1,1]){
+      part(cushion,velvet,0xa92a49,x-side*.085,.491,z+s*.516,.89,.195,1.031);
+      part(cushion,velvet,0x781931,x,.65,z+s*1.12,1.07,.44,.25);
+      box(metal,gold,x,.812,z+s*1.12,1.073,.013,.279);
+      part(cushion,velvet,0xc04058,x,.862,z+s*1.12,1.077,.127,.298);
+      part(cushion,velvet,0x296263,x+.056*side,.812,z+s*.726,.275,.529,.534,.21,.09,-side*.28);
+      part(globe,metal,gold,x-.086*side,.808,z+s*.726,.021,.034,.034);
+      spark.push(x-.536*side,.813,z+s*1.12);
+    }
+    servingCart(side);
     const px=4.76*side,pz=-1.61;
     obstacles.push({x:px,z:pz,w:.57,d:.57});
     shadow(px,pz,1.57,1.57);
@@ -242,6 +344,20 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     scene.add(mesh);
   }
   batches.clear();
+  const gleamTime={value:0};
+  const gleams=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(spark,3)),
+    new T.ShaderMaterial({uniforms:{t:gleamTime},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`uniform float t;varying float strength;void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        strength=pow(.5+.5*cos(2.85*t+position.x*10.+position.z*9.),18.);
+        gl_Position=projectionMatrix*eye;gl_PointSize=clamp(104./max(1.,-eye.z),4.,52.);
+      }`,
+      fragmentShader:`varying float strength;void main(){
+        vec2 uv=abs(gl_PointCoord*2.-1.);
+        float rays=exp(-min(uv.x,uv.y)*26.-max(uv.x,uv.y)*3.);
+        gl_FragColor=vec4(1.,.81,.49,strength*(rays+exp(-dot(uv,uv)*46.)));
+      }`}));
+  scene.add(gleams);
   const dust=new Float32Array(126*3);
   for(let i=0;i<dust.length;i+=3){
     dust[i]=9*Math.sin(i*9.47)/2;dust[i+1]=2.84+2.4*Math.sin(i*7.11);dust[i+2]=4*Math.cos(i*18.4);
@@ -388,6 +504,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     camera.position.set(eye.x,1.62,eye.z);
     camera.rotation.set(eye.pitch,eye.yaw,0,'YXZ');
     if(!reduced){
+      gleamTime.value=time;
       motes.rotation.y=time*.029;motes.position.y=.107*Math.sin(time*.49);
       halo.opacity=.75+.085*Math.sin(time*.96);glazing.uniforms.time.value=time;
     }

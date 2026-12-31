@@ -4,6 +4,7 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {visibleSalons} from './arcade-sightlines.js';
 import {salons} from './arcade-plan.js';
+import {signature,trimSalons} from './salon-design.js';
 
 const {PI,sin,cos}=Math,turn=2*PI,half=PI/2;
 const honey=0xcd8849,oak=0x95552f,ebony=0x53302a,gold=0xd89b52,brass=0xffd183;
@@ -135,9 +136,9 @@ function workshop(){
   const white=flower.clone();white.map=blossoms(true);
   const paper=[false,true].map(blue=>new T.MeshBasicMaterial({map:study(blue)}));
   const grain=phong({side:T.DoubleSide,vertexColors:true,specular:0x21140d,shininess:19});
-  const box=new T.BoxGeometry(),round=new RoundedBoxGeometry(1,1,1,2,.22);
+  const box=new T.BoxGeometry(),round=new RoundedBoxGeometry(1,1,1,1,.22);
   const pot=new T.CylinderGeometry(1,1,1,24),rod=new T.CylinderGeometry(1,1,1,8);
-  const bead=new T.SphereGeometry(1,14,9),ring=new T.TorusGeometry(1,.028,5,40);
+  const bead=new T.SphereGeometry(1,11,7),ring=new T.TorusGeometry(1,.028,4,28);
   const sheet=new T.PlaneGeometry();
   const blade=new T.BufferGeometry();
   blade.setAttribute('position',new T.Float32BufferAttribute([
@@ -220,7 +221,7 @@ function island(group,studio,site,seats){
     const d=b.clone().sub(a),p=a.clone().lerp(b,.5);
     add(rod,finish,c,p.x,p.y,p.z,r,d.length(),r,new T.Quaternion().setFromUnitVectors(up,d.normalize()));
   }
-  function disk(x,y,z,r,h,c,finish=wood){add(pot,finish,c,x,y,z,r,h,r)}
+  function disk(x,y,z,r,h,c,finish=wood){add(r<=.062?rod:pot,finish,c,x,y,z,r,h,r)}
   function rim(x,y,z,r,c=brass){add(ring,enamel,c,x,y,z,r,r,r,0,half)}
   function oval(x,y,z,w,h,d,c,finish=enamel){add(bead,finish,c,x,y,z,w,h,d)}
   function profile(x,y,z,outline,n=24){
@@ -407,8 +408,8 @@ function island(group,studio,site,seats){
     if(!y)rug.shadow(x,z,.48,.42);
   }
   function court(){
-    planter(0,0,1.14,.395,0x87613c);
-    tree(0,0,.38,.937,i===0?'pink':'silver');
+    if(i===8)planter(0,0,1.14,.395,0x87613c);
+    if(i===0)tree(0,0,.57,.976,'pink');
     for(let k=0;k<3;k++){
       settee(k*turn/3,1.82,i===0?0xf0b0a7:0xb8b9dc);
       lantern(2.04*sin((k+.5)*turn/3),2.04*cos((k+.5)*turn/3),0,1.18);
@@ -427,8 +428,8 @@ function island(group,studio,site,seats){
     disk(x,h-.014,z,r*.982,.028,c);
     rug.shadow(x,z,r*1.49,r*1.42);
   }
-  function stool(x,z,r,c){
-    seat(x,z,Math.atan2(x,z));
+  function stool(x,z,r,c,a=Math.atan2(x,z)){
+    seat(x,z,a);
     for(let k=0;k<3;k++)foot(x+r*sin(k*turn/3)*.71,z+r*cos(k*turn/3)*.71,.34);
     disk(x,.34,z,r,.08,honey);rim(x,.366,z,r);
     oval(x,.424,z,r*1.066,.139,r*1.066,c,cloth);rim(x,.434,z,r*1.066,linen);
@@ -579,43 +580,48 @@ function island(group,studio,site,seats){
       for(const a of [.18,2.32,4.34])couch(1.86*sin(a),1.86*cos(a),a,1.75,color);
       table(-1.456,.97,.46,.647);tea(-1.456,.97,.647);
       shadeLamp(1.79,.78,0,1.89);break;
-    case 14:case 3:
+    case 14:
       library(0,.035,0,3.053);library(0,-.574,PI,3.053);
       group.rotation.y-=.73;
       stack(-.638,.02,1.274);shadeLamp(.739,.023,1.274,1.077);
       couch(0,1.553,0,2.6,color);settee(PI,1.38,teal,2.015);
       plant(-2.048,-.21,.34,.84);
       table(1.979,.31,.484,.718);stack(1.972,.286,.718);break;
+    case 3:
+      couch(-1.683,1.184,-.961,1.416,0xab543b);
+      rug.shadow(0,0,3,3,1,.86);break;
     case 4:
-      planter(0,0,1.40,.478,0x456e68);
-      disk(0,.459,0,1.27,.041,0x4b9290,enamel);
-      for(let k=0;k<7;k++)lotus(.894*sin(k*turn/7),.894*cos(k*turn/7),.225+rnd()*.125);
-      tree(0,0,.48,.792,'green');
-      settee(.71,1.666,color,2.147);settee(3.84,1.826,color,2.147);
-      lantern(-1.661,1.37,0,1.6);lantern(1.696,-1.3,0,1.59);break;
+      rug.shadow(0,0,3.35,3.35,1,.9);break;
     case 5:
-      library(0,-1.17,0,3.04,true);
-      for(let k=0;k<5;k++)vase((k-2)*.572,-1.17,1.273,.21,.556+rnd()*.5,pick([ink,clay,teal,ivory]));
-      table(-.388,.38,.793,.741);disk(-.388,.772,.38,.47,.062,ink);
-      vase(-.388,.38,.804,.32,.74,clay);brushes(.222,.37,.741);
-      stool(-1.756,.56,.4,teal);couch(.748,1.817,.407,1.867,color);plant(1.861,-.136,.35,.922);
-      shadeLamp(-1.89,-1.1,0,1.571);break;
+      library(0,-1.31,0,3.18,true);
+      for(let k=0;k<5;k++)vase((k-2)*.572,-1.31,1.273,.21,.556+rnd()*.5,pick([ink,clay,teal,ivory]));
+      stool(-1.875,-.521,.397,teal);
+      couch(-.08,2.075,0,2.469,color);
+      plant(2.075,-.446,.35,.922);
+      shadeLamp(-1.886,-1.584,0,1.571);break;
     case 6:
-      table(0,.118,1.085,.595);tea(0,.26,.595);
-      vase(-.453,-.351,.595,.149,.309,ivory);
-      for(let k=0;k<4;k++)stool(1.765*sin(k*half+.396),1.765*cos(k*half+.396),.554,color);
-      planter(-1.549,-1.019,.456,.602,teal);
-      tree(-1.549,-1.019,.598,.399,'maple');
-      shadeLamp(1.902,-1.03,0,1.824);lantern(-1.591,1.456,0,1.277);break;
-    case 7: studioRoom(true);break;
+      library(0,-1.49,0,2.955,true);
+      for(let j=0;j<3;j++)tea(-.845+j*.845,-1.493,1.273);
+      plant(2.225,-1.139,.32,.811);
+      plant(-2.25,-1.14,.32,.933);break;
+    case 7:
+      settee(0,1.297,color,2.199);settee(PI,1.687,0x8a82db,2.199);
+      for(const s of [-1,1]){
+        lantern(s*2.496,.024,0,1.932);
+        table(s*1.983,1.184,.36,.678,ink);
+      }
+      break;
     case 8:
       court();
+      for(let j=0;j<7;j++)lotus(.659*sin(j*turn/7),.659*cos(j*turn/7),.211);
+      disk(0,.445,0,1.047,.047,0x3e6998,enamel);
       add(ring,enamel,brass,0,2.89,-.782,2.149,2.149,2.053);
       add(ring,basic,0xfff5b8,0,2.89,-.782,2.08,2.08,.878);break;
   }
+  const animate=signature({group,studio,room:i,rug,rnd,pick,add,grid,pipe,disk,rim,oval,profile,seat,lotus,lantern,stool});
   finish();
 
-  if(i!==0&&i!==8)return;
+  if(i!==0&&i!==8)return animate;
   const petals=new T.InstancedMesh(blade,leaf,36);
   const falling=Array.from({length:petals.count},(_,k)=>{
     petals.setColorAt(k,new T.Color(i===0?pick([0xffbacc,0xffe0ee,0xff97af]):0xfff2eb));
@@ -624,6 +630,7 @@ function island(group,studio,site,seats){
   group.add(petals);
   petals.frustumCulled=false;
   return t=>{
+    animate(t);
     falling.forEach(({a,r,phase,rate},k)=>{
       const f=(phase+t*rate)%1,y=4.23-f*3.61;
       dummy.position.set(r*sin(a)+.19*cos(1.9*t+a),y,r*cos(a)+.17*sin(1.46*t+a));
@@ -646,11 +653,11 @@ export function furnishSalons(scene){
     return {group,step,bit:1<<site.i};
   });
   function step(t,camera){
-    const mask=visibleSalons(camera?.position);
+    const mask=trimSalons(visibleSalons(camera?.position),salons,camera);
     for(const {group,step,bit} of gardens){
       const distance=camera?camera.position.distanceToSquared(group.position):0;
       group.visible=!!(mask&bit)&&distance<34**2;
-      if(distance<19**2)step?.(t);
+      if(group.visible&&distance<19**2)step?.(t);
     }
   }
   return {seats,step};

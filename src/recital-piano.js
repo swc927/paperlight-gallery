@@ -131,15 +131,50 @@ export function makePiano(){
     box(s*1.25,1.117,.341,.123,.01,.005,gold,1);
     box(s*1.095,1.13,-.182,.105,.032,.012,gold,1,.005);
   }
+  // Both ranks pivot behind the felt. The two buffers share a pivot line
+  // and stay in the instrument's local frame as the grand rotates.
+  const ranks=[];
+  for(const dark of [false,true]){
+    const mesh=new T.InstancedMesh(
+      dark?new RoundedBoxGeometry(.026,.049,.29,1,.004):new T.BoxGeometry(.0425,.064,.446),
+      new T.MeshPhongMaterial({specular:dark?0x464454:0x997c56,shininess:55}),dark?36:52);
+    mesh.name=dark?'Ebony keys':'Ivory keys';
+    root.add(mesh);mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    ranks.push({mesh,keys:[],color:new T.Color(dark?0x101020:cream)});
+  }
   let white=0;
   const key=2.34/52;
   for(let i=0;i<88;i++){
     if([1,3,6,8,10].includes((i+9)%12)){
-      box((white-26)*key,1.118,-.006,.026,.049,.29,0x0d0c18,0,.004);
+      ranks[1].keys.push({x:(white-26)*key,y:1.118,z:-.006});
     }else{
-      box((white++-25.5)*key,1.064,.066,key-.0025,.064,.446,cream,2);
+      ranks[0].keys.push({x:(white++-25.5)*key,y:1.064,z:.066});
     }
   }
+  // A silent visual action for the player piano. The two clusters travel
+  // independently with a quick strike, dwell and gentle spring return.
+  const dummy=new T.Object3D(),tint=new T.Color(),light=new T.Color(0xffb650);
+  let previous=-1;
+  root.userData.moveKeys=(t,active)=>{
+    const time=active?t:0;
+    if(time===previous)return;
+    previous=time;
+    const left=-.48+.31*Math.sin(.83*time),right=.38+.38*Math.sin(.54*time+.37);
+    for(const {mesh,keys,color} of ranks){
+      keys.forEach(({x,y,z},i)=>{
+        const travel=Math.min(Math.abs(x-left),Math.abs(x-right));
+        const phase=(time*2.13+i*.422+z*4+.392)%1;
+        const depth=active?Math.max(0,1-5.65*travel)*Math.min(1,phase*8,Math.max(0,2-3.2*phase)):0;
+        const tilt=depth*.072;
+        dummy.rotation.x=tilt;
+        dummy.position.set(x,y-(z+.159)*Math.sin(tilt),(z+.159)*Math.cos(tilt)-.159);
+        dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+        mesh.setColorAt(i,tint.copy(color).lerp(light,depth*.55));
+      });
+      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+    }
+  };
+  root.userData.moveKeys(0,false);
   // Small gilded lyre and pinstripes on the fallboard.
   for(const s of [-1,1]){
     box(.58*s,1.194,-.198,1.01,.004,.009,gold,1);

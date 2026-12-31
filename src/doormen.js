@@ -1,7 +1,7 @@
 // Two original black-tie ushers for the VVIP threshold. Their uniforms are
 // sewn to the moving joints and don't occupy a collector or multiplayer slot.
 import * as T from 'three';
-import {collectionKit} from './collection-kit.js';
+import {collectionKit,bearLightUniforms} from './collection-kit.js';
 
 const {PI,sin,cos,sign,abs}=Math,full=PI*2,sides=[-1,1];
 const fur=0x2b2930,ink=0x09090f,cloth=0x171821,silk=0x34323d,stitch=0x474652;
@@ -71,6 +71,7 @@ function shades(head,kit,aviator,trim){
   const lens=mesh(glass,faces);
   lens.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   head.add(new T.Mesh(lens,new T.ShaderMaterial({
+    uniforms:{...bearLightUniforms},
     vertexShader:`
       varying vec3 ray; varying vec2 st;
       void main(){
@@ -81,17 +82,19 @@ function shades(head,kit,aviator,trim){
       }`,
     fragmentShader:`
       varying vec3 ray; varying vec2 st;
+      uniform vec4 bearKey;
+      uniform vec2 bearSweep;
       void main(){
         vec3 R=normalize(ray);
-        float x=R.x+.13*R.y;
+        float x=R.x+.13*R.y-bearSweep.x;
         float sweep=1.-smoothstep(.025,.081,abs(x+.47));
         sweep+=.63*(1.-smoothstep(.004,.017,abs(x+.59)));
         float key=1.-smoothstep(.02,.15,abs(x-.61));
         vec3 c=vec3(.0025,.0026,.005)+vec3(.018,.028,.041)*smoothstep(-.05,.8,st.y);
         c+=vec3(.66,.53,.37)*sweep*smoothstep(-.38,.77,st.y);
         c+=vec3(.12,.18,.22)*key*smoothstep(-.6,.56,R.y);
-        c+=vec3(.28,.17,.09)*(1.-smoothstep(.0,.026,abs(R.y-.08)))*smoothstep(.28,.85,abs(st.x));
-        gl_FragColor=vec4(c,1.);
+        c+=vec3(.28,.17,.09)*(1.-smoothstep(.0,.026,abs(R.y-.08-bearSweep.y)))*smoothstep(.28,.85,abs(st.x));
+        gl_FragColor=vec4(c*bearKey.rgb,1.);
         #include <colorspace_fragment>
       }`
   })));
@@ -224,13 +227,22 @@ export function makeDoorman(side){
   shadow.rotation.x=-PI/2;shadow.position.y=.014;root.add(shadow);
   function step(time,welcome=0){
     const t=time+(aviator?.8:3.1),w=T.MathUtils.clamp(welcome,0,1);
-    const breath=sin(2.28*t),nod=w*(.09+.14*sin(PI*w));
+    const check=(t%13)-6.3;
+    const listen=(1-w)*T.MathUtils.smoothstep(check,0,.54)*(1-T.MathUtils.smoothstep(check,1.59,2.14));
+    const breath=sin(2.28*t),nod=w*(.09+.14*sin(PI*w))+.064*listen;
     coat.scale.y=1+.0035*breath;
-    head.rotation.set(.021*breath+nod,-side*(.13+.23*w)+.102*sin(t*.77),.021*sin(t*1.16));
+    head.rotation.set(.021*breath+nod,-side*(.13+.23*w)+.102*sin(t*.77),.021*sin(t*1.16)-.092*listen*side);
     for(const {s,upper,fore} of arms){
       const invite=s===-side?w:0;
       upper.rotation.set(-.1-.12*invite,0,s*(.195+.67*invite+.014*breath),'ZXY');
       fore.rotation.set(-.53+.22*invite,-s*.26,s*(-.43+1.34*invite),'ZXY');
+      if(s===side&&listen){
+        // Reach the outside receiver with the elbow out and the wrist folded inward.
+        upper.rotation.z+=s*1.69*listen;
+        upper.rotation.x-=.36*listen;
+        fore.rotation.z+=s*2.05*listen;
+        fore.rotation.x+=.48*listen;
+      }
     }
   }
   step(0,0);

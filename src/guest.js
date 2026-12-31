@@ -1,3 +1,4 @@
+import {engagement,shareLink,certificate} from './collectors.js';
 import {WebGLRenderer} from 'three';
 import {createGuestRoom} from './guest-room.js';
 import {api,checkout,dateLabel,endpoint} from './guest-checkout.js';
@@ -21,14 +22,15 @@ const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
   '<div class="gCurtain" hidden><article role="dialog" aria-modal="true" aria-label="VVIP exhibition">'+
   '<button id="gClose" aria-label="Close panel">×</button><div id="gCard"></div></article></div></section>';
 
-export function openGuest({openPanel,exit,bears=[],exclude=[]}){
+export function openGuest({openPanel,exit,bears=[],exclude=[],exhibit=null}){
   openPanel('vvip',markup);
   const root=document.querySelector('.gSalon'),get=s=>root.querySelector(s),canvas=get('canvas');
   const card=get('#gCard'),curtain=get('.gCurtain'),hint=get('#gHint'),select=get('select');
   let done=false,page=0,entries=[],artId=null,expiry,rev=0,clock=0,unavailable=false;
   const now=()=>Math.floor((Date.now()+clock)/1000);
-  const renderer=new WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
+  const touch=matchMedia('(pointer:coarse)').matches;
+  const renderer=new WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(touch?1.12:1.6,devicePixelRatio));
   const room=createGuestRoom({renderer,canvas,bears,exclude,onInspect:inspect,onApply:()=>flow.start()});
   const flow=checkout({card,show,refresh});
   function show(html){
@@ -47,9 +49,22 @@ export function openGuest({openPanel,exit,bears=[],exclude=[]}){
     artId=entry.id;
     show('<small>VVIP · Guest exhibition</small><h2>PhantaBear #'+entry.number+'</h2>'+
       '<img alt="Guest PhantaBear #'+entry.number+'">'+
-      '<p>On view until '+dateLabel(entry.expires)+'</p>'+
+      '<p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p>'+
+      '<button id="gShare">Share exhibition</button><button id="gCert" disabled>Exhibition certificate</button>'+
       '<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>');
-    get('#gCard img').src=entry.image;
+    const pic=get('#gCard img');
+    pic.onload=()=>get('#gCert')&&(get('#gCert').disabled=false);
+    pic.crossOrigin='anonymous';pic.src=entry.image;
+    get('#gShare').onclick=e=>shareLink('exhibition-'+entry.id,e.currentTarget);
+    get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
+    engagement(card,entry.number,true);
+    remaining();
+  }
+  function remaining(){
+    const p=get('#gRemaining'),e=entries.find(e=>e.id===artId);
+    if(!p||!e)return;
+    const s=Math.max(0,Math.ceil(e.expires-now()));
+    p.textContent=Math.floor(s/86400)+'d '+Math.floor(s/3600)%24+'h '+Math.floor(s/60)%60+'m '+s%60+'s remaining';
   }
   function update(){
     clearTimeout(expiry);
@@ -79,9 +94,15 @@ export function openGuest({openPanel,exit,bears=[],exclude=[]}){
       if(!Number.isSafeInteger(feed.now)||!Array.isArray(feed.entries))throw Error();
       clock=feed.now*1000-Date.now();
       entries=feed.entries.filter(e=>openSeaItem('PhantaBear',e.number)&&/^[a-f0-9]{32}$/.test(e.id)
-        &&Number.isSafeInteger(e.expires)&&e.starts<=feed.now).map(e=>({...e,image:endpoint+'image&id='+e.id}));
+        &&Number.isSafeInteger(e.expires)&&e.expires>feed.now&&e.starts<=feed.now).map(e=>({...e,image:endpoint+'image&id='+e.id}));
       const idx=entries.findIndex(e=>e.number===number);
       if(idx>=0){page=Math.floor(idx/6);room.focus(idx%6)}
+      if(exhibit){
+        const guest=entries.find(e=>e.id===exhibit);
+        exhibit=null;
+        if(guest&&curtain.hidden){page=Math.floor(entries.indexOf(guest)/6);room.focus(entries.indexOf(guest)%6);inspect(guest)}
+        else if(curtain.hidden)show('<h2>Exhibition ended</h2><p>This guest print is no longer on display.</p>');
+      }
       unavailable=false;
     }catch{if(done||serial!==rev)return;unavailable=true}
     update();
@@ -106,11 +127,12 @@ export function openGuest({openPanel,exit,bears=[],exclude=[]}){
   const resume=()=>{if(!document.hidden){update();refresh()}};
   window.addEventListener('resize',resize);
   document.addEventListener('visibilitychange',resume);
+  const countdown=setInterval(()=>{if(artId)remaining()},1000);
   const poll=setInterval(()=>{if(!document.hidden)refresh()},45000);
   hint.textContent='Checking the exhibition…';
   refresh();
-  return {back,step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
-    done=true;clearInterval(poll);clearTimeout(expiry);flow.clear();
+  return {back,get locked(){return flow.locked},step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
+    done=true;clearInterval(countdown);clearInterval(poll);clearTimeout(expiry);flow.clear();
     window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resume);
     room.dispose();renderer.dispose();renderer.forceContextLoss();
   }};

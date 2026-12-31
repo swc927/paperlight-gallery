@@ -1,6 +1,7 @@
 // Four flown lanterns and two pairs of footlights. All positions use the
 // theatre's world coordinates, including the centre of its raised oval deck.
 import * as T from 'three';
+import {concertSet} from './concert-set.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const H=Math.PI/2,deck=.679;
@@ -188,7 +189,7 @@ export function stageLights(scene,kit,halo){
     inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(inst);return inst;
   }
-  const clock={value:0};
+  const clock={value:0},performance=concertSet(scene,kit);
   const heads=group('Moving heads',lantern(),
     new T.MeshPhongMaterial({vertexColors:true,shininess:46,specular:0x765439}));
   const forks=group('Swivel arms',new T.BoxGeometry(.054,.36,.108).translate(0,.111,0),
@@ -203,12 +204,14 @@ export function stageLights(scene,kit,halo){
   const colour=new T.Color(),pool=new T.Color();
   const items=[heads,forks,cones,irises,glints];
   const amber=new T.Color(0xffcb7d),ice=new T.Color(0x72d4ff),pink=new T.Color(0xff779d);
-  function update(t,{power,blue,rose}){
+  function update(t,cue){
+    const {power,blue,rose}=cue;
+    const show=performance(t,cue);
     clock.value=t;
     let footprint=0;
     for(let j=0;j<lights.length;j++){
       const {side:s,i,pos,flying}=lights[j];
-      const phase=t*.408+.38*Math.sin(t*.23)+s*.24;
+      const phase=t*.408+.38*Math.sin(t*.23)+s*.24+show*.72*Math.sin(t*1.51+s*.5+i);
       let width;
       if(i===0){
         target.set(s*(.1+1.57*Math.sin(phase)),deck,-11.36+.54*Math.sin(phase*.85+s));
@@ -242,9 +245,10 @@ export function stageLights(scene,kit,halo){
       cones.setMatrixAt(j,pivot.matrix);glints.setMatrixAt(j,pivot.matrix);
 
       const pulse=.88+.12*Math.cos(phase*2+i*.81);
-      const brightness=(.46+.79*power)*pulse;
+      const brightness=(.46+.79*power)*pulse*(1+show*(.38+.32*Math.sin(t*3.1+i)));
       colour.copy(i===1||i===3?ice:amber)
         .lerp(ice,blue*(i%2?.13:.8)).lerp(pink,rose*(i%2?.91:.59));
+      if(show)colour.lerp(i%2?pink:ice,show*(.3+.27*Math.sin(t*.63+i*2+s)));
       glints.setColorAt(j,colour);
       if(flying){
         pivot.position.copy(target);pivot.position.y=deck+.007;
@@ -257,7 +261,7 @@ export function stageLights(scene,kit,halo){
         lamp.position.copy(source);
         lamp.target.position.copy(target);
         lamp.color.copy(colour).lerp(amber,.24);
-        lamp.intensity=215+90*power;
+        lamp.intensity=215+90*power+show*72;
       }
       cones.setColorAt(j,colour);
       cones.geometry.attributes.beam.setXY(j,width,brightness*(flying?.242:.272));

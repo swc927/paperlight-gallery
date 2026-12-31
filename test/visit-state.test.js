@@ -30,7 +30,7 @@ test('Every room clamps its coordinates, speed and heading',()=>{
 
 test('Malformed movement and identity fields fail without coercion',()=>{
   const room=visitState();
-  for(const value of [null,[],{},Object.create(start),{...start,wing:8},{...start,wing:-2},{...start,wing:1.5}])
+  for(const value of [null,[],{},Object.create(start),{...start,wing:9},{...start,wing:-2},{...start,wing:1.5}])
     assert.equal(pose(value),null);
   for(const field of Object.keys(start))for(const bad of [undefined,null,'0',false,NaN,Infinity,-Infinity]){
     const value={...guest,[field]:bad};
@@ -106,4 +106,11 @@ test('Gesture changes survive a round trip without invalidating older clients',(
     assert.deepEqual(snapshot([msg]),[msg]);
   }
   for(const gesture of [-1,256,.5,'1',Infinity,{},[1]])assert.deepEqual(pose({...start,gesture}),start);
+});
+
+test('Rooftop, pose and game packets stay bounded',()=>{
+  const base={...start,wing:8,x:99,z:-99,y:100,pose:'highfive',round:{game:'seek',start:1,caught:['a','!']},points:300};
+  assert.deepEqual(pose(base),{...base,x:15,z:-12,y:0,round:{...base.round,caught:['a']},points:3,turn:0});
+  assert.equal(pose({...base,wing:7}).y,3.34);
+  assert.equal(pose({...base,pose:'<img>'}).pose,'');
 });
