@@ -14,6 +14,10 @@ Start in **Sakura Court**, the first of nine or more connected salons with room 
 
 Six artist friends have hung their portraits in a sunlit gallery overlooking an imagined Marina Bay. Beyond the lobby, six connected halls stretch across a 96 m promenade with 48 new paintings. Walk in as an artist or as one of the 90 numbered bears, overhear a conversation and take a closer look at a drawing. What an artist sees in it depends on who you play.
 
+## Collector information
+
+The gallery can request a print’s active OpenSea listing and cumulative reactions through `deploy/collector.php`. It reads only the requested Ethereum PhantaBear item. A missing or expired price never falls back to an offer or last sale. Prices are indicative, can change and are cached for 90 seconds. Check the original listing before acting. The gallery never buys an NFT.
+
 ## VVIP Collectors’ Salon
 
 Follow the red carpet in Sakura Court or select **Map → VVIP entrance**. Walk between the two doormen, tap the doors or press **E**. You can also [visit the entrance](https://phantabear.com/#entrance), select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. Up to four different bears from the approved collection walk between the displays and pause to study them. Select a frame, or use the arrows to move between frames. There are six lightboxes per room. A room selector appears as the exhibition grows. Select **Gallery** to return. The salon is a first-person viewing space. Friends can stay connected in the main gallery while you browse.
