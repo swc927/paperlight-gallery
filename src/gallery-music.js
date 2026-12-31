@@ -243,5 +243,13 @@ export function galleryMusic(notify){
   document.addEventListener('click',retry,true);
   document.addEventListener('keydown',retry,true);
   document.addEventListener('visibilitychange',resume);
-  return {open,sync,duck};
+  // Only the packaged piano presets are addressable through Friends.
+  // A listener opts in before switching away from their own soundtrack.
+  function tune(i,offset=0){
+    if(!Number.isInteger(i)||i<0||i>=piano.length)return;
+    ++revision;select(i);
+    if(offset>0)audio.currentTime=Math.min(offset,30);
+    notify('♫  '+piano[i].title);
+  }
+  return {open,sync,duck,tune,tracks:piano.map(song=>song.title)};
 }

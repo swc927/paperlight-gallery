@@ -86,7 +86,7 @@ function animate(friend,guest,dt,elapsed,frames){
   // A remote body may still be turning towards the requested print.
   if(friend.aim&&(elapsed>friend.glow-1.1||actor.point?.(elapsed,friend.aim)))friend.aim=null;
   friend.tag.classList.toggle('flourish',elapsed<friend.glow);
-  actor.update(elapsed,speed);
+  actor.update(elapsed,guest.action?.kind==='skate'?0:speed);
 }
 
 export function friendActors(bears,studio){
@@ -123,7 +123,7 @@ export function friendActors(bears,studio){
       animate(f,g,dt,elapsed,frames);
       const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
       const distance=Math.hypot(dx,dz);
-      root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming;
+      root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming&&g.pose!=='sit';
       // Project just above the tallest hat, without following the gait bob.
       anchor.set(p.x,p.y+actor.height+.29,p.z).project(camera);
       if(document.body.dataset.hideTags||!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||

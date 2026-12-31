@@ -31,8 +31,12 @@ export function makeAudience(count,displays=count){
   const seed=guestSelection(count,size,[],[],[]);
   let solo=seed;
   return (cast,friends,salons)=>{
-    const ids=friends.length?guestSelection(count,size,[],friends,seed):
+    // Players beyond the six local roles can fill the last theatre places.
+    // Keep the route array stable while its empty positions have no rig.
+    const n=Math.min(size,count-friends.length);
+    const ids=friends.length?guestSelection(count,n,[],friends,seed):
       (solo=guestSelection(count,size,cast,[],solo));
+    while(ids.length<size)ids.push(null);
     return salons?ids.slice(0,split):ids.slice(split);
   };
 }
@@ -111,6 +115,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     const here=large?bayFor(camera):-1;
     let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
     for(let i=0;i<guests.length;i++){
+      if(roster[i]==null)continue;
       const g=guests[i],p=g.seated?seat:g.root.position;
       const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
       const far=large&&d2>27*27;

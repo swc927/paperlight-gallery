@@ -8,9 +8,23 @@
 
 Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to the game requires its owner to supply the original artwork once. The existing VVIP flow can reuse a matching previously supplied original.
 
-The solo gallery and photos run on the web host. Only a shared Friends session needs its creator's browser to stay open. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
+The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit Paperlight 2.1
+## Visit Paperlight 2.2
+
+**中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
+
+Choose **Menu → English / 简体中文 / 繁體中文** to change languages. The first visit follows your browser. Your choice is saved locally when storage is available. Try searching for 滑板 or 茶壺 in Bears. Visitors' messages and artwork stay in their original language.
+
+### Play with props
+
+1. Open **Props** on the toolbar or press **Y**. Pick another bear in the same salon from **Play with**. People in your room appear first. In a solo visit you can play with the gallery visitors.
+2. Choose a colour to dab temporary paint on a cheek. Try **Switch bears by prop** for card tricks, a burger, ice cream, passing a ball, toasts, microphone and ribbon tricks, confetti, or good luck. **Search my bag** reveals one of four surprises. **Show my necklace** shows off jewellery or headphones. Effects give no money, items or ownership.
+3. For tea, ask a friend to select **Props → Take a seat** in a furnished salon. Choose a bear with **TEAPOT**, select the seated friend and tap **Pour tea**. Move or choose **Stand up** to leave the sofa.
+4. Choose **SKATEBOARD → Go skating**. Steer with taps, the joystick or movement keys. Build speed to see a small jump. Use **Step off** or ride for up to 22 seconds. Climb out of the pool before using props.
+5. Choose **BOOMBOX**, select a friend and one of three piano pieces, then **Share a song**. The friend taps **Listen together** to switch tracks. Each browser plays its own copy. Personal recordings, file names and microphones stay out of the room.
+
+### Explore the gallery
 
 Start in **Sakura Court** under the blossom tree. **Map** takes you to the nine themed salons, the [Jay Chou theatre](https://phantabear.com/#theatre), the glass lift and the [Marina Bay infinity pool](https://phantabear.com/#rooftop). The lift and the spiral stair in the Reading Room connect the two ends of the [sky bridge](https://phantabear.com/#bridge). Walk along the water’s edge to see the Singapore Flyer, the lotus museum and the three towers. The skyline is an original illustrated panorama. The water reflects the skyline, lights, nearby visitors and your own bear. The star glasses pick up moving highlights. In the pool, the clothing and fur catch reflections from the water.
 
@@ -23,7 +37,7 @@ Start in **Sakura Court** under the blossom tree. **Map** takes you to the nine 
 
 - **Menu** opens the curator tour, gallery passport, gold hunt, theatre balcony, VVIP, recent arrivals, favourites and daily spotlight. Visit the first nine salons and collect one miniature gold bear in each. Tap a gold bear or approach it and use the interaction prompt. Save a passport to keep the visit.
 - **Bears** switches companions. **Menu → Bear actions** includes poses, props and pointing. Keyboard shortcuts include X and Z. **Menu → Full controls** toggles the original toolbar. Use the same menu to return to the compact controls.
-- **Friends** creates a private browser-hosted room. The host starts hide-and-seek or the photo challenge under **Menu → Play together**. Guests see the same targets and scores. Try high fives or meet at the pool. Keep the host tab open.
+- **Friends** creates a private browser-hosted room. The host starts hide-and-seek or the photo challenge under **Menu → Play together**. Guests see the same targets and scores. Try high fives or meet at the pool. If the host leaves, another connected player takes over.
 - **Camera** offers local selfies, group pictures and preset backdrops. Try **Light** in a salon, change the pose and save a PNG. For a group photo with real friends, meet in the same spot and face the camera. In solo mode, the six companions gather on a rooftop podium.
 - **Menu → Salon light** switches between daylight, golden hour and night. Golden hour is the default. Graphics start on **Auto**. Use **Smooth** for less rendering work. **Fit view** restores a phone view after zooming.
 - Open a lightbox, scroll to **Save**, **Share** or **Certificate**, or visit a shared link like [PhantaBear #258](https://phantabear.com/#bear-258). Stamps and saved favourites belong to this browser. A certificate is a souvenir. Active guest prints have a shareable exhibition, countdown and keepsake.
@@ -56,15 +70,15 @@ New arrivals appear first in photos. If a PNG is temporarily unavailable the num
 
 ## Walk with friends
 
-1. Open the [online gallery](https://phantabear.com/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the six-player limit.
+1. Open the [online gallery](https://phantabear.com/). Select **Friends → Create room → Copy link**. Share the full link privately. The host counts toward the 12-player limit.
 2. Friends open the link and tap **Join room**. Alternatively, enter the code under **Friends**. Anyone with the link or code can join while a place is free.
 3. Choose **Walk together** to start moving. Use **Bears · 93** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
 4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
-5. A guest can also choose **Friends → Copy link** and invite a friend. Everyone shares the same six places. Tap **Chat** or **Friends → Room chat** for text messages. Enter opens chat from the game. Messages go to the whole room and are labeled with the sender’s current bear number. Do not share personal information.
+5. A guest can also choose **Friends → Copy link** and invite a friend. Everyone shares the same 12 places. Tap **Chat** or **Friends → Room chat** for text messages. Enter opens chat from the game. Messages go to the whole room and are labeled with the sender’s current bear number. Do not share personal information.
 6. To admire a print together, open it, tap **Chat → Share #… in chat**, then ask friends to tap **View #…**. This shares the print inside the room without changing anyone else's camera automatically. Everyone can keep chatting over the art. Use **Friends → Meet** to join someone in the water.
-7. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
+7. Use **Friends → Leave room** to return to solo play. When the host leaves or closes the tab, keep your game open during the short reconnection. The remaining players keep their chat, bears, positions and game progress. Use the same invite to rejoin. When everyone leaves the room closes. Create a fresh room after upgrading from 2.1.
 
-Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction, movement, gestures and any room messages or print references you send. Each tab keeps up to 60 messages in memory. A newcomer sees only messages sent after joining. Leaving clears that tab’s chat and draft. Other players may retain what they saw. Refresh older copies of the gallery before starting a new room. Each browser runs its own background crowd. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
+Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction, movement, gestures, prop actions and any room messages or print references you send. Each tab keeps up to 60 messages in memory. A newcomer sees only messages sent after joining. Leaving clears that tab’s chat and draft. Other players may retain what they saw. Refresh older copies of the gallery before starting a new room. Each browser runs its own background crowd. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
 
 ## Play
 
@@ -253,7 +267,14 @@ python3 -m http.server 8761 --bind 127.0.0.1 --directory dist/pages
 ```
 
 ```sh
-PLAYER_URL=http://127.0.0.1:8761/ npm run friends
+export PLAYER_URL=http://127.0.0.1:8761/
+npm run friends
+node test/room-chat.mjs
+node test/room-capacity.mjs
+node test/room-swim.mjs
+node test/room-props.mjs
+node test/language.mjs
+node test/language.mjs --webkit
 ```
 
 Use `PLAYER_URL=https://phantabear.com/ npm run friends` to test the live Hostinger site. Without `PLAYER_URL`, the test uses the GitHub Pages mirror. It opens a temporary room in Chrome, joins from an emulated touch browser and ends the room. It needs an internet connection even on localhost.

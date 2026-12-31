@@ -9,6 +9,7 @@ const symbols={
   map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3zM9 2v17M15 5v17',
   bears:'M6 8a3 3 0 114-3h4a3 3 0 114 3c5 7 1 13-6 13S1 15 6 8zm3 3v1m6-1v1m-4 3h2l-1 1z',
   friends:'M15 20v-2a6 6 0 10-12 0v2zm-2-13a4 4 0 11-8 0 4 4 0 018 0zm4-4q7 4 0 8m1 2q4 1 4 7',
+  props:'M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4M12 11v6m-3-3h6',
   camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 11-8 0 4 4 0 018 0z',
   roof:'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M5 12V4q2-3 4 0m3 8V4q2-3 4 0M5 7h7m-7 4h7',
   walk:'M4 12h16m-6-6 6 6-6 6'
@@ -21,7 +22,7 @@ export const tips=['Follow the curve of the sofa to see how the blossom colour c
 export const poses=['wave','highfive','glasses','coffee','camera','cheer'];
 const caption=['Wave','High five','Shades','Coffee','Snapshot','Cheer'];
 export function mountClub(hud,run){
-  hud.insertAdjacentHTML('beforeend','<div id="skyBar">'+['menu','map','bears','friends','camera'].map(k=>tool(k,glyph(k)+'<span>'+k[0].toUpperCase()+k.slice(1)+'</span>')).join('')+'</div><div id="skyTag"></div><div id="skyHint"></div>');
+  hud.insertAdjacentHTML('beforeend','<div id="skyBar">'+['menu','map','bears','props','friends','camera'].map(k=>tool(k,glyph(k)+'<span>'+k[0].toUpperCase()+k.slice(1)+'</span>')).join('')+'</div><div id="skyTag"></div><div id="skyHint"></div>');
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-sky]');
     if(!b)return;
@@ -52,7 +53,7 @@ export function studioMenu(close,roof){
 }
 export function actionMenu(close){
   return card(close,'Take a pose','<p>Face a friend to high-five. You can see each other’s gestures in a Friends room.</p>'+
-    row(...poses.map((k,i)=>['pose'+i,caption[i]]),['prop','Show prop'],['point','Point at art'],['runway','Runway'],['self','Selfie']));
+    row(...poses.map((k,i)=>['pose'+i,caption[i]]),['props','Play with props'],['prop','Show prop'],['point','Point at art'],['runway','Runway'],['self','Selfie']));
 }
 export function gamesMenu(close,online,host,active){
   return card(close,'Play together','<p>'+(online?'You’re in a Friends room. '+(host?'Choose a game for everyone.':'Your host starts group games.'):'Join a Friends room for hide-and-seek or compete in a photo challenge. You can also play the photo challenge solo.')+'</p>'+

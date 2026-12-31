@@ -53,6 +53,11 @@ function paw(hand,spec,kit){
   return heldProp(hand,spec,kit);
 }
 
+// Keep transient animation handles off userData, so no scene graph cycles
+// or uniforms are copied when a mesh is cloned for a reflection.
+const jointsByBear=new WeakMap();
+export const socialRig=root=>jointsByBear.get(root);
+
 export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   const {head,body,arms,paws,legs,shoes,chin}=joints;
   const {fur,coat,accent}=spec;
@@ -98,6 +103,10 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   grip.position.set(skate?.365:.335,skate?.334:.299,skate?-.16:.27);
   const prop=paw(grip,spec,kit);
   kit.finish();
+  jointsByBear.set(joints.root,{...joints,grip,u,type:spec.traits.Accessories,
+    headphones:spec.traits.Necklace==='HEADPHONE',
+    held:grip.children.find(n=>n.isGroup),chain:body.getObjectByName('chain'),
+    bag:body.getObjectByName('casework')});
   // Bend only the sleeve and cuff. Keep the separate prop rigid.
   arms[1].remove(grip);
   elbow(arms[1],grip.position);

@@ -81,14 +81,36 @@ try{
   assert.equal(await phone.page.locator('#chatPanel').isVisible(),false);
   assert.equal(await phone.page.locator('.labelText h2').isVisible(),true);
   pass();
-  stage='host departure clears chat and drafts even when inspecting art';
+  stage='host exits while friends inspect art, keeping their history and draft';
   await third.page.locator('#chatText').fill('draft');
   await host.hit('#chatHide');await host.friends();await host.hit('#leaveVisit');
-  for(const v of [host,phone,third]){
-    await v.wait(0);
-    assert.equal(await v.page.locator('#roomChat').isVisible(),false);
-    assert.equal(await v.page.locator('#chatText').inputValue(),'');
+  await host.wait(0);
+  assert.equal(await host.page.locator('#roomChat').isVisible(),false);
+  for(const v of [phone,third]){
+    await v.page.waitForFunction(()=>document.querySelectorAll('#cast [data-friend-id]').length===2);
   }
+  assert.equal(await third.page.locator('#chatText').inputValue(),'draft');
+  await third.send('The room is still open!');
+  await Promise.all([phone.wait(6),third.wait(4)]);
+  assert.equal(await phone.page.locator('#chatThread bdi').last().textContent(),'The room is still open!');
+  pass();
+  stage='the same link admits a returning friend without earlier chat';
+  await host.friends();
+  await host.page.locator('#roomCode').fill(forwarded);await host.hit('#joinVisit');
+  await host.hit('#openRoomChat');await host.wait(0);
+  await host.send('Back on the same link.');
+  await Promise.all([host.wait(1),phone.wait(7),third.wait(5)]);
+  pass();
+  stage='closing the new host tab triggers a second seamless handoff';
+  const [next,staying]=await phone.page.locator('#cast [data-friend-id=host][aria-pressed=true]').count()?[phone,third]:[third,phone];
+  const before=await staying.messages.count();
+  await next.page.close();
+  await host.page.waitForFunction(()=>document.querySelectorAll('#cast [data-friend-id]').length===2);
+  await host.send('Still here.');
+  await staying.wait(before+1);
+  await host.hit('#chatHide');await host.friends();await host.hit('#leaveVisit');
+  await host.wait(0);
+  assert.equal(await host.page.locator('#chatText').inputValue(),'');
   pass();
 }catch{
   console.error('FAIL',stage);process.exitCode=1;

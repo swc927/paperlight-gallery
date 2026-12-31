@@ -1,5 +1,6 @@
 import {arcadeWidth,arcadeLength} from './arcade-plan.js';
-export const capacity=6;
+import {propPose} from './social-actions.js';
+export const capacity=12;
 import {exhibitCount as bearCount} from './edition.js';
 const turn=2*Math.PI;
 const validId=id=>typeof id==='string'&&/^[a-z0-9]{1,16}$/.test(id);
@@ -22,10 +23,11 @@ export function pose(value){
   if(Object.hasOwn(value,'gesture')&&Number.isInteger(g)&&g>=0&&g<=255)state.gesture=g;
   if('y' in value)state.y=wing===7&&Number.isFinite(value.y)?clamp(value.y,0,3.34):0;
   if('pose' in value)state.pose=['wave','highfive','glasses','coffee','camera','cheer','sit','sitCoffee','runway'].includes(value.pose)?value.pose:'';
+  if('action' in value)state.action=propPose(value.action);
   if('round' in value){
     const r=value.round;
     state.round=r&&['seek','race'].includes(r.game)&&Number.isSafeInteger(r.start)&&Array.isArray(r.caught)?
-      {game:r.game,start:r.start,caught:r.caught.slice(0,6).filter(validId)}:null;
+      {game:r.game,start:r.start,caught:r.caught.slice(0,capacity).filter(validId)}:null;
     if(state.round?.game==='race'&&validBear(r.winner))state.round.winner=r.winner;
     state.points=Number.isInteger(value.points)?clamp(value.points,0,3):0;
     state.turn=Number.isSafeInteger(value.turn)?value.turn:0;

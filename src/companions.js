@@ -1,3 +1,4 @@
+import {traitLabels} from './language.js';
 import {collectionLook} from './collection-look.js';
 
 const originalNames=[
@@ -65,7 +66,7 @@ export function companions(numbers=[],wardrobe=[],slots=[]){
   });
 }
 export function lookup(bear,q){
-  const words=[bear.name,'#'+bear.number,...bear.style,...Object.values(bear.traits??{})].join(' ').toLowerCase();
+  const words=[bear.name,'#'+bear.number,...bear.style,...Object.values(bear.traits??{}),traitLabels(bear.traits)].join(' ').toLowerCase();
   return q.trim().toLowerCase().split(/\s+/).every(part=>/^#\d+$/.test(part)?part==='#'+bear.number:words.includes(part));
 }
 export function party(count,first=0){

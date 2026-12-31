@@ -1,3 +1,4 @@
+import {traitLabels} from './language.js';
 import {clamp} from './world.js';
 
 // The stage and the rear installation project past the two end walls.
@@ -27,6 +28,6 @@ export function planWall(n){
   return {slots,rows,cols,step};
 }
 export function matches(item,filter){
-  const parts=[item.title,item.number,...Object.values(item.traits)].join(' ').toLowerCase();
+  const parts=[item.title,item.number,...Object.values(item.traits),traitLabels(item.traits)].join(' ').toLowerCase();
   return filter.trim().toLowerCase().split(/\s+/).every(word=>parts.includes(word));
 }

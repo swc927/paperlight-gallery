@@ -1,3 +1,4 @@
+import {t} from './language.js';
 import {lightCycle} from './sky-levels.js';
 // Connected salons. Architecture uses the same octagonal wall planes
 // as the collection and walking routes. Positive local Z faces into a room.
@@ -520,7 +521,7 @@ function fittings(scene){
 
 function wayfinding(scene){
   const height=168*salons.length;
-  const map=paint(1024,height,(c,w)=>{
+  const drawSigns=(c,w)=>{
     for(const {i,name,color} of salons){
       c.save();c.translate(0,168*i);
       fill(c,'#44352d',0,0,w,168);
@@ -531,10 +532,19 @@ function wayfinding(scene){
       text(c,num(i+1),0,5,'bold 54px Georgia,serif','#fff0cf',84);
       c.restore();
       fill(c,'#bd904e',192,36,3,96);
-      text(c,name,570,89,'bold 76px Georgia,serif','#40322d',703);
+      const translated=t(name);
+      if(translated===name)text(c,name,570,89,'bold 76px Georgia,serif','#40322d',703);
+      else{
+        text(c,translated,570,67,'bold 65px "Songti SC","Songti TC",serif','#40322d',700);
+        text(c,name,570,124,'bold 34px Georgia,serif','#744e31',700);
+      }
       line(c,'#8b5f36',7,962,111,962,55,942,75,962,55,982,75);
       c.restore();
     }
+  };
+  const map=paint(1024,height,drawSigns);
+  window.addEventListener('languagechange',()=>{
+    drawSigns(map.image.getContext('2d'),1024);map.needsUpdate=true;
   });
   const verts=[],uv=[],ix=[];
   for(const {i:room,walls} of salons)for(const {door,neighbor,x,z,nx,nz} of walls){

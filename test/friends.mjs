@@ -305,12 +305,26 @@ async function main(){
       host.page.waitForFunction(n=>window.highFives?.includes(n),guestNumber),
       guest.page.waitForFunction(n=>window.highFives?.includes(n),hostNumber)
     ]);
-    await Promise.all([host.fullControls(),guest.fullControls()]);
-    await host.friends();
     pass();
 
-    stage='host ends room, both return to solo with released bears';
+    stage='host exits mid-race, guest inherits the invite and continues playing';
+    await clubAction(host,'play','race');
+    await guest.el(capture).filter({hasText:'Sakura Court · 1/3'}).waitFor();
+    await guest.press(capture);await guest.press('[data-cmd=salon-0]');
+    await takePhoto(guest,'Sakura Court');
+    await guest.el(capture).filter({hasText:'Moon Garden · 2/3'}).waitFor();
+    await host.friends();
     await host.press('#leaveVisit');
+    await guest.friends();
+    await guest.roster(1,['10']);
+    await guest.el('[data-guest=host] .you').waitFor();
+    check(await guest.el('#inviteLink').inputValue()===invite.href);
+    await guest.back();
+    await guest.el(capture).filter({hasText:'Moon Garden · 2/3'}).waitFor();
+    await guest.press(capture);await guest.press('[data-cmd=salon-8]');
+    await takePhoto(guest,'Moon Garden');
+    await guest.el(capture).filter({hasText:'Marina Bay rooftop · 3/3'}).waitFor();
+    await guest.friends();await guest.press('#leaveVisit');
     await guest.el('#cast [data-i]').nth(5).waitFor({state:'attached'});
     await guest.el('[data-friend]').waitFor({state:'detached'});
     await host.el('#leaveVisit').waitFor({state:'hidden'});

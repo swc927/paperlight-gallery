@@ -1,6 +1,7 @@
 // The rooftop uses its own geometry and projection, with the same zero-height
 // walk surface and avatar scale as the gallery. All distant art is procedural.
 import * as T from 'three';
+import {t} from './language.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {bayPanorama,wrapBay,randomSequence,paint,halo,shade} from './roof-bay.js';
 import {infinityWater} from './roof-water.js';
@@ -312,7 +313,8 @@ function palmsAndLanterns(kit,scene,mobile){
 }
 
 function placard(scene,label,x,y,z,w,h){
-  const map=paint(768,128,c=>{
+  const drawSign=c=>{
+    c.save();
     c.fillStyle='#151325';c.fillRect(0,0,768,128);
     c.strokeStyle='#d6996f';c.lineWidth=2;c.strokeRect(8,8,752,112);
     c.fillStyle='#ffc47d';
@@ -322,7 +324,13 @@ function placard(scene,label,x,y,z,w,h){
     }
     c.font='bold 65px Georgia, serif';c.textBaseline='middle';c.textAlign='center';
     c.fillStyle='#fff1cb';c.shadowColor='#eca255';c.shadowBlur=12;
-    c.fillText(label,384,67,604);
+    const name=label.includes('↓')?t('Gallery')+' ↓':t('Marina Bay');
+    c.fillText(/[一-龥]/.test(name)?name:label,384,67,604);
+    c.restore();
+  };
+  const map=paint(768,128,drawSign);
+  window.addEventListener('languagechange',()=>{
+    drawSign(map.image.getContext('2d'));map.needsUpdate=true;
   });
   const sign=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
   sign.rotation.y=PI;sign.position.set(x,y,z);scene.add(sign);

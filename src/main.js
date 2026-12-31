@@ -16,6 +16,9 @@ import {bearChats,bearTalk} from './bear-story.js';
 import {makeBear} from './bear-rig.js';
 import {addGuestButton,openGuest} from './guest.js';
 import {makeVisit} from './friends.js';
+import {makeProps} from './social-play.js';
+import {words,stopSkate} from './social-menu.js';
+import {t,installLanguage} from './language.js';
 import {friendActors} from './friend-actors.js';
 import {originalSlots,fitsSalons,volume} from './edition.js';
 import {companions,party,assign} from './companions.js';
@@ -106,6 +109,78 @@ const sound=voices($('voice'),notify);
 const music=galleryMusic(notify);
 const reaction=printVoice(music.duck);
 let visitors,patrons,visit,remote,meetView,gesture=0;
+let props,propSwitch=false;
+const skating=()=>props?.packet(members[player],wing)?.kind==='skate';
+const sharedSeat=()=>wing===ARCADE&&studyView?.seat;
+function rest(){
+  exit();
+  if(sharedSeat()){studyView=null;return}
+  if(wing!==ARCADE||upper)return;
+  const p=actors[player].root.position;
+  const candidates=room.seats.filter(s=>bayFor(s.eye)===bayFor(p)&&
+    !visit.others().some(r=>r.wing===wing&&r.pose==='sit'&&separation(r,s.eye)<.82)&&
+    !patrons?.guests.some(g=>g.seated&&g.rig&&separation(g.rig.root.position,s.eye)<.82));
+  const seat=candidates.sort((a,b)=>separation(p,a.eye)-separation(p,b.eye))[0];
+  if(!seat)return notify(words('Try another salon for a free seat.','去别的展厅找个空位吧。','到別的展廳找個空位吧。'));
+  props.stop();autowalk=meetView=null;first=false;updateView();
+  const a=actors[player];a.speed=0;
+  // The walking anchor stays outside the upholstery. A seated player and
+  // all their friends see the same chair. Moving restores normal collisions.
+  p.copy(seat.eye);p.y=0;constrain(p);
+  studyView={seat,yaw:seat.yaw,pitch:-.085,relax:true};
+}
+function equipProp(id){
+  if(id===members[player])return props.open();
+  if(visit.active){
+    propSwitch=true;playBear(id);
+    setTimeout(()=>{propSwitch=false},8000);
+  }else{playBear(id);props.open()}
+}
+function stageProp(kind,target){
+  const a=actors[player],p=a.root.position;
+  emote='';studyView=autowalk=aimDrag=meetView=null;
+  first=false;guide=-1;walkShow=null;updateView();
+  if(kind==='skate'){pitch=.17;range=targetDistance=3.9;return}
+  const q=target?.position;
+  a.speed=0;
+  if(!q){
+    a.root.rotation.y=yaw;
+    pitch=.094;range=targetDistance=3.05;
+    meetView={mid:p.clone(),weight:1,yaw,trick:true};
+    return;
+  }
+  // Stage the pair from the side. Sample both standing positions and
+  // camera rays so a wall, pool or sofa cannot split the two participants.
+  const spots=new V(),mid=new V();
+  let best=-Infinity;
+  for(let i=0;i<16;i++){
+    const az=i*pi/8;
+    spots.set(q.x+1.66*Math.sin(az),upper?3.3:0,q.z+1.66*Math.cos(az));
+    constrain(spots);
+    if(wing===ROOF&&waterDepth(spots)>.01||wing===ARCADE&&bayFor(spots)!==bayFor(q))continue;
+    const gap=separation(spots,q);
+    if(gap<1.17||gap>3.4)continue;
+    mid.copy(spots).lerp(q,.5);
+    const axis=Math.atan2(spots.x-q.x,spots.z-q.z);
+    for(const side of [-1,1]){
+      const angle=axis+side*1.32,x=Math.sin(angle),z=Math.cos(angle);
+      const view=boom(mid,x,z,4.45);
+      const clearance=visit.others().some(g=>g.wing===wing&&separation(g,spots)<1.05)?3:0;
+      const score=view-Math.abs(gap-1.66)-clearance+.14*z;
+      if(score<=best)continue;
+      best=score;p.copy(spots);yaw=angle;
+    }
+  }
+  a.root.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);
+  mid.copy(p).lerp(q,.5);
+  pitch=.145;range=targetDistance=camera.aspect<.8?4.45:3.44;
+  meetView={trick:true,mid,weight:1,yaw};
+}
+function propContext(){
+  return {me:members[player],scene,visit,wing,root:actors[player].root,hiddenCast:wing===ARCADE||visit?.active?actors:null,
+    hiding:!!document.body.dataset.hideTags,
+    canSit:wing===ARCADE&&!upper,seated:!!sharedSeat()};
+}
 function showAccessory(){
   const actor=actors[player];
   if(!actor.flourish||emerge||mode)return;
@@ -193,8 +268,10 @@ function changeCompany(indices){
 // conversations never move a visitor on another person's screen.
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
-  const p=saved?.p||a.root.position;
-  return {bear:members[player],wing,gesture,y:p.y,pose:walkShow?'runway':emote,...games.packet(visit),x:p.x,z:p.z,yaw:saved?.r??a.root.rotation.y,speed:mode?0:a.speed};
+  const seat=sharedSeat(),p=seat?.eye||saved?.p||a.root.position;
+  return {bear:members[player],wing,gesture,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
+    ...games.packet(visit),action:props?.packet(members[player],wing)??null,x:p.x,z:p.z,
+    yaw:seat?seat.yaw+pi:saved?.r??a.root.rotation.y,speed:mode||seat?0:a.speed};
 }
 function nextBear(){
   let id=bearMode?(members[player]+1)%bears.length:members[player];
@@ -224,6 +301,7 @@ function visitUpdate({first:arrived,switched,me}){
     changeCompany(ids);
     if(switched&&['bears','printView'].includes(mode))exit();
     studyView=null;first=false;updateView();
+    if(switched&&propSwitch&&!mode){propSwitch=false;props.open()}
     if(arrived){
       sound.stop();currentLine='';
       if(me.id!=='host')meetFriend('host',true);
@@ -256,7 +334,8 @@ async function meetFriend(id,arrival=false){
   const others=visit.others().filter(g=>g.wing===wing);
   const actor=actors[player],p=actor.root.position;
   let best=-1;
-  const spots=[[-1.4,-.45],[1.4,-.45],[0,-1.7],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[-1.3,1.4],[1.3,1.4]];
+  const spots=[[-1.4,-.45],[1.4,-.45],[0,-1.7],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[-1.3,1.4],[1.3,1.4],
+    [-2.88,.76],[2.88,.76],[0,3.18],[-2.6,-2.94],[2.6,-2.94],[-3,-1.1],[3,-1.1]];
   const seat=arrival?Math.max(0,visit.rows.findIndex(r=>r.id===visit.mine().id)-1):0;
   for(let k=0;k<spots.length;k++){
     const [dx,dz]=spots[(k+seat)%spots.length];
@@ -292,6 +371,7 @@ function syncWalk(dt){
     shadow:actors[player].shadow,host:'host'});
 }
 function soloAgain(){
+  propSwitch=false;props?.clear();
   remote.clear();meetView=null;games.end();
   if(pose?.preview)previewStatus();
   if(mode==='bears'||mode==='duet'||observer)exit();
@@ -403,6 +483,7 @@ function locationLabel(){
   document.body.dataset.level=wing===ROOF?'roof':wing===ARCADE?'salons':wing===SALON?'theatre':'art';
 }
 function moveTo(next,number){
+  props?.clear();
   if(wing===ROOF){
     swimClub?.leave();inPool=false;drift.set(0,0,0);
     delete document.body.dataset.pool;
@@ -984,7 +1065,14 @@ function movePlayer(dt) {
   if(v.lengthSq()>1)v.normalize();
   const ox=p.x,oz=p.z;
   const sprint=held('ShiftLeft','ShiftRight'),stride=sprint?3.9:2.08;
-  if(wing===ROOF&&bearMode&&waterDepth(p)>.02){
+  if(skating()&&!(wing===ROOF&&waterDepth(p)>.02)){
+    // Keep momentum between pushes without overshooting tap destinations.
+    const rolling=v.lengthSq()>.001;
+    const top=autowalk?Math.min(4.26,p.distanceTo(autowalk)*6):4.26;
+    drift.lerp(v.multiplyScalar(top),1-Math.exp(-dt*(autowalk?20:rolling?5.7:3.8)));
+    if(!rolling&&drift.lengthSq()<.003)drift.set(0,0,0);
+    p.addScaledVector(drift,dt);v.copy(drift);
+  }else if(wing===ROOF&&bearMode&&waterDepth(p)>.02){
     // Drag gives the last stroke some glide, with extra damping at a stop.
     drift.lerp(v.multiplyScalar(sprint?2.6:1.62),1-Math.exp(-dt*(v.lengthSq()>.001?7.5:11)));
     p.addScaledVector(drift,dt);
@@ -1080,6 +1168,19 @@ function look(dt=0){
       const span=Math.max(1.37/opening,1.3/(aspect*(split?.49:1)));
       fov=clamp(360/pi*Math.atan(span/(2*observer.cam.distanceTo(observer.at))),35,100);
     }
+  }else if(studyView?.relax&&mode!=='photo'){
+    const eye=studyView.seat.eye,angle=studyView.yaw+pi;
+    // On a narrow screen, ease the camera back to include the serving bear.
+    const guest=visit?.others().find(r=>r.wing===wing&&r.action?.target===members[player]&&separation(eye,r)<4);
+    const focus=studyView.focus??=eye.clone();
+    const blend=1-Math.exp(-dt*6);
+    focus.x+=((guest?(eye.x+guest.x)/2:eye.x)-focus.x)*blend;
+    focus.z+=((guest?(eye.z+guest.z)/2:eye.z)-focus.z)*blend;
+    const pull=3.7+Math.max(0,.96-aspect)*2.45;
+    camera.position.copy(focus).addScaledVector(new V(Math.sin(angle),0,Math.cos(angle)),pull);
+    camera.position.y=1.85;
+    camera.lookAt(focus.x,1.2+studyView.pitch,focus.z);
+    actors.forEach((a,i)=>a.root.visible=i===player);
   }else if(studyView?.seat&&mode!=='photo'){
     // Camera-only view. Leave the shared walking position outside the furniture.
     actors.forEach(a=>a.root.visible=false);
@@ -1112,7 +1213,7 @@ function look(dt=0){
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
     const head=bearMode?1.265:actors[player].height-.18;
     if(meetView){
-      if(first||yaw!==meetView.yaw||actors[player].speed>.01||!visit.rows.some(g=>g.id===meetView.id&&g.wing===wing))meetView.releasing=true;
+      if(first||yaw!==meetView.yaw||actors[player].speed>.01||(meetView.trick?!props.packet(members[player],wing):!visit.rows.some(g=>g.id===meetView.id&&g.wing===wing)))meetView.releasing=true;
       if(meetView.releasing)meetView.weight*=Math.exp(-dt*7);
       if(meetView.weight<.01)meetView=null;
     }
@@ -1426,6 +1527,7 @@ function bind(){
     if(code==='KeyC')stories();
     if(code==='KeyK')bearBook();
     if(code==='KeyN')nextBear();
+    if(code==='KeyY'&&props)command('props');
     if(code==='KeyX')showAccessory();
     if(code==='KeyZ')pointToArt();
     if(fullHouse&&code==='KeyL')trip('arcade');
@@ -1653,6 +1755,13 @@ async function command(cmd,button){
     emote=poses[(poses.indexOf(emote)+1)%poses.length];button.textContent=emote==='highfive'?'High five':emote;return;
   }
   if(cmd==='stamp')return souvenir();
+  if(cmd==='props'){
+    if(!bearMode)return bearBook();
+    if(walkShow){walkShow=null;actors[player].root.position.y=0}
+    return props?.open();
+  }
+  if(cmd==='stopSkate'){drift.set(0,0,0);return props.stop()}
+  if(cmd==='rest')return rest();
   if(cmd==='menu')return menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live));
   if(cmd==='passport')return menu(passport(closeButton));
   if(cmd==='play')return menu(gamesMenu(closeButton,visit?.active,visit?.mine()?.id==='host',games.state(visit)));
@@ -1820,7 +1929,7 @@ function clubTick(dt){
       if(Math.abs(aimDrag.yaw-yaw)+Math.abs(aimDrag.pitch-pitch)<.0008)aimDrag=null;
     }
   }
-  actors[player].root.userData.pose=emote;
+  actors[player].root.userData.pose=sharedSeat()?'sit':emote;
   if(wing!==ROOF&&!studioSession)for(const [i,a] of actors.entries())if(i!==player)a.root.userData.pose='';
   if(catwalk)catwalk.visible=!!walkShow||!!visit?.others().some(g=>g.wing===ROOF&&g.pose==='runway');
   if(!__PAGES__||!$('skyBar'))return;
@@ -1833,7 +1942,7 @@ function clubTick(dt){
       const rows=visit?.active?visit.rows:[{bear:members[player],turn:state.start,points:state.score}];
       const scores=rows.map(g=>'#'+printNumbers[g.bear]+' '+(state.game==='race'?((g.turn===state.start?g.points:0)+'/3'):g.id==='host'?'Seeker':state.caught.includes(g.id)?'Found':'Hiding')).join(' · ');
       const winner=state.win.replace(/#(\d+)/,(_,i)=>'#'+printNumbers[i]);
-      const line=scores+(winner?' · '+winner:'');
+      const line=t(scores+(winner?' · '+winner:''));
       if($('scores').textContent!==line)$('scores').textContent=line;
     }
   }
@@ -1856,12 +1965,14 @@ function clubTick(dt){
   }else if(hunting){
     prompt=tool('treasure',has('gold'+bay)||!clues[bay]?'Next gold bear →':clues[bay])+tool('stop','End');
   }
+  if(!prompt&&skating())prompt=tool('stopSkate',stopSkate());
   if(!prompt&&wing===ROOF&&inPool)prompt=tool('splash','Splash');
   if(prompt!==promptText)$('skyHint').innerHTML=promptText=prompt;
 }
 
 let lastTime=0,still=false;
 function tick(stamp){
+  props?.reset();
   if(lastTime&&fullHouse&&!mode&&!document.hidden)budget(stamp-lastTime);
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
@@ -1897,10 +2008,16 @@ function tick(stamp){
   patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,actors[player].root.position);
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
+  const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
+  if(seated){
+    const saved=studyView.anchor??={p:new V(),yaw:0};
+    saved.p.copy(rig.position);saved.yaw=rig.rotation.y;
+    rig.position.copy(seated.eye);rig.position.y=.19;rig.rotation.y=seated.yaw+pi;
+  }
   for(const [i,a] of actors.entries()){
     const p=a.root.position;
     a.shadow.position.set(p.x,(upper||ride||studioSession?p.y:0)+.008,p.z);
-    a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&a.root.userData.pose!=='sitCoffee';
+    a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&a.root.userData.pose!=='sitCoffee'&&a.root.userData.pose!=='sit';
     a.shadow.material.opacity=.78*(upper||ride?1:clamp(1-p.y,0,1));
     const performance=sound.acting(i),speaking=!!performance.speaking;
     if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
@@ -1909,7 +2026,7 @@ function tick(stamp){
       performance.lookX=i===left?.23:-.23;
       performance.lookY=(other.height-a.height)*.84;
     }
-    a.update(elapsed,mode||emerge?0:a.speed,speaking,mode==='photo'?[0,4,3].includes(i):!!(emerge&&i===player)||speaking&&Math.sin(elapsed*1.7+i)>.4,!!(pose||observer||mode==='duet'),performance);
+    a.update(elapsed,mode||emerge||i===player&&skating()?0:a.speed,speaking,mode==='photo'?[0,4,3].includes(i):!!(emerge&&i===player)||speaking&&Math.sin(elapsed*1.7+i)>.4,!!(pose||observer||mode==='duet'),performance);
   }
   if(flash>0){
     flash=Math.max(0,flash-dt);
@@ -1918,10 +2035,13 @@ function tick(stamp){
   if(pose?.preview)pose.preview.update(elapsed,0,false,false,true);
   if(pose)look();
   room.step(elapsed,dt);
+  props?.step(dt,elapsed);
   draw();
+  if(seated){rig.position.copy(studyView.anchor.p);rig.rotation.y=studyView.anchor.yaw}
   requestAnimationFrame(tick);
 }
 async function init(){
+  if(__PAGES__)installLanguage();
   scene=new T.Scene();scene.background=new T.Color(0xffeebc);
   camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.034,145);
   renderer=new T.WebGLRenderer({canvas:world,antialias:!mobile,powerPreference:'high-performance'});
@@ -1970,6 +2090,8 @@ async function init(){
   if(__PAGES__){
     addGuestButton(()=>enterGuest());
     if(fullHouse){
+      props=makeProps({bears,hud,menu,close:closeButton,exit,face:printImage,context:propContext,
+        stage:stageProp,change:equipProp,notify,music});
       mountClub(hud,command);document.body.classList.add('clubReady');
       window.addEventListener('hashchange',()=>deepLink(location.hash));
       await deepLink(entry);

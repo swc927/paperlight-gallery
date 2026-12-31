@@ -47,3 +47,37 @@ test('Winner stays fixed when a second player also finishes',()=>{
   assert.equal(game.state(host).win,'First finish · #1');
   assert.equal(player.state(guest).win,'You finished first');
 });
+
+test('Eleven guests can be found. Reconnecting guests keep their finds and leavers free seats',()=>{
+  const game=makePlaytime();
+  const host={id:'host',wing:8,x:1,z:0};
+  const rows=Array.from({length:11},(_,i)=>({...host,id:'g'+i}));
+  const held=new Set();
+  const visit={active:true,others:()=>rows,mine:()=>host,get rows(){return [host,...rows]},holding:id=>held.has(id)};
+  assert(game.start('seek',visit));
+  game.packet(visit).round.start-=21000;
+  game.step(visit,host);
+  assert.equal(game.state(visit).caught.length,11);
+  const last=rows.pop();
+  held.add(last.id);game.step(visit,host);
+  assert.equal(game.state(visit).caught.length,10);
+  rows.push(last);held.clear();
+  assert.equal(game.state(visit).caught.length,11);
+  rows.pop();game.step(visit,host);
+  assert.equal(game.packet(visit).round.caught.length,10);
+});
+
+test('A promoted guest inherits the race clock and keeps points while taking over',()=>{
+  const [host,guest]=room(),a=makePlaytime(),b=makePlaytime();
+  a.start('race',host);
+  Object.assign(host.mine(),a.packet(host));
+  const clock=host.mine().round.start;
+  assert(b.snap(guest,spots[0]));
+  const promoted={...guest.mine(),id:'host',round:host.mine().round};
+  const visit={active:true,mine:()=>promoted,rows:[promoted],others:()=>[]};
+  assert(b.snap(visit,spots[1]));
+  assert.equal(b.packet(visit).round.start,clock);
+  assert.equal(b.packet(visit).points,2);
+  b.end();
+  assert.equal(b.state(visit),null);
+});

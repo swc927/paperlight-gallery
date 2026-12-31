@@ -1,0 +1,43 @@
+#skyTag{right:calc(var(--space) + 402px)}
+#cast:has([data-friend-id]:nth-child(7)){max-width:min(70vw,940px);padding:21px 8px 4px;overflow-x:auto;scrollbar-width:thin;pointer-events:auto}
+#cast [data-friend-id]{flex-shrink:0}
+#overlay.club .propPanel{width:min(455px,94vw);text-align:left;line-height:1.38}
+.propHero{display:flex;align-items:center;gap:16px;margin-right:24px}
+.propHero img{width:76px;height:76px;border-radius:20px;border:1px solid #f9d692}
+.propPanel h2{font-size:clamp(26px,7vw,37px);margin:2px 0}
+.propPanel p{margin:15px 0;color:#ffe9d8}
+.propTarget,.propPanel details summary{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14px;color:#fbd79b;font-weight:800}
+.propTarget select{flex:1;min-width:0;background:#211624;color:#fff1e4;border:1px solid #f2cd9259;border-radius:12px;min-height:44px;font:700 16px Nunito,sans-serif;padding:0 8px}
+.propPanel svg{width:21px;flex-shrink:0}
+#overlay .propPanel button.useProp{color:#36172b;background:linear-gradient(120deg,#fff0c7,#f4b873);font-size:18px;font-weight:900;justify-content:space-between;padding:11px 18px;width:100%;margin:9px 0 0}
+.propPanel .useProp b{font:24px/1 sans-serif}
+.propPanel button:disabled{opacity:.55}
+#propChoices{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+#propChoices button{gap:4px;padding:5px 7px;font-size:13px;flex:auto}
+#propChoices button[aria-pressed=true]{background:#fff8e5;color:#44223b}
+.pigment{width:12px;height:12px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px #43123018}
+.p0{background:#fc5a72}.p1{background:#27dfce}.p2{background:#ab75fe}.p3{background:#ffd652}
+.propPanel .takeSeat{width:100%}
+.propPanel details{border-top:1px solid #fcd39138;margin-top:17px}
+.propPanel details summary{cursor:pointer;min-height:45px;justify-content:space-between}
+.propPanel summary:after{content:'+';font-size:20px}
+.propPanel details[open] summary:after{content:'−'}
+.propWardrobe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#overlay .propWardrobe button{justify-content:flex-start;text-align:left;font-size:13px;gap:8px;padding:6px}
+.propWardrobe img{width:42px;border-radius:9px}
+.propWardrobe small{display:block}
+#joinRadio{position:absolute;top:calc(100px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:3;background:#482138;color:#ffe2ae;border:1px solid #f8c776;white-space:nowrap}
+@media(max-width:900px),(pointer:coarse){
+  #skyTag{right:calc(12px + env(safe-area-inset-right))}
+  #skyBar button{min-width:clamp(44px,14.9vw,68px);padding-inline:3px}
+  #cast:has([data-friend-id]:nth-child(7)){max-width:90vw}
+}
+@media(max-width:400px){
+  #overlay.club .propPanel{padding:20px 16px}
+  .propHero img{width:60px;height:60px}
+  .propPanel .skyGrid button{gap:4px}
+  .propWardrobe img{width:30px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #skyBar button{min-width:clamp(44px,9.1vw,65px);font-size:10.5px}
+}

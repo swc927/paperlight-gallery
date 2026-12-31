@@ -1,0 +1,16 @@
+/* Keep the language choices above the fold even on the narrowest phones. */
+#languageMenu{display:flex;gap:4px;align-items:center;margin:-3px 0 16px;padding:4px;border-radius:16px;border:1px solid #ffedcc36;background:#170f1d63}
+#languageMenu svg{margin:0 5px;flex:none;width:20px;height:20px;stroke:#ffda9f;stroke-width:1.45;fill:none}
+#languageMenu button[lang]{flex:1 1 0;min-width:0;padding:6px 1px;min-height:38px;border-radius:12px;font:750 13px Nunito,"PingFang SC","PingFang TC","Microsoft YaHei",sans-serif;border-color:transparent;background:transparent;color:#f4e3d3;white-space:nowrap}
+#languageMenu button[aria-pressed=true]{color:#422239;background:#ffdaa0}
+#languageMenu button:focus-visible{outline:2px solid #fff0b5;outline-offset:2px}
+html:lang(zh) :is(.skyPanel h2,.skyPanel h3,.friendsPanel h2,.bearTitle h2,.chatHeading strong,.roomPlan h2,#gCard h2){font-family:"Songti SC","Songti TC","Noto Serif CJK SC",serif;font-weight:650;line-height:1.25}
+html:lang(zh) :is(.caps,#location,#loading small){letter-spacing:.08em}
+html:lang(zh) .friendsPanel .fine{line-height:1.6}
+html:lang(zh) #visitRoster small{white-space:nowrap}
+html:lang(zh) #chatThread:empty::before{content:"房间里的所有人都能看到新消息。离开后，此处的聊天记录将清空。"}
+html:lang(zh-Hant) #chatThread:empty::before{content:"房間裡的所有人都能看到新訊息。離開後，此處的聊天記錄將清空。"}
+@media(max-width:359px){
+  #languageMenu svg{display:none}
+  #languageMenu button[lang]{font-size:12px}
+}

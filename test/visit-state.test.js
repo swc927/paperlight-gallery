@@ -54,22 +54,22 @@ test('Snapshots reject duplicates, holes and oversized rosters and copy only all
   input.bear=4;
   assert.deepEqual(rows,[{...guest,z:6.4}]);
   for(const value of [null,guest,[],new Array(1),[guest,null],[guest,{...guest,id:'b'}],
-    [guest,{...guest,bear:1}],Array.from({length:7},(_,bear)=>({...guest,bear,id:String(bear)}))])
+    [guest,{...guest,bear:1}],Array.from({length:capacity+1},(_,bear)=>({...guest,bear,id:String(bear)}))])
     assert.equal(snapshot(value),null);
 });
 
 test('Simultaneous join preferences wrap, full rooms reject joins and seats reopen in order',()=>{
   const room=visitState();
-  assert.equal(capacity,6);
-  for(const id of 'abcdef')assert.ok(room.add(id,89,start));
-  assert.deepEqual(room.list().map(g=>g.bear),[89,0,1,2,3,4]);
+  assert.equal(capacity,12);
+  for(const id of 'abcdefghijkl')assert.ok(room.add(id,89,start));
+  assert.deepEqual(room.list().map(g=>g.bear),[89,0,1,2,3,4,5,6,7,8,9,10]);
   assert.deepEqual(snapshot(room.list()),room.list());
-  assert.equal(room.add('g',8,start),null);
+  assert.equal(room.add('m',8,start),null);
   assert.equal(room.remove('b'),true);
   assert.equal(room.remove('b'),false);
   assert.equal(room.add('a',0,start),null);
-  assert.equal(room.add('g',0,start).bear,0);
-  assert.equal(room.list().map(g=>g.id).join(''),'acdefg');
+  assert.equal(room.add('m',0,start).bear,0);
+  assert.equal(room.list().map(g=>g.id).join(''),'acdefghijklm');
 });
 
 test('The first claim wins. Losing or invalid updates leave the entire roster intact',()=>{

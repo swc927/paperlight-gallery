@@ -93,7 +93,7 @@ try{
   const sky=key=>tap('#skyBar [data-sky="'+key+'"]');
   const place=where=>page.waitForFunction(where=>document.getElementById('location').textContent.trim().toUpperCase()===where,where);
   assert.deepEqual(await page.locator('#skyBar button:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.sky)),
-    ['menu','map','bears','friends','camera']);
+    ['menu','map','bears','props','friends','camera']);
   await check('gallery · compact controls',hud);
   await size(390,844);
   if(cdp)await pinch();

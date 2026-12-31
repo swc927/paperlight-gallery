@@ -52,20 +52,20 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     const chosen=current().bear;
     const close='<button class="round x" id="closeFriends" data-cmd="close" aria-label="Close friends"><svg><use href="#close"/></svg></button>';
     const start='<div class="welcomeFaces">'+[4,chosen,8].map(picture).join('')+'</div>'+
-      '<p>Walk, swim and chat as different bears. Up to six friends can join.</p>'+
+      '<p>Walk, swim and chat as different bears. Up to 12 players per room.</p>'+
       '<button class="primary" id="hostVisit">Create room</button>'+
       '<div class="divide">or join a friend</div><form id="joinForm">'+
       '<input id="roomCode" aria-label="Room code or invite link" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code or link" maxlength="300">'+
       '<button id="joinVisit" class="secondary">Join room</button></form>'+
-      '<p class="fine">Keep the host tab open. Invite people you trust. Peer connections can reveal your IP address to other players. No camera or microphone is used.</p>';
+      '<p class="fine">Hosting passes to another player when you leave. Invite people you trust. Peer connections can reveal your IP address to other players. No camera or microphone is used.</p>';
     const waiting='<div class="bar"></div><p>Connecting browsers…</p><button data-cancel class="secondary">Cancel</button>';
     const room=live?'<div class="visitCode"><small>Room code</small><strong>'+displayCode(link.code)+'</strong></div>'+
       '<div class="inviteRow"><input readonly id="inviteLink" aria-label="Invite link"><button class="secondary" id="copyVisit">Copy link</button></div>'+
-      '<p class="fine">'+(link.hosting?'Keep this tab open. Closing it ends the room.':'This room lasts while the host stays online.')+' Anyone with this link can join and invite others. Messages go to everyone in the room while connected.</p>'+
+      '<p class="fine">Hosting passes to another player. The room closes when everyone leaves. Anyone with this link can join, invite others and read new messages.</p>'+
       '<div class="visitHead"><b>In the room</b><span id="visitCount"></span></div><div id="visitRoster"></div>'+
       '<div class="visitActions"><button class="secondary" id="chooseVisit">Choose bear</button><button class="primary" data-cmd="close">Walk together</button></div>'+
       '<button class="secondary" id="openRoomChat">Room chat</button>'+
-      '<button id="leaveVisit">'+(link.hosting?'End room for everyone':'Leave room')+'</button>':'';
+      '<button id="leaveVisit">Leave room</button>':'';
     openPanel('friends','<section class="panel friendsPanel">'+close+
       '<div class="caps">'+icon+' Paperlight · Friends</div><h2>'+(live?'Your room':joining?'Opening room':code?'You’re invited':'Visit together')+
       '</h2><div id="friendNote" role="status"></div>'+(live?room:joining?waiting:start)+'</section>');
@@ -109,11 +109,11 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     if(link)return;
     notice='';
     const start=current();
-    link=linkRoom({joinCode,preferred:start.bear,start,changed,stopped,receive:chat.receive,
+    link=linkRoom({joinCode,preferred:start.bear,start,changed,stopped,receive:chat.receive,notice:showNotice,
       denied:()=>{clearClaim();showNotice('That bear is unavailable. Choose another one.')}});
     open();
   }
-  function changed(next,id){
+  function changed(next,id,recovered=false){
     const first=!self,was=mine(),before=rows;
     self=id;rows=next;
     const key=rows.map(r=>[r.id,r.bear,r.wing,r.wing===7?bayFor(r):null].join('/')).join(',');
@@ -122,6 +122,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     const me=mine(),switched=was&&was.bear!==me.bear;
     if(switched){clearClaim();showNotice('')}
     if(first&&me.bear!==current().bear)notice='Your first choice was taken. You joined as '+bears[me.bear].name+'.';
+    if(recovered)clearClaim();
     status();
     update({first,switched,me});
     if(first){
@@ -129,6 +130,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
       else notify('Joined the room as '+bears[me.bear].name);
     }else{
       list();
+      if(recovered)return;
       const arrived=rows.find(r=>!before.some(b=>b.id===r.id));
       const left=before.find(r=>!rows.some(b=>b.id===r.id));
       if(arrived)notify(bears[arrived.bear].name+' joined your room.');
@@ -159,5 +161,5 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
   if(initial)open();
   return {open,choose,mine,others,taken,get active(){return !!self},get rows(){return rows},
     get connecting(){return !!link&&!self},cancel(){if(link&&!self)link.stop()},
-    move(p){link?.applyPose(p)}};
+    holding:id=>link?.holding(id),move(p){link?.applyPose(p)}};
 }
