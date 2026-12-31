@@ -1,3 +1,5 @@
+import {waterDepth,waterActor,dryActor,poolTarget,splash} from './swimming.js';
+import {poolCompany} from './pool-company.js';
 import {createRooftop} from './rooftop.js';
 import {salonLift} from './salon-design.js';
 import {balconySeat} from './show.js';
@@ -48,10 +50,12 @@ import {printCount,printNumbers,printImage,wardrobe,personal,feature,salonContro
 const SALON=halls.length,ARCADE=SALON+1,ROOF=ARCADE+1;
 const showVisitors=()=>!studyView||!!studyView.seat;
 const inTribute=()=>wing===SALON||wing===ARCADE||wing===ROOF;
-let arcade,bay=-1,deck,treasures,catwalk,upper=false,ride=null,studioSession=null;
+let arcade,bay=-1,deck,swimClub,treasures,catwalk,upper=false,ride=null,studioSession=null;
 let quality=0,low=matchMedia('(pointer:coarse)').matches,light=1,concert=true,guide=-1,hunting=false;
 let emote='',until=0,curator=null,walkShow=null,scale=1,perfFrames=0,perfMs=0,tagText='',promptText='';
 const games=makePlaytime();
+const drift=new T.Vector3();
+let inPool=false;
 const mobile=matchMedia('(pointer:coarse)').matches;
 
 const bears=companions(printNumbers,wardrobe,originalSlots);
@@ -105,6 +109,10 @@ let visitors,patrons,visit,remote,meetView,gesture=0;
 function showAccessory(){
   const actor=actors[player];
   if(!actor.flourish||emerge||mode)return;
+  if(wing===ROOF&&inPool){
+    if(splash(actor.root,elapsed))gesture=(gesture+1)%128;
+    return;
+  }
   studyView=null;
   if(first)changeView();
   actor.flourish(elapsed);
@@ -395,6 +403,11 @@ function locationLabel(){
   document.body.dataset.level=wing===ROOF?'roof':wing===ARCADE?'salons':wing===SALON?'theatre':'art';
 }
 function moveTo(next,number){
+  if(wing===ROOF){
+    swimClub?.leave();inPool=false;drift.set(0,0,0);
+    delete document.body.dataset.pool;
+    for(const a of actors){dryActor(a.root);a.root.userData.localSwimmer=false;a.root.userData.pose=''}
+  }
   if(wing!==number){upper=false;ride=walkShow=null;emote='';if(wing===ARCADE)guide=-1}
   if(patrons&&next.scene!==scene){
     patrons.dispose();patrons=null;visitors=null;
@@ -412,6 +425,7 @@ function moveTo(next,number){
 function standAt(x,z,heading,tilt,eyes=true){
   aimDrag=null;
   const root=actors[player].root;
+  drift.set(0,0,0);
   root.position.set(x,0,z);constrain(root.position);root.rotation.y=heading+pi;
   meetView=null;yaw=heading;pitch=tilt;first=eyes;range=targetDistance=3.75;updateView();
   autowalk=null;keys.clear();stick.set(0,0);nearest=null;
@@ -969,7 +983,16 @@ function movePlayer(dt) {
   if(studyView&&(v.lengthSq()>.0025||!studyView.seat&&spin))studyView=null;
   if(v.lengthSq()>1)v.normalize();
   const ox=p.x,oz=p.z;
-  p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
+  const sprint=held('ShiftLeft','ShiftRight'),stride=sprint?3.9:2.08;
+  if(wing===ROOF&&bearMode&&waterDepth(p)>.02){
+    // Drag gives the last stroke some glide, with extra damping at a stop.
+    drift.lerp(v.multiplyScalar(sprint?2.6:1.62),1-Math.exp(-dt*(v.lengthSq()>.001?7.5:11)));
+    p.addScaledVector(drift,dt);
+    v.copy(drift);
+  }else{
+    p.addScaledVector(v,dt*stride);
+    drift.copy(v).multiplyScalar(stride);
+  }
   constrain(p);
   if(__PAGES__&&wing===ARCADE&&!upper){
     clearGuards(p);
@@ -980,10 +1003,13 @@ function movePlayer(dt) {
 }
 function stepFriends(dt) {
   if(wing===ROOF){
-    const at=[[-4.55,5.3],[5,4.1],[-4.9,8.6],[8.85,7.2],[-11,-4]];
+    const at=[[-4.55,5.3],[5,4.1],[-9.3,11.38],[8.85,7.2],[-11,-4]];
     actors.filter((_,i)=>i!==player).forEach((a,k)=>{
       const [x,z]=at[k],t=elapsed*.38+k*2;
-      a.root.userData.pose=['camera','wave','glasses','coffee','camera'][k];
+      a.root.userData.pose=['camera','wave','sitCoffee','coffee','camera'][k];
+      if(k===2){
+        a.root.position.set(x,.5,z);a.root.rotation.y=pi+.07*Math.sin(t);a.speed=0;return;
+      }
       a.root.position.set(x+.46*Math.sin(t),0,z+.25*Math.cos(t));a.speed=.14;
       a.root.rotation.y=-Math.sign(x)*.82+Math.sin(t)*.28;
     });return;
@@ -1093,9 +1119,11 @@ function look(dt=0){
     const center=meetView?p.clone().lerp(meetView.mid,meetView.weight):p;
     const dist=boom(center,dir.x,dir.z,range*Math.cos(pitch));
     const hidden=first||dist<.91;
+    const immersed=wing===ROOF&&bearMode?waterDepth(p):0;
     const y=(wing===ARCADE?p.y:0)+(hidden?head:Math.min(5.14,Math.max(.31,1.46+(wing===ARCADE?0:p.y*.55)+dist*Math.tan(pitch))));
     actors[player].root.visible=!hidden;
-    camera.position.set(hidden?p.x:center.x,y,hidden?p.z:center.z).addScaledVector(dir,hidden?0:dist);
+    const eye=immersed?Math.max(.38,y-(hidden?.775:.23)*immersed):y;
+    camera.position.set(hidden?p.x:center.x,eye,hidden?p.z:center.z).addScaledVector(dir,hidden?0:dist);
     // Offset the shoulder view without sliding the camera through the walls.
     if(inTribute()&&!hidden&&wing!==ROOF&&!upper&&!ride){
       const shoulder=Math.min(1.26,aspect*.93)*Math.min(1,(dist-.91)/1.9)*(1-(meetView?.weight||0));
@@ -1276,6 +1304,7 @@ function bind(){
   const pad=$('pad'),knob=pad.firstElementChild;
   let drag=null,stickId=null,tap=null;
   function release(){drag=null;stickId=null;tap=null;knob.style.transform='';stick.set(0,0);keys.clear()}
+  hud.addEventListener('roomtyping',()=>{release();autowalk=null;drift.set(0,0,0)});
   bindFitView(()=>{
     release();autowalk=null;
     if(pose){
@@ -1442,9 +1471,15 @@ async function enterRoof(){
     openPanel('building','<section class="panel"><h2>Going up to the pool…</h2></section>');
     await frame();
     deck=createRooftop({mobile});
+    swimClub=poolCompany(deck.scene,bears,studio);
     catwalk=runway(deck.scene);
     deck.room={frames:[],seats:[],setCasters(){},setReflections(){},
-      step(t,dt){deck.step(t,dt,camera,low)}};
+      step(t,dt){
+        const online=visit?.active;
+        swimClub.step(t,dt,camera,low,members,online?visit.rows:[],actors[player].root.position,
+          !!(studioSession?.group&&!online)||!!walkShow||!!pose);
+        deck.step(t,dt,camera,low);
+      }};
     exit();
   }
   walkShow=null;moveTo(deck,ROOF);standAt(deck.spawn.x,deck.spawn.z,0,.1,true);
@@ -1510,7 +1545,13 @@ function travelVertical(dt){
   }
 }
 function nearCue(p){
-  if(wing===ROOF&&Math.hypot(p.x,p.z-13)<3.35)return ['lift','Glass lift'];
+  if(wing===ROOF){
+    if(Math.hypot(p.x,p.z-13)<3.35)return ['lift','Glass lift'];
+    if(!bearMode||!__PAGES__)return;
+    if(inPool)return ['dry','Climb out'];
+    if(Math.abs(p.x)<11.8&&p.z<6.1)return ['swim','Swim'];
+    return;
+  }
   if(wing!==ARCADE)return;
   if(upper){
     if(p.x<2.85)return ['lift','Glass lift'];
@@ -1625,6 +1666,13 @@ async function command(cmd,button){
   if(cmd==='bears')return bearBook();
   if(cmd==='friends')return visit?.open();
   if(cmd==='roof')return enterRoof();
+  if((cmd==='swim'||cmd==='dry')&&wing===ROOF){
+    studyView=meetView=null;
+    const p=actors[player].root.position;
+    autowalk=poolTarget(p,cmd==='dry');first=false;
+    pitch=.18;range=targetDistance=3.65;
+    updateView();return;
+  }
   if(cmd==='bridge')return upright('lift',true);
   if(cmd==='stairs')return upright('stairs',true);
   if(cmd==='descend')return upright('stairs',false);
@@ -1651,7 +1699,7 @@ async function command(cmd,button){
   if(cmd==='help')return help();
   if(cmd==='portrait')return portrait();
   if(cmd==='point')return pointToArt();
-  if(cmd==='prop')return showAccessory();
+  if(cmd==='prop'||cmd==='splash')return showAccessory();
   if(cmd==='coffee'){
     emote='coffee';until=elapsed+7;first=false;updateView();actors[player].root.rotation.y=yaw;return;
   }
@@ -1733,6 +1781,34 @@ function nearGuide(){
   }
   curator.rig.root.visible=true;curator.rig.shadow.position.set(p2.x,.008,p2.z);
 }
+function updateSwimmers(dt){
+  if(wing!==ROOF)return;
+  const group=studioSession?.group&&!visit?.active;
+  const active=bearMode&&!group&&!walkShow&&!pose&&mode!=='photo'&&mode!=='duet';
+  for(const [i,a] of actors.entries()){
+    const root=a.root;
+    root.userData.localSwimmer=active&&i===player;
+    if(root.userData.localSwimmer)waterActor(root,mode?0:a.speed,elapsed,dt);
+    else if(root.userData.swim){
+      const y=root.position.y;dryActor(root);
+      if(group||pose||mode==='photo')root.position.y=y;
+    }
+  }
+  if(!active){
+    if(!bearMode){inPool=false;delete document.body.dataset.pool}
+    return;
+  }
+  const now=!!actors[player].root.userData.swimming;
+  if(now!==inPool){
+    inPool=now;
+    if(now){
+      first=false;meetView=null;pitch=.17;range=targetDistance=3.6;
+      updateView();
+    }
+  }
+  const key=inPool?'swim':'deck';
+  if(document.body.dataset.pool!==key)document.body.dataset.pool=key;
+}
 function clubTick(dt){
   if(elapsed>until)emote='';
   kitLighting.setBearLight(wing===ARCADE?light:wing===ROOF?3:4,elapsed);
@@ -1780,6 +1856,7 @@ function clubTick(dt){
   }else if(hunting){
     prompt=tool('treasure',has('gold'+bay)||!clues[bay]?'Next gold bear →':clues[bay])+tool('stop','End');
   }
+  if(!prompt&&wing===ROOF&&inPool)prompt=tool('splash','Splash');
   if(prompt!==promptText)$('skyHint').innerHTML=promptText=prompt;
 }
 
@@ -1814,7 +1891,7 @@ function tick(stamp){
   if(mode==='duet'&&sound.over&&!document.hidden){
     if(turnIndex===3)beginScene(1);else speakTurn(turnIndex+1);
   }
-  if(fullHouse)clubTick(dt);
+  if(fullHouse){updateSwimmers(dt);clubTick(dt)}
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
   patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,actors[player].root.position);
@@ -1823,7 +1900,7 @@ function tick(stamp){
   for(const [i,a] of actors.entries()){
     const p=a.root.position;
     a.shadow.position.set(p.x,(upper||ride||studioSession?p.y:0)+.008,p.z);
-    a.shadow.visible=a.root.visible;
+    a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&a.root.userData.pose!=='sitCoffee';
     a.shadow.material.opacity=.78*(upper||ride?1:clamp(1-p.y,0,1));
     const performance=sound.acting(i),speaking=!!performance.speaking;
     if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
@@ -1887,7 +1964,7 @@ async function init(){
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
-    visit=makeVisit({openPanel,exit,notify,bears,canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
+    visit=makeVisit({openPanel,exit,notify,bears,print:currentPrint,viewPrint:i=>inspect(i,true,false),canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){

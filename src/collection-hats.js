@@ -178,6 +178,40 @@ function textile(style){
       oval(620,78,6,5,'#676669');
     }
   }
+  // The cuff follows the ribbing. Its fine V stitches are baked once and
+  // mipmapped with the yarn, so no extra geometry or shimmer at a distance.
+  if(style.endsWith('BEANIE')){
+    g.save();g.beginPath();
+    for(let i=0;i<108;i++){
+      const x=i*width/108;
+      for(let y=18;y<246;y+=9){
+        g.moveTo(x-3,y-3);g.lineTo(x,y+2);g.lineTo(x+3,y-3);
+      }
+    }
+    g.lineCap='round';g.lineJoin='round';g.strokeStyle='#0e091631';g.lineWidth=2.7;g.stroke();
+    g.strokeStyle='#ffebce3f';g.lineWidth=.95;g.stroke();g.restore();
+  }
+  if(style.endsWith('CAP')||style.includes('DAD HAT')){
+    g.save();
+    // Reinforced eyelets, double-needle seams and four arcs of topstitching.
+    if(style==='GRAFFITI FONT CAP'||style==='GOLD CHAIN CAP'){
+      for(let j=0;j<6;j++){
+        const x=1024*(j+.5)/6;
+        path('#170d1870',5,[[x,12],[x,156]]);
+        g.setLineDash([4,3]);
+        for(const side of [-1,1])path('#fff5cf62',1.32,[[x+4*side,12],[x+4*side,151]]);
+        g.setLineDash([]);
+        if(j!==3)vents(1024*j/6,72,'#caa973a0');
+      }
+    }
+    seam(155,'#ffedc668');
+    g.setLineDash([5,3]);
+    for(let j=0;j<4;j++){
+      oval(512,209,184-14*j,36-4*j,'#07051288',2.8);
+      oval(512,208,184-14*j,36-4*j,'#fff8d988',1.2);
+    }
+    g.restore();
+  }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.userData.keep=true;
   art.set(style,map);

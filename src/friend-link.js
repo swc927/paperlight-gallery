@@ -1,4 +1,5 @@
 // PeerJS introduces browsers. The host alone assigns seats and accepts bear changes.
+import {chatPayload,chatLimit} from './room-chat-protocol.js';
 import {editionKey} from './edition.js';
 import {capacity,visitState,pose,snapshot} from './visit-state.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -30,7 +31,7 @@ function send(c,msg){
   if(!c?.open||c.dataChannel?.bufferedAmount>65536)return false;
   try{c.send(msg);return true}catch{return false}
 }
-export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
+export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receive}){
   const hosting=!joinCode,code=joinCode||randomCode(),hostId='pl-v2-'+editionKey+'-'+code;
   const room=hosting?visitState():null,guests=new Map();
   let closed=false,peer,upstream,connected=false,sequence=0;
@@ -55,7 +56,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
     if(closed)return;
     const list=room.list();
     changed(list,'host');
-    for(const [id,g] of guests)if(g.ready)send(g.conn,{type:'state',id,list});
+    for(const [id,g] of guests)if(g.ready)send(g.conn,{type:'state',id,list,chat:true});
     dirty=false;lastSend=Date.now();
   }
   function tick(){
@@ -86,12 +87,32 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
       if(room.take('host',bear))publish();else denied();
     }else if(!send(upstream,{type:'choose',bear}))denied();
   }
+  const allowed=chatLimit();
+  let chatEnabled=hosting;
+  function relay(id,payload){
+    // Ignore a sender name or claimed bear. Only the host's assignment counts.
+    const player=room.list().find(p=>p.id===id);
+    if(!player)return;
+    const message={type:'chat',sender:id,bear:player.bear,...payload};
+    for(const g of guests.values())if(g.ready)send(g.conn,message);
+    receive?.(message);
+  }
+  function say(input){
+    if(closed||!connected)return 'Reconnect to chat.';
+    if(!chatEnabled)return 'The host needs to update the gallery to use chat.';
+    const payload=chatPayload(input);
+    if(!payload)return 'Write a short message first.';
+    if(!allowed())return 'Please wait a few seconds before sending more.';
+    if(hosting)relay('host',payload);
+    else if(!send(upstream,{type:'say',...payload}))return 'Connection busy. Try again.';
+    return '';
+  }
   function accept(conn){
     if(closed||!hosting||conn.serialization!=='json'){conn.close();return}
     // An offer can stall before WebRTC opens. Only a completed join owns a
     // seat, so slow handshakes cannot lock everyone else out of the room.
     if(guests.size>=capacity*4){conn.close();return}
-    const id='p'+(++sequence),g={conn,ready:false,last:Date.now(),count:0,window:Date.now()};
+    const id='p'+(++sequence),g={conn,ready:false,allowChat:chatLimit(),last:Date.now(),count:0,window:Date.now()};
     guests.set(id,g);
     g.drop=()=>{
       if(!guests.delete(id))return;
@@ -113,6 +134,11 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
         }
         if(!room.add(id,msg.bear,{...host,speed:0}))return g.drop();
         g.ready=true;g.last=now;publish();return;
+      }
+      if(msg.type==='say'){
+        const payload=chatPayload(msg);
+        if(payload&&g.allowChat()){g.last=now;relay(id,payload)}
+        return;
       }
       if(msg.type==='move'&&room.move(id,msg.pose)){dirty=true;g.last=now}
       if(msg.type==='choose'){
@@ -139,7 +165,13 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
       if(msg.type==='ended')return stop(ended);
       if(msg.type==='full')return stop('This room has six players. Ask a friend to start another room.');
       if(msg.type==='taken')return denied();
+      if(msg.type==='chat'&&connected&&chatEnabled){
+        const payload=chatPayload(msg);
+        if(payload)receive?.({sender:msg.sender,bear:msg.bear,...payload});
+        return;
+      }
       if(msg.type!=='state')return;
+      chatEnabled=msg.chat===true;
       const rows=snapshot(msg.list);
       if(!rows||rows[0].id!=='host'||msg.id==='host'||!rows.some(r=>r.id===msg.id))return stop(unavailable);
       if(!connected)poseNow=pose(rows.find(r=>r.id===msg.id));
@@ -180,5 +212,5 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied}){
       stop(hosting?'Unable to host the room. Try creating a new one.':unavailable);
     });
   }).catch(()=>stop('The room service is unavailable. Check your connection and try again.'));
-  return {code,hosting,stop,choose,applyPose};
+  return {code,hosting,stop,choose,applyPose,say};
 }

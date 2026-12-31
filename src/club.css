@@ -75,3 +75,10 @@ body[data-hide-tags] .friend-tag{display:none!important}
 .clubReady:not(.classic) #skyHint:not(:empty)~#toast{top:135px}
 body:has(#skyHint:not(:empty)) #toast{top:calc(130px + env(safe-area-inset-top))}
 @media(min-width:901px){.clubReady:not(.classic) #skyHint{bottom:calc(var(--bottom) + 64px)}}
+
+body[data-pool] #interact{border-color:#b5f5f5;background:linear-gradient(#144b5bef,#103343f5);color:#edffff}
+body[data-pool] #interact:before{content:'≈';font:700 22px/1 Nunito;color:#a5ffff}
+@media(max-width:370px){body[data-pool] #interact{gap:3px;font-size:12px}body[data-pool] #interact:before{display:none}}
+
+#skyHint button[data-sky=splash]{color:#e8ffff;border-color:#acfff6;background:#103c50dd}
+@media(min-width:901px) and (pointer:fine){body[data-pool=swim]:not(.classic) #interact{bottom:calc(var(--bottom) + 124px)}}

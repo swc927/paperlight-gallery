@@ -102,6 +102,16 @@ try{
   await place('MARINA BAY ROOFTOP');
   await check('rooftop',hud);
   await size(390,844);
+  await page.locator('#interact').filter({hasText:'Swim'}).tap();
+  await page.locator('body[data-pool=swim]').waitFor({state:'attached'});
+  await check('swimming',hud);
+  await size(390,844);
+  await tap('#skyHint [data-sky=splash]');
+  if(cdp)await pinch();
+  await page.locator('#interact').filter({hasText:'Climb out'}).tap();
+  await page.locator('body[data-pool=deck]').waitFor({state:'attached'});
+  console.log('PASS swim, splash and climb out');
+  await size(390,844);
   await sky('map');
   await tap('[data-cmd=salon-0]');
   await place('SAKURA COURT');

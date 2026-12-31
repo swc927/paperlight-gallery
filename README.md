@@ -10,9 +10,16 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Only a shared Friends session needs its creator's browser to stay open. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit Paperlight 2.0
+## Visit Paperlight 2.1
 
-Start in **Sakura Court** under the blossom tree. **Map** takes you to the nine themed salons, the [Jay Chou theatre](https://phantabear.com/#theatre), the glass lift and the [Marina Bay infinity pool](https://phantabear.com/#rooftop). The lift and the spiral stair in the Reading Room connect the two ends of the [sky bridge](https://phantabear.com/#bridge). Walk along the water’s edge to see the Singapore Flyer, the lotus museum and the three towers. The skyline is an original illustrated panorama. The 3D water reflects the skyline and lights. It does not mirror nearby visitors.
+Start in **Sakura Court** under the blossom tree. **Map** takes you to the nine themed salons, the [Jay Chou theatre](https://phantabear.com/#theatre), the glass lift and the [Marina Bay infinity pool](https://phantabear.com/#rooftop). The lift and the spiral stair in the Reading Room connect the two ends of the [sky bridge](https://phantabear.com/#bridge). Walk along the water’s edge to see the Singapore Flyer, the lotus museum and the three towers. The skyline is an original illustrated panorama. The water reflects the skyline, lights, nearby visitors and your own bear. The star glasses pick up moving highlights. In the pool, the clothing and fur catch reflections from the water.
+
+### Swim with your bear
+
+1. Open the [pool](https://phantabear.com/#rooftop) or choose **Map → Infinity pool**. Tap **Swim**, tap a spot on the water, or walk in from the deck. Your bear puts away its handheld prop so it can paddle.
+2. Steer with the joystick, a tap, WASD or arrows. Drag to look around. Let go to tread water. Stroke speed affects your wake. Tap **Splash** or press X to throw up a spray. Try **Camera → Selfie here** to see the wet fur and reflections.
+3. Choose **Climb out** or steer over a rim. Your prop returns on deck. Look for three other swimmers, one visitor on a striped float, two daybed guests and a bear with coffee at the edge. Their identities change if a player selects one.
+
 
 - **Menu** opens the curator tour, gallery passport, gold hunt, theatre balcony, VVIP, recent arrivals, favourites and daily spotlight. Visit the first nine salons and collect one miniature gold bear in each. Tap a gold bear or approach it and use the interaction prompt. Save a passport to keep the visit.
 - **Bears** switches companions. **Menu → Bear actions** includes poses, props and pointing. Keyboard shortcuts include X and Z. **Menu → Full controls** toggles the original toolbar. Use the same menu to return to the compact controls.
@@ -53,9 +60,11 @@ New arrivals appear first in photos. If a PNG is temporarily unavailable the num
 2. Friends open the link and tap **Join room**. Alternatively, enter the code under **Friends**. Anyone with the link or code can join while a place is free.
 3. Choose **Walk together** to start moving. Use **Bears · 93** or **K** to switch at any time. If your first choice is taken, you start as another available bear. A bear marked **In use** becomes available when its player switches or leaves.
 4. Tap another player's face or select **Friends → Meet** to appear beside them, even in another hall. Walk with the controls below. Music, artwork details, camera controls and scripted scenes stay local.
-5. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
+5. A guest can also choose **Friends → Copy link** and invite a friend. Everyone shares the same six places. Tap **Chat** or **Friends → Room chat** for text messages. Enter opens chat from the game. Messages go to the whole room and are labeled with the sender’s current bear number. Do not share personal information.
+6. To admire a print together, open it, tap **Chat → Share #… in chat**, then ask friends to tap **View #…**. This shares the print inside the room without changing anyone else's camera automatically. Everyone can keep chatting over the art. Use **Friends → Meet** to join someone in the water.
+7. Use **Friends → Leave room** to return to solo play. Keep the host tab open and awake. Closing or refreshing it ends the visit for everyone. To meet again, create a new room.
 
-Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction, movement and accessory gestures. Each browser runs its own background crowd. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
+Only invite people you trust. The host's browser manages a temporary room. Peer connections can reveal IP addresses to other players. The game shares bear selections, hall, position, direction, movement, gestures and any room messages or print references you send. Each tab keeps up to 60 messages in memory. A newcomer sees only messages sent after joining. Leaving clears that tab’s chat and draft. Other players may retain what they saw. Refresh older copies of the gallery before starting a new room. Each browser runs its own background crowd. It does not use voice chat, the microphone or the camera. **Create room** and **Join room** load [PeerJS](https://peerjs.com/client/getting-started) and use its connection service. A restricted network, unavailable service or sleeping device can interrupt a visit. Solo play remains available.
 
 ## Play
 

@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {dressBear} from './bear-clothes.js';
 import {headwear} from './bear-headwear.js';
 import {dressCollection} from './collection-rig.js';
+import {aquaticPose} from './swimming.js';
 import {collectionActions} from './collection-actions.js';
 import {vinylFinish} from './vinyl-finish.js';
 
@@ -256,6 +257,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
   const {seed}=spec,rest=chin.position.y;
   // Plant each foot for half a stride, then return it along a lifted arc.
   // Sweep phase from travelled distance to keep the contact speed consistent.
+  const paddle=spec.traits?aquaticPose(body,head,arms,legs,shoes):null;
   const actions=spec.traits?collectionActions({root,head,body,arms,paws},seed):null;
   let at=-1,phase=0,pace=0,step=.215,lastYaw=root.rotation.y,turn=0;
   let interest=0,speech=0,joy=0,surprise=0;
@@ -330,6 +332,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
       u.smile.value+=lift*(1-u.smile.value);
     }
     attire?.(t,pace,phase,speech,lift,action?.age);
+    paddle?.(root.userData);
   }
   function dispose(){
     root.removeFromParent();

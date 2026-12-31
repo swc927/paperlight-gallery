@@ -1,6 +1,6 @@
-// One colour pass for water. The reflected sightline intersects the same
-// cylindrical city as the sky. No second scene render or screen-sized buffer.
 import * as T from 'three';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {poolWakes} from './pool-wakes.js';
 import {bayRadius} from './roof-bay.js';
 
 function rippleField(){
@@ -23,16 +23,29 @@ function rippleField(){
 }
 
 export function infinityWater(scene,city,mobile){
-  const waves=rippleField();
-  const uniforms={town:{value:city},waves:{value:waves},time:{value:0},detail:{value:1}};
-  const material=new T.ShaderMaterial({
-    uniforms,
+  const waves=rippleField(),wakes=poolWakes(scene,mobile);
+  // Preserve the cylindrical panorama at its native resolution. Only nearby
+  // geometry goes through the small planar mirror, clipped at the waterline.
+  const shader={
+    name:'Infinity water',
+    uniforms:{...Reflector.ReflectorShader.uniforms,town:{value:null},waves:{value:null},
+      wake:{value:null},time:{value:0},detail:{value:1}},
     vertexShader:`
+      uniform mat4 textureMatrix;
+      uniform sampler2D wake;
+      uniform float time;
+      varying vec4 image;
       varying vec3 place;
       varying vec3 horizon;
       varying float slope;
       void main(){
         vec4 p=modelMatrix*vec4(position,1.);
+        image=textureMatrix*vec4(position,1.);
+        vec2 st=(p.xz+vec2(9.,10.))/vec2(18.,12.);
+        vec3 current=texture2D(wake,st).rgb;
+        float edge=min(9.-abs(p.x),6.-abs(p.z+4.));
+        p.y+=(.008*sin(p.x*2.1+p.z*1.4+time*1.8)+.006*sin(p.z*2.4-time*2.6)
+          +.033*current.b+.033*(current.x-current.y))*smoothstep(.0,.35,edge);
         place=p.xyz;
         vec3 v=p.xyz-cameraPosition;
         v.y=abs(v.y);
@@ -45,7 +58,8 @@ export function infinityWater(scene,city,mobile){
         gl_Position=projectionMatrix*viewMatrix*p;
       }`,
     fragmentShader:`
-      uniform sampler2D town,waves;
+      uniform sampler2D town,waves,wake,tDiffuse;
+      varying vec4 image;
       uniform float time,detail;
       varying vec3 place;
       varying vec3 horizon;
@@ -55,7 +69,9 @@ export function infinityWater(scene,city,mobile){
         vec2 tide=vec2(time*.014,-time*.018);
         vec3 n=texture2D(waves,p*vec2(.092,.145)+tide).rgb;
         vec3 m=texture2D(waves,p*vec2(.157,.236)-tide*vec2(.64,1.2)).rgb;
-        vec2 ripple=n.xy-.5+(m.xy-.5)*.7;
+        vec4 motion=texture2D(wake,(p+vec2(9.,10.))/vec2(18.,12.));
+        vec2 push=motion.xy-vec2(128./255.);
+        vec2 ripple=n.xy-.5+(m.xy-.5)*.7+push*1.9;
         float coast=min(9.-abs(p.x),6.-abs(p.y+4.));
         vec2 proj=vec2(.5+atan(horizon.x,-horizon.z)/6.2831853,.34375+horizon.y*.009645);
         vec2 lens=proj+ripple*vec2(.008,.045);
@@ -76,16 +92,83 @@ export function infinityWater(scene,city,mobile){
         colour+=vec3(.006,.049,.10)+vec3(.002,.19,.22)*edge;
         colour+=sky*min(2.,sparkle*4.)*(.8+.58*ripple.x)*wash;
         colour+=vec3(.6,1.,1.)*smoothstep(.77,1.1,ripple.y)*(.58+.52*edge);
+        // Distort the mirrored silhouettes with the same local slopes as the
+        // skyline, preserving contact at the body and softening distant edges.
+        vec2 uv=image.xy/max(.001,image.w);
+        vec2 bend=(ripple*.36+push)*vec2(.015,.031)*(1.-.74*motion.w);
+        vec2 sampleAt=uv+bend;
+        vec4 reflected=texture2D(tDiffuse,sampleAt);
+        if(detail>.5){
+          vec2 blur=vec2(.0012,.0025)+.17*bend;
+          reflected=reflected*.56+.22*(texture2D(tDiffuse,sampleAt-blur)
+            +texture2D(tDiffuse,sampleAt+blur));
+        }
+        vec2 border=smoothstep(vec2(.0),vec2(.028),min(sampleAt,1.-sampleAt));
+        float fresnel=.33+.5*wash*wash;
+        float weight=border.x*border.y*fresnel;
+        colour=colour*(1.-reflected.a*weight)+reflected.rgb*weight*vec3(.96,1.12,1.22);
+        colour*=1.-motion.w*.56;
+        float crest=length(push);
+        colour+=vec3(.08,.56,.71)*smoothstep(.06,.43,crest);
+        // Lit rolls, white froth and breaking bubble edges along each wake.
+        float glint=smoothstep(.28,.78,abs(1.63*push.y+push.x+.23*ripple.y));
+        float grain=texture2D(waves,p*1.23-tide*2.).x;
+        float froth=smoothstep(.21,.92,motion.z*(.49+grain+.52*n.z)+.19*crest);
+        colour=mix(colour,vec3(.62,.97,1.),.87*froth);
+        colour+=vec3(.65,.93,.98)*(glint*.74+froth*m.z*.67);
         gl_FragColor=vec4(colour,1.);
         #include <colorspace_fragment>
       }`
+  };
+  const pool=new Reflector(new T.PlaneGeometry(18,12,mobile?64:96,mobile?44:64),{
+    textureWidth:320,textureHeight:180,clipBias:0,multisample:0,shader
   });
-  const pool=new T.Mesh(new T.PlaneGeometry(18,12,48,32),material);
+  pool.name='Infinity pool';
+  const uniforms=pool.material.uniforms,target=pool.getRenderTarget();
+  target.texture.type=T.UnsignedByteType;
+  uniforms.town.value=city;uniforms.waves.value=waves;uniforms.wake.value=wakes.map;
+  const render=pool.onBeforeRender;
+  const clear=new T.Color(),eye=new T.Vector3(),orientation=new T.Quaternion(),skip=[];
+  let low=mobile,painted=-Infinity;
+  pool.onBeforeRender=function(renderer,world,camera){
+    if(renderer.getRenderTarget()||camera.position.y<.01)return;
+    const t=uniforms.time.value;
+    const small=low||mobile,portrait=camera.aspect<1;
+    const w=small?352:640,h=small?208:368;
+    const width=portrait?h:w,height=portrait?w:h;
+    if(target.width!==width||target.height!==height){
+      target.setSize(width,height);painted=-Infinity;
+    }
+    // The saved projection matrix reprojects the last pass between refreshes.
+    // Immediately refresh after a cut so no ghost silhouettes span views.
+    if(t>=painted&&t-painted<(small?.059:.029)&&eye.distanceToSquared(camera.position)<.09&&
+      Math.abs(orientation.dot(camera.quaternion))>.995)return;
+    painted=t;eye.copy(camera.position);orientation.copy(camera.quaternion);
+    const background=world.background,alpha=renderer.getClearAlpha();
+    renderer.getClearColor(clear);
+    for(const o of world.children){
+      if(o.visible&&(o.material?.map===city||o.isPoints||o.userData.splash)){
+        o.visible=false;skip.push(o);
+      }
+    }
+    world.background=null;
+    renderer.setClearColor(0,0);
+    try{render.call(this,renderer,world,camera)}
+    finally{
+      world.background=background;renderer.setClearColor(clear,alpha);
+      for(const o of skip)o.visible=true;
+      skip.length=0;
+    }
+  };
   pool.rotation.x=-Math.PI/2;
   pool.position.set(0,-.026,-4);
   scene.add(pool);
   return {
-    step(t,low){uniforms.time.value=t;uniforms.detail.value=mobile||low?0:1},
-    dispose(){waves.dispose()}
+    step(t,reduced,camera,swimmers=[]){
+      low=reduced;
+      uniforms.time.value=t;uniforms.detail.value=mobile||low?0:1;
+      wakes.step(t,low,swimmers);
+    },
+    dispose(){waves.dispose();wakes.map.dispose();target.dispose()}
   };
 }

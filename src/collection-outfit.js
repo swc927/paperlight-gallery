@@ -195,6 +195,24 @@ function fabric(key,base,accent){
       }
       ctx.restore();
     }
+    // A seam rolls into the underlying textile, with a shaded selvage,
+    // then paired bars and a warm edge. Keep all strokes in fabric space.
+    ctx.save();
+    const fold=ctx.createLinearGradient(0,0,0,316);
+    fold.addColorStop(0,'#130e21a8');fold.addColorStop(.32,'#1c132200');
+    fold.addColorStop(.68,'#fdf1d509');fold.addColorStop(1,'#170b224c');
+    ctx.globalAlpha=1;ctx.fillStyle=fold;ctx.fillRect(-w,0,w*2,316);ctx.restore();
+    if(!sleeve&&['patch','script','coach','souvenir','field','paint','race'].includes(key)){
+      for(const sign of halves){
+        ctx.save();ctx.scale(sign,1);
+        const line='M159 67Q208 139 195 213L186 284';
+        ctx.globalAlpha=.21;path(line,black,12);ctx.globalAlpha=.32;path(line,cream,2);
+        ctx.setLineDash([6,4]);ctx.globalAlpha=denim?.72:.42;
+        ctx.translate(5,0);path(line,thread,1.7);
+        ctx.translate(-10,0);path(line,thread,1.7);
+        ctx.restore();
+      }
+    }
     const hem=sleeve?278:286;
     for(const y of [hem-6,hem])seam('M-'+w+' '+y+'H'+w);
     ctx.globalAlpha=.22;rect(-w,hem,2*w,42,black);

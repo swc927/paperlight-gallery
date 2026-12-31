@@ -80,6 +80,12 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     return obj;
   }
   return (t,dt,acting,close,speaking,pace,at,watchStart,turn,manual)=>{
+    if(root.userData.swimming&&(!root.userData.pose||root.userData.swim.pace>.2)){
+      if(extras.camera)extras.camera.visible=false;
+      if(extras.coffee)extras.coffee.visible=false;
+      kind='';amount=0;
+      return 1;
+    }
     const specified=root.userData.pose;
     const concert=root.parent?.userData?.concert;
     const seated=specified==='sit'||specified==='sitCoffee';

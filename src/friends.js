@@ -1,3 +1,4 @@
+import {roomChat} from './room-chat.js';
 import {linkRoom,readCode} from './friend-link.js';
 import {volume} from './edition.js';
 import {capacity} from './visit-state.js';
@@ -12,9 +13,10 @@ const fromLink=()=>location.hash.startsWith('#room=')?readCode(location.hash):''
 const shareURL=code=>(location.protocol==='file:'?'https://swc927.github.io/paperlight-gallery/':
   location.origin+location.pathname)+(volume.current>1?'?volume='+volume.current:'')+'#room='+code;
 
-export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,update,finish,meet,album}){
+export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,update,finish,meet,album,print,viewPrint}){
   let link=null,rows=[],self='',notice='',signature='',pending=-1,claimTimer;
   const initial=fromLink();
+  const chat=roomChat({bears,print,viewPrint,canOpen,send:value=>link?.say(value)});
   const button=document.createElement('button');
   button.id='friends';button.title='Visit with friends';
   byId('company').parentElement.append(button);
@@ -23,6 +25,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
   const others=()=>rows.filter(r=>r.id!==self);
   const taken=i=>rows.some(r=>r.id!==self&&r.bear===i);
   function status(){
+    chat.members(rows,self);
     button.classList.toggle('live',!!self);
     button.innerHTML=icon+'<span>Friends</span>'+(self?'<b>'+rows.length+'</b>':'');
   }
@@ -49,7 +52,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     const chosen=current().bear;
     const close='<button class="round x" id="closeFriends" data-cmd="close" aria-label="Close friends"><svg><use href="#close"/></svg></button>';
     const start='<div class="welcomeFaces">'+[4,chosen,8].map(picture).join('')+'</div>'+
-      '<p>Walk through the gallery as different bears. Up to six people can explore together.</p>'+
+      '<p>Walk, swim and chat as different bears. Up to six friends can join.</p>'+
       '<button class="primary" id="hostVisit">Create room</button>'+
       '<div class="divide">or join a friend</div><form id="joinForm">'+
       '<input id="roomCode" aria-label="Room code or invite link" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Room code or link" maxlength="300">'+
@@ -58,9 +61,10 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     const waiting='<div class="bar"></div><p>Connecting browsers…</p><button data-cancel class="secondary">Cancel</button>';
     const room=live?'<div class="visitCode"><small>Room code</small><strong>'+displayCode(link.code)+'</strong></div>'+
       '<div class="inviteRow"><input readonly id="inviteLink" aria-label="Invite link"><button class="secondary" id="copyVisit">Copy link</button></div>'+
-      '<p class="fine">'+(link.hosting?'Keep this tab open. Closing it ends the room.':'This room lasts while the host stays online.')+' Anyone with the link can join.</p>'+
+      '<p class="fine">'+(link.hosting?'Keep this tab open. Closing it ends the room.':'This room lasts while the host stays online.')+' Anyone with this link can join and invite others. Messages go to everyone in the room while connected.</p>'+
       '<div class="visitHead"><b>In the room</b><span id="visitCount"></span></div><div id="visitRoster"></div>'+
       '<div class="visitActions"><button class="secondary" id="chooseVisit">Choose bear</button><button class="primary" data-cmd="close">Walk together</button></div>'+
+      '<button class="secondary" id="openRoomChat">Room chat</button>'+
       '<button id="leaveVisit">'+(link.hosting?'End room for everyone':'Leave room')+'</button>':'';
     openPanel('friends','<section class="panel friendsPanel">'+close+
       '<div class="caps">'+icon+' Paperlight · Friends</div><h2>'+(live?'Your room':joining?'Opening room':code?'You’re invited':'Visit together')+
@@ -81,6 +85,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
         if(id)meet(id);
       };
       byId('chooseVisit').onclick=album;
+      byId('openRoomChat').onclick=()=>{exit();chat.open()};
       byId('leaveVisit').onclick=()=>{link?.stop();exit();notify('Back to solo play.')};
     }else if(joining)document.querySelector('[data-cancel]').onclick=()=>link?.stop();
     else{
@@ -104,7 +109,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     if(link)return;
     notice='';
     const start=current();
-    link=linkRoom({joinCode,preferred:start.bear,start,changed,stopped,
+    link=linkRoom({joinCode,preferred:start.bear,start,changed,stopped,receive:chat.receive,
       denied:()=>{clearClaim();showNotice('That bear is unavailable. Choose another one.')}});
     open();
   }

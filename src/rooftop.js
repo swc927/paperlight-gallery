@@ -37,8 +37,7 @@ function constrain(p,pad=.42){
   for(const [x,z] of palms)disk(x,z,.66);
   for(const [x,z] of lights)disk(x,z,.19);
   for(const [x,z] of seating)box(x,z+.28,1.13,1.68);
-  // Keep the pool boundary authoritative even after a push from a planter.
-  box(0,-4,9,6);
+  // The central rectangle is swimmable. Furniture and outer rails stay solid.
   box(9.3,11.01,3.17,2.65);
   box(-9.3,10.24,3.27,2.23);
   p.x=between(p.x,-15+pad,15-pad);p.z=between(p.z,-12+pad,15-pad);
@@ -498,9 +497,17 @@ export function createRooftop({mobile=false}={}){
   rim.position.set(4,3,-6);
   scene.add(moon,sun,rim);
   const built=[...scene.children];
+  const swimmers=[];
   function step(t,dt,camera,low=false){
     breeze.value=t*1.17;
-    water.step(t,low);
+    swimmers.length=0;
+    for(const root of scene.children){
+      const s=root.userData.swim;
+      if(!s||(!root.visible&&!root.userData.localSwimmer))continue;
+      const p=root.position;
+      swimmers.push({id:String(root.userData.bearNumber),x:p.x,z:p.z,speed:s.speed,yaw:root.rotation.y,phase:s.phase,impact:s.impact});
+    }
+    water.step(t,low,camera,swimmers);
   }
   function dispose(){
     const seen=new Set();

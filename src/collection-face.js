@@ -26,12 +26,18 @@ function stars(head,spec,kit){
       add(head,place(g.scale(size,size,1).translate(0,0,z)),color,gloss);
     };
     rim(1,-.038,.044,.004,ink,.35);
-    rim(.943,.006,.012,.006,frame,1.04);
+    rim(.943,.006,.012,.006,frame,1.17);
     rim(.738,.019,.004,.002,ink,.22);
     // UV space is local to each lens, including on a turned head.
     const glass=new T.ShapeGeometry(shape).scale(.685,.685,1);
     const {position:p,uv}=glass.attributes;
-    for(let i=0;i<p.count;i++)uv.setXY(i,.5+p.getX(i)/.32,.5+p.getY(i)/.32);
+    // Convex optical normals bend the reflected skyline across each lens
+    // while preserving the ten-point outline and its inset in the bezel.
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i);
+      uv.setXY(i,.5+x/.32,.5+y/.32);
+      glass.attributes.normal.setXYZ(i,1.55*x,1.55*y,1);
+    }
     const color=new T.Color(lens);
     glass.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:p.count},()=>color.toArray()).flat(),3));
     print(head,place(glass.translate(0,0,.026)),{},3);
@@ -54,18 +60,30 @@ export function collectionFace({head,chin,ears},spec,kit){
     p.setXYZ(i,x*k*(.417+.049*cheek),y*k*.403,z*k*(.383+.014*cheek));
   }
   skull.computeVertexNormals();
-  add(head,skull,fur,.57);
+  // Soft contact under the brim, side arms and muzzle, baked into the
+  // head colours so it remains stable through nods and swim strokes.
+  const colours=new Float32Array(3*p.count),toneFur=new T.Color(fur);
+  for(let i=0;i<p.count;i++){
+    const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
+    const brow=Math.exp(-((y-.262)**2)/.0046);
+    const temple=Math.exp(-((y-.016)**2)/.0025)*Math.max(0,Math.min(1,(x-.28)*9));
+    const pad=Math.exp(-(x*x*14+(y+.103)**2*20))*Math.max(0,z/.397);
+    const ambient=1-.37*brow-.23*temple-.43*pad;
+    colours[3*i]=toneFur.r*ambient;colours[3*i+1]=toneFur.g*ambient;colours[3*i+2]=toneFur.b*ambient;
+  }
+  skull.setAttribute('color',new T.BufferAttribute(colours,3));
+  add(head,skull,fur,4.57);
   for(const [i,ear] of ears.entries()){
     const s=i?1:-1;
     ear.position.set(s*.31,.264,-.01);
     ear.rotation.y=s*.105;
-    oval(ear,0,0,0,.171,.169,.087,fur,.52,0,32);
+    oval(ear,0,0,0,.171,.169,.087,fur,4.52,0,32);
     oval(ear,0,0,.047,.122,.12,.05,tone(fur,.35),.15,0,28);
-    oval(ear,0,0,.056,.111,.109,.044,muzzle,.32,0,28);
+    oval(ear,0,0,.056,.111,.109,.044,muzzle,4.32,0,28);
   }
   // Round oval pad with a dark gasket and a tapered triangular button.
   oval(chin,0,0,-.012,.213,.182,.094,ink,.08,0,36);
-  oval(chin,0,0,0,.205,.175,.094,muzzle,.32,0,44);
+  oval(chin,0,0,0,.205,.175,.094,muzzle,4.32,0,44);
   const button=(width,height,z,color)=>{
     const geo=new T.SphereGeometry(1,32,20),pos=geo.attributes.position;
     for(let i=0;i<pos.count;i++){

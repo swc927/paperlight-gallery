@@ -1,4 +1,5 @@
 import {Vector3} from 'three';
+import {waterActor,splash} from './swimming.js';
 import {makeBear} from './bear-rig.js';
 import {halls,hallBoom} from './plan.js';
 import {arcadeSight} from './arcade-plan.js';
@@ -70,11 +71,13 @@ function animate(friend,guest,dt,elapsed,frames){
   }
   p.y=guest.y||0;
   root.userData.pose=guest.pose==='runway'?'glasses':guest.pose||'';
+  if(guest.wing===8)waterActor(root,speed,elapsed,dt);
   contact.position.set(p.x,p.y+.008,p.z);
   if(guest.gesture!==friend.gesture){
     friend.aim=null;
     if(guest.gesture!=null&&friend.gesture!=null){
       if(guest.gesture&128)friend.aim=pointedFrame(guest,frames);
+      else if(root.userData.swimming)splash(root,elapsed);
       else actor.flourish?.(elapsed);
       friend.glow=elapsed+1.7;
     }
@@ -120,7 +123,7 @@ export function friendActors(bears,studio){
       animate(f,g,dt,elapsed,frames);
       const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
       const distance=Math.hypot(dx,dz);
-      root.visible=contact.visible=distance>.44;
+      root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming;
       // Project just above the tallest hat, without following the gait bob.
       anchor.set(p.x,p.y+actor.height+.29,p.z).project(camera);
       if(document.body.dataset.hideTags||!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||

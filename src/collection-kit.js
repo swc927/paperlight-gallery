@@ -1,6 +1,7 @@
 // One batch per joint plus a small number of textile and printed surfaces.
 // Local axes are +Y up and +Z towards the viewer.
 import * as T from 'three';
+import {clothAndWater} from './collection-surface.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -11,11 +12,13 @@ const environments=[
 ];
 export const bearLightUniforms={
   bearKey:{value:new T.Vector4(1,1,1,4)},
-  bearSweep:{value:new T.Vector2()}
+  bearSweep:{value:new T.Vector2()},
+  surfaceTime:{value:0},microSample:{value:null}
 };
 export function setBearLight(mode=4,time=0){
   if(!Number.isInteger(mode)||!environments[mode])mode=4;
   if(!Number.isFinite(time))time=0;
+  bearLightUniforms.surfaceTime.value=time;
   const [r,g,b]=environments[mode];
   bearLightUniforms.bearKey.value.set(r,g,b,mode);
   bearLightUniforms.bearSweep.value.set(.057*Math.sin(time*.77)+.029*Math.sin(time*.33),.065*Math.sin(time*.61));
@@ -26,13 +29,23 @@ const vertexShader=`
   attribute vec3 tint;
   varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
-  varying float gloss,spill;
+  varying float gloss,spill,pile;
+  varying vec2 water;
   uniform vec4 bearKey;
   void main(){
     normalW=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
     point=(modelMatrix*vec4(position,1.)).xyz;
     localPoint=position;
-    dye=tint;gloss=finish;coord=uv;
+    // The finish attribute packs an extra bit for the plush head panels.
+    pile=step(4.,finish);
+    dye=tint;gloss=finish-4.*pile;coord=uv;
+    water=vec2(0.);
+    if(bearKey.w==3.){
+      vec2 gap=abs(point.xz+vec2(0.,4.))-vec2(9.,6.);
+      float bank=max(gap.x,gap.y);
+      water.x=(1.-smoothstep(-.14,.11,bank))*(1.-smoothstep(.55,1.1,point.y));
+      water.y=(1.-smoothstep(.18,3.6,bank))*(1.-smoothstep(.58,2.,point.y));
+    }
     spill=0.;
     if(bearKey.w<2.5){
       // Fold each 22 m salon onto a quadrant. A single vertex calculation
@@ -51,11 +64,13 @@ const vertexShader=`
 const fragmentShader=`
   varying vec3 normalW,point,dye,localPoint;
   varying vec2 coord;
-  varying float gloss,spill;
+  varying float gloss,spill,pile;
+  varying vec2 water;
   uniform vec4 bearKey;
   uniform vec2 bearSweep;
   uniform samplerCube probe;
-  uniform sampler2D decal;
+  uniform sampler2D decal,microSample;
+  uniform float surfaceTime;
   void main(){
     // Each batch moves with its joint. Measure the pixel footprint there
     // before any alpha discard, so close-up grain fades out in the gallery.
@@ -63,16 +78,26 @@ const fragmentShader=`
     float footprint=max(span.x,max(span.y,span.z));
     float detail=1.-smoothstep(.0016,.0046,footprint);
     float cloth=step(0.,gloss)*(1.-smoothstep(.18,.29,gloss));
-    float metal=smoothstep(1.,1.5,gloss);
+    float metal=smoothstep(.98,1.38,gloss);
     float glossiness=min(abs(gloss),1.);
     vec3 base=dye;
     #ifdef DECAL
       vec4 fabric=texture2D(decal,coord);
       base*=fabric.rgb;
     #endif
+    // Joint-space coordinates stop the weave and wet highlights sliding
+    // when an animated arm turns. The two projections have different scales.
+    vec2 sampleUV=vec2(localPoint.x+.57*localPoint.z,localPoint.y-.38*localPoint.z);
+    vec4 material=texture2D(microSample,sampleUV*vec2(1.67,1.42));
+    float nap=material.r-.5,threadRelief=material.g-.5;
+    float closeUp=1.-smoothstep(.003,.012,footprint);
+    float bead=water.x*closeUp*material.a;
+    float velvet=pile*(1.-.63*water.x);
+    float fleck=(material.b-.5)*bead;
     vec3 N=normalize(normalW)*(gl_FrontFacing?1.:-1.);
     vec3 V=isOrthographic?normalize(vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z)):normalize(cameraPosition-point);
-    vec3 R=reflect(-V,N),L=normalize(vec3(-.59,.85,.56)+.48*V);
+    vec3 bent=normalize(N+vec3(-.113,.149,.026)*fleck);
+    vec3 R=reflect(-V,bent),L=normalize(vec3(-.59,.85,.56)+.48*V);
     float nv=clamp(dot(N,V),0.,1.),nl=dot(N,L);
     float rim=pow(1.-nv,3.);
     // A twill crossing, satin tool marks or the much finer grain of
@@ -102,6 +127,8 @@ const fragmentShader=`
         base*=1.+.043*grain;
       }
     }
+    float wool=velvet*nap+.7*cloth*threadRelief;
+    base*=1.+.52*wool-.13*water.x-.2*bead;
     vec3 bounce=vec3(.29,.31,.37)*smoothstep(-.3,.82,R.y);
     #ifdef PROBE
       // Small curved fittings span many probe texels within one pixel.
@@ -117,7 +144,10 @@ const fragmentShader=`
     float light=.50+.21*smoothstep(-.22,.34,nl)+.28*max(0.,nl)+.10*N.y;
     vec3 shade=mix(vec3(.86,.78,1.02),vec3(1.03,.99,.97),smoothstep(-.45,.42,nl));
     vec3 col=base*shade*light;
-    float highlight=pow(max(0.,dot(N,normalize(L+V))),mix(48.,155.,glossiness));
+    float highlight=pow(max(0.,dot(bent,normalize(L+V))),mix(48.,155.,glossiness));
+    float sheen=(.02+.26*rim)*(.42+.58*max(nl,0.));
+    col+=velvet*(.63+nap)*sheen*(.3+base*1.4);
+    col+=cloth*(.7+threadRelief)*sheen*vec3(.67,.74,.89);
     float soft=pow(max(0.,dot(R,normalize(vec3(.89,.49,.04)))),29.);
     float strip=exp(-abs(R.x+.61)*42.)*smoothstep(.07,.38,R.y);
     // Warm key and cool softbox. Polished pieces pick up a narrow white
@@ -132,9 +162,32 @@ const fragmentShader=`
     col+=rim*vec3(.07,.085,.115);
     col=mix(col,col*.52+base*(.24+.9*bounce+.40*smoothstep(.05,.21,R.y))
       +(.26*strip+.33*panel+.24*highlight)*(1.+.29*grain),metal);
+    // The shoulders and edges of the metal fittings catch a narrow warm
+    // light. A broader cool ribbon tracks the glazing and lower horizon.
+    float streak=1.-smoothstep(.012,.077,abs(R.y-.17+.135*R.x-bearSweep.y));
+    float shoulder=1.-smoothstep(.015,.28,abs(R.x+.63+.17*R.z-bearSweep.x));
+    float frost=(.14+.66*rim)*(.65*soft+.47*panel+.35*shoulder);
+    float plating=smoothstep(.95,1.17,gloss);
+    col+=plating*(vec3(.85,.70,.48)*(.22*streak+.27*shoulder)+.32*bounce)*(.34+base);
+    col+=glossiness*(.19+.44*polished)*frost*vec3(.81,.9,1.);
     col*=bearKey.rgb;
     col+=spill*vec3(1.,.85,.64)*(.26*base+.013+rim*.087+glossiness*.16*panel);
-    if(bearKey.w==3.)col+=vec3(.02,.097,.14)*(.83*rim+.28*max(-N.y,0.));
+    if(bearKey.w==3.){
+      col+=vec3(.035,.146,.204)*(.91*rim+.33*max(-N.y,0.));
+      if(water.y>.001){
+        // Irradiance from the pool sweeps across low and downward-facing
+        // surfaces in world space. Drops stay attached in joint space.
+        vec3 p=point*vec3(17.,21.,15.);
+        vec3 phase=p+p.yzx*.41+surfaceTime*vec3(2.1,-1.72,1.54);
+        float line=dot(sin(phase),vec3(.57,.39,.47));
+        float net=1.-smoothstep(.04,.31,abs(line));
+        float caustic=water.y*(.26+.74*max(0.,-N.y))*(.27+net);
+        col+=vec3(.038,.34,.43)*caustic*(.47+base);
+        float drop=bead*smoothstep(.09,.37,material.b-.5+.04*R.y);
+        col+=water.x*(.44*bounce+.93*highlight+.24*panel)*(.16+rim)*vec3(.76,.97,1.);
+        col+=vec3(.58,.9,1.)*(.81*drop+.13*bead*rim);
+      }
+    }
     if(gloss>2.){
       // A twin studio reflection over the deep star inserts. Local UVs
       // keep the stripe on the optical surface as the camera moves.
@@ -142,9 +195,15 @@ const fragmentShader=`
       float flares=1.-smoothstep(.073,.089,abs(d));
       flares+=.86*(1.-smoothstep(.020,.031,abs(d-.145)));
       float band=1.-smoothstep(.018,.084,abs(coord.y-.63-bearSweep.y+.08*R.y));
-      vec3 lens=base*(.66+.48*coord.y)+bounce*(.17+.15*spill)+.10*rim;
+      vec3 lens=base*(.58+.56*coord.y)+bounce*(.25+.19*spill+.17*rim)+.095*rim;
+      float curve=1.-smoothstep(.09,.42,dot(coord-.5,coord-.5));
+      lens+=vec3(.21,.32,.47)*(.22*shoulder+.39*streak+.18*(1.-curve));
+      if(bearKey.w==3.){
+        float glow=1.-smoothstep(.012,.18,abs(R.y+.13-.28*R.x));
+        lens+=vec3(.014,.22,.28)*(.25+glow+.49*water.y);
+      }
       lens+=vec3(.055,.078,.1)*band*(.48+spill);
-      col=mix(lens*bearKey.rgb,vec3(1.,.99,.95),min(1.,flares));
+      col=mix(lens*bearKey.rgb,vec3(1.,.99,.95),min(.94,flares));
     }
     col*=.22+.78*smoothstep(.025,.18,nv);
     gl_FragColor=vec4(col,1.);
@@ -152,6 +211,7 @@ const fragmentShader=`
   }`;
 
 export function collectionKit(probe,shell){
+  bearLightUniforms.microSample.value??=clothAndWater();
   const groups=new Map();
   function surface(map){
     const mat=new T.ShaderMaterial({
