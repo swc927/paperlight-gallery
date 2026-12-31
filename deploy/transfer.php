@@ -34,17 +34,82 @@ function eventRequest(string $raw, bool $browser, string $account, string $direc
         return ['tx' => transferHash($body['transactionHash'])];
     }
 
-    // Alchemy NFT Activity subscription, with signing key outside public_html.
+    // The only other signed format is a bounded continuation constructed
+    // below by this server. It cannot set ownership, an address or a URL.
+    if (is_array($body) && array_keys($body) === ['settleUntil', 'attempt'] &&
+        is_int($body['attempt']) && $body['attempt'] > 0 && $body['attempt'] <= 28 && is_int($body['settleUntil']) &&
+        $body['settleUntil'] >= time() && $body['settleUntil'] <= time() + 2100)
+        return $body;
+
+    // Accept both the batch format and the dashboard's single log. The
+    // receipt is re-read on Ethereum mainnet in either case.
     // Coalesce a batch into one authoritative catch-up for the entire account.
     $event = $body['event'] ?? null;
-    if (($body['type'] ?? '') !== 'NFT_ACTIVITY' || ($event['network'] ?? '') !== 'ETH_MAINNET' ||
-        !is_array($event['activity'] ?? null)) throw new InvalidArgumentException();
-    foreach ($event['activity'] as $item) {
-        if (strtolower($item['contractAddress'] ?? '') === CONTRACT &&
-            (strtolower($item['fromAddress'] ?? '') === $account || strtolower($item['toAddress'] ?? '') === $account))
-            return ['tx' => transferHash($item['hash'] ?? null)];
+    if (($body['type'] ?? '') !== 'NFT_ACTIVITY' || !is_array($event) ||
+        (array_key_exists('network', $event) && $event['network'] !== 'ETH_MAINNET'))
+        throw new InvalidArgumentException();
+    $batch = array_key_exists('activity', $event);
+    if ($batch && (!isset($event['network']) || !is_array($event['activity'])))
+        throw new InvalidArgumentException();
+    if (!$batch && !is_array($event['log'] ?? null)) throw new InvalidArgumentException();
+    foreach ($batch ? $event['activity'] : [$event] as $item) {
+        $log = $item['log'] ?? [];
+        if (($log['removed'] ?? false) !== false) continue;
+        if (strtolower($item['contractAddress'] ?? $log['address'] ?? '') !== CONTRACT ||
+            strtolower($log['address'] ?? CONTRACT) !== CONTRACT) continue;
+        if (strtolower($item['fromAddress'] ?? '') === $account || strtolower($item['toAddress'] ?? '') === $account)
+            return ['tx' => transferHash($item['hash'] ?? $log['transactionHash'] ?? null)];
     }
     return [];
+}
+
+// Provider retries may stop before Ethereum finalizes. A signed transfer
+// starts a finite chain of confirmations. Nothing runs between transfers.
+// Release the inventory lock and HTTP response before waiting, and use only
+// our fixed HTTPS receiver (no redirects, caller-supplied host or secrets).
+function finishAfterResponse(): void {
+    ignore_user_abort(true);
+    if (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    else {
+        while (ob_get_level() > 0) if (!ob_end_flush()) break;
+        flush();
+    }
+}
+
+function confirmLater(string $directory, int $until, int $attempt): void {
+    $body = json_encode(['settleUntil' => $until, 'attempt' => $attempt], JSON_THROW_ON_ERROR);
+    $key = trim((string)file_get_contents($directory . '/hook-key', false, null, 0, 512));
+    if (strlen($key) < 16) return;
+    $headers = ['Content-Type: application/json', 'X-Alchemy-Signature: ' . hash_hmac('sha256', $body, $key)];
+    foreach ([75, 12, 25] as $delay) {
+        if (time() + $delay > $until) return;
+        sleep($delay);
+        $ch = curl_init('https://phantabear.com/transfer.php');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 20,
+        ]);
+        if (curl_exec($ch) !== false && curl_getinfo($ch, CURLINFO_RESPONSE_CODE) === 200) return;
+    }
+}
+
+function followUp(array $request, array &$state, array $snapshot, int $now): int {
+    if (empty($state['pending']) && !in_array(null, array_column($snapshot['arrivals'] ?? [], 'sha256'), true)) {
+        unset($state['settleUntil'], $state['attempt']);
+        return 0;
+    }
+    if (isset($request['tx'])) {
+        // Duplicate or overlapping signed events share one pending job.
+        if (($state['settleUntil'] ?? 0) > $now + 1100 && ($state['stepAt'] ?? 0) > $now - 150) return 0;
+        $state['attempt'] = 0;
+        $state['settleUntil'] = $now + 2100;
+    }
+    if (($state['settleUntil'] ?? 0) <= $now + 75 || $state['attempt'] >= 28) return 0;
+    $state['attempt']++;
+    $state['stepAt'] = $now;
+    return $state['settleUntil'];
 }
 
 function eventHeights(int $after): array {
@@ -161,17 +226,26 @@ try {
         if (++$state['calls'] > 24) eventReply(429);
         privateSave($directory, 'events.json', json_encode($state, JSON_THROW_ON_ERROR));
     }
+    if (isset($request['settleUntil']) && (($state['settleUntil'] ?? 0) !== $request['settleUntil'] ||
+        ($state['attempt'] ?? 0) !== $request['attempt']))
+        eventReply(200);
     $result = reconcileEvents($account, $request, $snapshot, $state);
     if (isset($request['visit'])) $state['visit'] = $now;
-    else {
+    elseif (isset($request['tx'])) {
         $state['lastTx'] = $request['tx'];
         $state['lastAt'] = $now;
     }
+    $again = $browser ? 0 : followUp($request, $state, readCache(), $now);
     privateSave($directory, 'events.json', json_encode($state, JSON_THROW_ON_ERROR));
-    // Request redelivery while a provider event is still awaiting finality.
-    if (!$browser && $result['pending']) eventReply(503);
-    eventReply(200, $result);
+    if (!$again) eventReply(200, $result);
+    flock($lock, LOCK_UN);
+    header('Content-Length: 2');
+    header('Connection: close');
+    echo '{}';
+    finishAfterResponse();
+    confirmLater($directory, $again, $state['attempt']);
 } catch (Throwable $error) {
+    if (headers_sent()) exit;
     // Never return upstream responses, addresses, filesystem paths or keys.
     eventReply(503);
 }

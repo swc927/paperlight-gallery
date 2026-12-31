@@ -74,18 +74,59 @@ STUB);
     checkEvent(eventRequest(json_encode(['transactionHash'=>$hash]),true,$account,$dir)===$notice);
     $key=bin2hex(random_bytes(24));
     file_put_contents($dir.'/hook-key',$key);
-    $payload=['type'=>'NFT_ACTIVITY','event'=>['network'=>'ETH_MAINNET','activity'=>[
-        ['contractAddress'=>CONTRACT,'toAddress'=>$account,'hash'=>$hash]]]];
-    foreach(['toAddress','fromAddress'] as $direction){
-        $payload['event']['activity'][0]=['contractAddress'=>CONTRACT,$direction=>$account,'hash'=>$hash];
-        $raw=json_encode($payload);
+    $webhook=static function(array $event,string $owner,string $suffix='') use ($key,$dir){
+        $raw=json_encode(['type'=>'NFT_ACTIVITY','event'=>$event],JSON_THROW_ON_ERROR);
         $_SERVER['HTTP_X_ALCHEMY_SIGNATURE']=hash_hmac('sha256',$raw,$key);
-        checkEvent(eventRequest($raw,false,$account,$dir)===$notice);
-        checkEvent(eventRequest($raw,false,'0x'.str_repeat('4',40),$dir)===[]);
-        try {eventRequest($raw.' ',false,$account,$dir);checkEvent(false);}
+        return eventRequest($raw.$suffix,false,$owner,$dir);
+    };
+    $reject=static function(array $event,string $suffix='') use ($webhook,$account){
+        try {$webhook($event,$account,$suffix);checkEvent(false);}
         catch (InvalidArgumentException $expected) {}
+    };
+    $other='0x'.str_repeat('3',40);
+    $stranger='0x'.str_repeat('4',40);
+    foreach ([[$account,$other],[$other,$account]] as [$from,$to]) {
+        $parties=['fromAddress'=>$from,'toAddress'=>$to];
+        $batch=['network'=>'ETH_MAINNET','activity'=>[$parties+['contractAddress'=>CONTRACT,'hash'=>$hash]]];
+        $single=$parties+['log'=>['address'=>CONTRACT,'transactionHash'=>$hash,'removed'=>false]];
+        foreach ([$batch,$single] as $event) {
+            checkEvent($webhook($event,$account)===$notice);
+            checkEvent($webhook($event,$stranger)===[]);
+            $reject($event,' ');
+            $reject(['network'=>'ETH_SEPOLIA']+$event);
+        }
+        $reject(['activity'=>$batch['activity']]);
+        checkEvent($webhook($single+['network'=>'ETH_MAINNET'],$account)===$notice);
+        $batch['activity'][0]['contractAddress']=$stranger;
+        checkEvent($webhook($batch,$account)===[]);
+        $single['log']['address']=$stranger;
+        checkEvent($webhook($single,$account)===[]);
+        $single['log']['address']=CONTRACT;
+        $single['log']['removed']=true;
+        checkEvent($webhook($single,$account)===[]);
+        $batch['activity'][0]=$single+['contractAddress'=>CONTRACT,'hash'=>$hash];
+        checkEvent($webhook($batch,$account)===[]);
     }
-    echo "PASS receipt, finality, duplicate, missed sale and purchase, long gap, photo retry and webhook authentication\n";
+    // No visit is needed. Even after provider retries end the receiver
+    // has its own authenticated, bounded continuation until finality.
+    $queue=['pending'=>12000];$now=time();
+    $limit=followUp($notice,$queue,[],$now);
+    checkEvent($limit===$now+2100 && $queue['attempt']===1);
+    checkEvent(followUp($notice,$queue,[],$now+4)===0);
+    $step=['settleUntil'=>$limit,'attempt'=>1];
+    $raw=json_encode($step);
+    $_SERVER['HTTP_X_ALCHEMY_SIGNATURE']=hash_hmac('sha256',$raw,$key);
+    checkEvent(eventRequest($raw,false,$account,$dir)===$step);
+    try {eventRequest($raw,true,$account,$dir);checkEvent(false);}
+    catch (InvalidArgumentException $expected) {}
+    checkEvent(followUp($step,$queue,[],$now+75)===$limit && $queue['attempt']===2);
+    checkEvent(followUp($step,$queue,[],$limit-42)===0);
+    $queue['pending']=0;
+    checkEvent(followUp($step,$queue,[],$now+150)===0 && !isset($queue['settleUntil']));
+    checkEvent(followUp($notice,$queue,['arrivals'=>[['sha256'=>null]]],$now)===$limit);
+    checkEvent(followUp($step,$queue,['arrivals'=>[['sha256'=>'ready']]],$now+75)===0);
+    echo "PASS authenticated background finality, asset retry, duplicate and expiry\n";
+    echo "PASS receipt, finality, duplicate, missed sale and purchase, long gap, photo retry and both NFT_ACTIVITY formats\n";
 } finally {
     foreach (glob($dir.'/*') as $path) unlink($path);
     rmdir($dir);
