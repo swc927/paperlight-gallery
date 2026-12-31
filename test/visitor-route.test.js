@@ -160,7 +160,7 @@ test('A full house walks staggered routes, studies the entire exhibition and lea
     });
   }
   assert.ok(moving>=4);
-  assert.ok(eyes.every(n=>n>680&&n<1520));
+  assert.ok(eyes.every(n=>n>1100&&n<1710));
   assert.deepEqual(stops,new Set([...frames.keys(),'wall']));
   const before=actors.map(a=>structuredClone(a.root));
   [actors[0].root,actors[4].root]=[actors[4].root,actors[0].root];

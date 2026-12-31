@@ -1,0 +1,30 @@
+#gLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#gLabels span,#gNotice{position:absolute;left:0;top:0;background:#261723e8;border:1px solid #f6c5738a;color:#ffebc1;font:800 12px Nunito,sans-serif;border-radius:22px;padding:4px 10px;white-space:nowrap}
+#gNotice{z-index:3;left:50%;top:18%;transform:translateX(-50%);white-space:normal;text-align:center;pointer-events:none}
+#gCamera{position:absolute;right:var(--space);bottom:var(--bottom);pointer-events:auto}
+#overlay.vvip:has(.gCurtain:not([hidden])) #roomChat{display:none}
+#overlay.vvip #roomChat{--chat-foot:var(--bottom)}
+#gCard .gRank{color:#ffdfa0;font-size:14px}
+#gCard .gRank b{display:inline-block;color:#fff5d5}
+#gCard #gBook{background:#783947;border-color:#ffd6939e;width:100%}
+#gCard .propPanel{padding:0;border:0;border-radius:0;background:none;box-shadow:none;width:100%;max-height:none}
+#gCard .propPanel img{margin:0;width:62px;height:62px}
+#gCard .propPanel button{white-space:normal}
+#gCard .propPanel select{max-width:65%}
+.gSalon #gProps{padding:0 17px}
+.gSalon #joinRadio{pointer-events:auto}
+@media(max-width:560px){
+  .gSalon .gTop{gap:5px}
+  .gSalon .gTop button,.gSalon #gProps{padding-inline:9px;font-size:12px;min-height:42px}
+  .gSalon .gTop #gApply svg{display:none}
+  .gSalon #gCamera,#overlay.vvip #chatToggle{font-size:12px;min-height:40px;padding-inline:10px}
+  .gSalon .gBottom{padding-bottom:49px}
+  .gSalon #gStick{bottom:calc(var(--bottom) + 144px);left:12px;width:70px;height:70px}
+  .gSalon #gHint{font-size:12px}
+  #gLabels span{font-size:10.5px;padding:3px 6px}
+}
+@media(max-height:460px){
+  .gSalon #gStick{width:62px;height:62px;bottom:calc(var(--bottom) + 54px)}
+  .gSalon #gHint{display:none}
+  .gSalon .gBottom{padding-bottom:0}
+}

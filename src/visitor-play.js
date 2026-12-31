@@ -129,7 +129,7 @@ export function visitorPlay({bears,invites,tune,shared=false}){
           }else end=true;
         }
       }
-      if(end){release(pair);pair=null;next=clock+1.55}
+      if(end){release(pair);pair=null;next=clock+10+round%4}
     }
     const open=canInvite&&invites.mode==='lively'&&!moving;
     if(!friend&&open&&idle>1.55&&clock>=hello&&!(first&&roof&&pair)){

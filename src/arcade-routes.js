@@ -33,7 +33,7 @@ function tour(room,frames,perRoom,count){
     return {route,seed,offset:phase*route.length+room.i*.763+.11*Math.sin(seed*2.16),
       before:{},goal:{},visit:{}};
   });
-  return {room,people,nearby:[],period:9.35+.23*(room.i*4%7)};
+  return {room,people,nearby:[],period:18.5+.48*(room.i*4%7)};
 }
 
 // Smooth acceleration and braking, with a steady pace in the middle.
@@ -49,7 +49,7 @@ function stride(t,length){
 
 function aim(s,group,time){
   const {room,period}=group,{route,seed,goal}=s;
-  const leg=time/period+s.offset+.06*Math.sin(time*.175+seed);
+  const leg=time/period+s.offset+.028*Math.sin(time*.175+seed);
   const j=Math.floor(leg)%route.length,a=route[j],b=route[(j+1)%route.length];
   const t=(leg%1)*period-.66,u=stride(t,a.duration);
   const theta=a.angle+u*a.arc,r=a.radius+u*a.dr+a.bow*Math.sin(Math.PI*u);

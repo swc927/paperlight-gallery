@@ -19,7 +19,7 @@ test('Eight readers per salon walk continuous loops, stopping to face all 90 rea
   assert.equal(routes.count,72);
   const before=guests.map(g=>({...g.root.position})),seen=guests.map(()=>new Set());
   const looking=guests.map(()=>0),walking=salons.map(()=>0);
-  const ticks=2400;
+  const ticks=4800;
   for(let n=0;n<ticks;n++){
     routes.step(.05,actors,0);
     for(const [i,g] of guests.entries()){
@@ -45,8 +45,8 @@ test('Eight readers per salon walk continuous loops, stopping to face all 90 rea
   }
   assert.ok(seen.every(stops=>stops.size===10));
   assert.deepEqual(new Set(seen.flatMap(s=>[...s])),new Set(placements.map(frame=>frame.i)));
-  assert.ok(looking.every(t=>t>ticks*.3&&t<ticks*.72));
-  assert.ok(walking.every(t=>t>ticks*2&&t<ticks*6));
+  assert.ok(looking.every(t=>t>ticks*.58&&t<ticks*.9));
+  assert.ok(walking.every(t=>t>ticks*1&&t<ticks*4));
 });
 
 test('Readers follow the actual lightboxes after sales and purchases',()=>{
@@ -56,7 +56,7 @@ test('Readers follow the actual lightboxes after sales and purchases',()=>{
     const rooms=salons.flatMap(room=>Array(room.readers).fill(room.i));
     assert.equal(routes.count,rooms.length);
     const seen=guests.map(()=>new Set()),before=guests.map(g=>({...g.root.position}));
-    for(let n=0;n<1560;n++){
+    for(let n=0;n<3120;n++){
       routes.step(.1,actors,0);
       for(const [i,g] of guests.entries()){
         const {frame,phase}=g.visit,p=g.root.position;

@@ -53,7 +53,7 @@ final class FakeChain {
         $tx = $this->payments[$hash] ?? null;
         if (!$tx) return ['status' => 'pending'];
         if ($tx['status'] === 'offline') throw new RuntimeException('Simulated provider outage');
-        foreach (['id', 'number', 'payer', 'recipient', 'data'] as $key) {
+        foreach (['id', 'number', 'payer', 'recipient', 'data', 'value', 'slot'] as $key) {
             if ($row[$key] !== $tx[$key]) return ['status' => 'invalid'];
         }
         return ['status' => $tx['status']];
@@ -83,27 +83,27 @@ try {
     $a = new Salon($dir, $chain, $recipient, $clock);
     $b = new Salon($dir, $chain, $recipient, $clock);
     $jpeg = "fixture\0jpeg";
-    rejects('Invalid token', fn() => $a->prepare('0258', $owner, $jpeg));
-    rejects('Wrong owner', fn() => $a->prepare('258', $buyer, $jpeg));
+    rejects('Invalid token', fn() => $a->prepare('0258', $owner, $jpeg, 2));
+    rejects('Wrong owner', fn() => $a->prepare('258', $buyer, $jpeg, 2));
     $chain->owner = $recipient;
-    rejects('Self payment', fn() => $a->prepare('258', $recipient, $jpeg));
+    rejects('Self payment', fn() => $a->prepare('258', $recipient, $jpeg, 2));
     $chain->owner = $owner;
     $chain->plain = false;
-    rejects('Recipient with code', fn() => $a->prepare('258', $owner, $jpeg), RuntimeException::class);
+    rejects('Recipient with code', fn() => $a->prepare('258', $owner, $jpeg, 2), RuntimeException::class);
     $chain->plain = true;
     $digest = hash('sha256','synthetic original');
     check(GuestArt::supplied(['258'=>$digest],$a,'258',$digest), 'Trusted archive match');
     check(!GuestArt::supplied(['259'=>$digest],$a,'258',$digest), 'Wrong token');
     check(!GuestArt::supplied(['258'=>$digest],$a,'258',hash('sha256','other')), 'Changed source');
     rejects('Cannot reuse an unapproved hash', fn()=>GuestArt::reuse([],$a,'258',$digest));
-    $order = $a->prepare('258', $owner, $jpeg, $digest);
+    $order = $a->prepare('258', $owner, $jpeg, 2, $digest);
     check(!GuestArt::supplied([],$a,'258',$digest), 'No reuse before finality');
-    rejects('Cannot silently replace prepared artwork', fn()=>$b->prepare('258',$owner,'invalid',hash('sha256','other')));
+    rejects('Cannot silently replace prepared artwork', fn()=>$b->prepare('258',$owner,'invalid',2,hash('sha256','other')));
     $id = $order['id'];
     check($order['chainId'] === '0x1' && $order['value'] === '0x' . dechex(10 ** 16)
         && $order['recipient'] === $recipient && $order['payer'] === $owner
         && $order['data'] === '0x' . bin2hex("PhantaBear #258 VVIP $id"), 'Mainnet order terms');
-    check($b->prepare('258', $owner, $jpeg) === $order, 'Second tab reuses the same order');
+    check($b->prepare('258', $owner, $jpeg, 2) === $order, 'Second tab reuses the same order');
     check($a->feed()['entries'] === [] && $a->image($id) === '', 'Unpaid art is hidden');
     $chain->owner = $buyer;
     rejects('Stale owner before payment', fn() => $b->preflight($id));
@@ -132,13 +132,14 @@ try {
     check(array_column($a->feed()['entries'], 'id') === [$id], 'Maintenance activates without browser polling');
     $receipt = $a->verify($id, $first);
     $end = strtotime('2028-02-29 18:02:00 UTC');
-    check($receipt === ['status'=>'active', 'number'=>'258', 'starts'=>$now, 'expires'=>$end], 'Full month at activation');
-    check($a->feed()['entries'] === [['id'=>$id, 'number'=>'258', 'starts'=>$now, 'expires'=>$end]]
+    check($receipt === ['status'=>'active', 'number'=>'258', 'starts'=>$now, 'expires'=>$end,
+        'slot'=>2, 'ahead'=>0, 'days'=>0, 'now'=>$now], 'Full month at activation');
+    check($a->feed()['entries'] === [['id'=>$id, 'number'=>'258', 'starts'=>$now, 'expires'=>$end, 'slot'=>2]]
         && $b->image($id) === $jpeg, 'Public feed and binary print, no wallet data');
     check($b->verify($id, $first) === $receipt && $b->verify('', $first) === $receipt, 'Idempotent recovery');
     check($b->verify($id, $foreign)['status'] === 'invalid', 'Paid order rejects different hash');
     rejects('Stale tab after payment', fn() => $b->preflight($id));
-    rejects('Duplicate active bear', fn() => $b->prepare('258', $owner, $jpeg));
+    rejects('Duplicate active bear', fn() => $b->prepare('258', $owner, $jpeg, 2));
     echo "PASS pending maintenance, finality, idempotent recovery and stale tab\n";
 
     $now = $end - 1;
@@ -150,10 +151,10 @@ try {
     check(GuestArt::supplied([],$b,'258',$digest), 'Re-exhibit a supplied print after expiry');
     check(!GuestArt::supplied([],$b,'259',$digest), 'No cross-token reuse');
     echo "PASS exact archived and previously exhibited artwork lookup after print removal\n";
-    $next = $a->prepare('258', $owner, $jpeg);
+    $next = $a->prepare('258', $owner, $jpeg, 2);
     check($next['id'] !== $id && $a->verify($next['id'], $first)['status'] === 'invalid', 'No replay on renewal');
     $chain->owner = $buyer;
-    $newOwner = $b->prepare('258', $buyer, $jpeg);
+    $newOwner = $b->prepare('258', $buyer, $jpeg, 2);
     $second = $chain->payment($next, 'offline');
     $third = $chain->payment($newOwner);
     rejects('Provider outage', fn() => $a->verify($next['id'], $second), RuntimeException::class);
@@ -176,8 +177,8 @@ try {
     echo "PASS expiry, replay rejection, provider recovery and two non-overlapping paid months\n";
 
     $now = $queued['expires'];
-    $right = $a->prepare('101', $buyer, $jpeg);
-    $wrong = $b->prepare('102', $buyer, $jpeg);
+    $right = $a->prepare('101', $buyer, $jpeg, 2);
+    $wrong = $b->prepare('102', $buyer, $jpeg, 2);
     $key = $right['id'];
     $prompt = $a->reserve($key);
     check($prompt === $right + ['nonce'=>$prompt['nonce']] && preg_match('/^[a-f0-9]{32}$/D', $prompt['nonce']),
@@ -210,9 +211,100 @@ try {
     $a->maintain(2);
     check($chain->calls === $calls + 2 && array_column($b->feed()['entries'], 'id') === [$key],
         'Both jobs run independently and only the matching order activates');
-    check($b->preflight($wrong['id']) === $wrong && $b->image($wrong['id']) === '',
+    check($b->preflight($wrong['id'])['id'] === $wrong['id']
+        && $b->preflight($wrong['id'])['nextStart'] === monthEnd($now) && $b->image($wrong['id']) === '',
         'Mismatched job clears without granting display or blocking the unpaid order');
     echo "PASS shared pending hash isolation and automatic settlement\n";
+
+    $now = monthEnd($now);
+    $slots = $a->feed()['slots'];
+    check(array_column($slots,'slot') === range(0,5) && array_column($slots,'value') ===
+        array_map(fn($factor) => '0x'.dechex($factor*10**16),[10,5,1,1,1,5]), 'Room prices in integer wei');
+    foreach ($slots as $slot) {
+        check($slot['ahead'] === 0 && $slot['queued'] === 0 && $slot['days'] === 0 && $slot['nextStart'] === $now,
+            'No unpaid or expired order can occupy a frame');
+    }
+    rejects('Unknown frame', fn()=> $a->prepare('201',$buyer,$jpeg,6));
+    $centre = $a->prepare('201',$buyer,$jpeg,0,$digest);
+    $flank = $b->prepare('201',$buyer,$jpeg,1,$digest);
+    $later = $a->prepare('202',$buyer,$jpeg,0,$digest);
+    $last = $b->prepare('203',$buyer,$jpeg,0,$digest);
+    $otherFrame = $b->prepare('204',$buyer,$jpeg,1,$digest,172);
+    check($centre['id'] !== $flank['id'] && $centre['data'] !== $flank['data']
+        && $centre['value'] === $slots[0]['value'] && $flank['value'] === $slots[1]['value'],
+        'A different price has a different immutable reference');
+    rejects('Cannot substitute artwork on a second frame',
+        fn()=> $b->prepare('201',$buyer,'different',5,hash('sha256','different')));
+    $prompt = $a->reserve($centre['id']);
+    rejects('No second wallet prompt for the same bear in another frame', fn()=> $b->reserve($flank['id']));
+    $hash1 = $chain->payment($centre,'confirming');
+    $a->verify($centre['id'],$hash1);
+    $a->cancel($centre['id'],$prompt['nonce']);
+    rejects('Pending payment protects the same bear in every frame', fn()=> $b->reserve($flank['id']));
+    check($b->feed()['slots'] === $slots, 'A provisional transfer cannot displace a fallback or reserve a place');
+    $chain->payments[$hash1]['status'] = 'verified';
+    $active = $a->verify('',$hash1);
+    rejects('A stale alternative frame cannot double-charge', fn()=> $b->reserve($flank['id']));
+    $fresh = $a->reserve($later['id']);
+    check($fresh['ahead'] === 1 && $fresh['queued'] === 0 && $fresh['nextStart'] === $active['expires']
+        && $fresh['value'] === $later['value'] && $fresh['slot'] === 0, 'Preflight rereads the queue at the same price');
+    $hash2 = $chain->payment($later);
+    $hash3 = $chain->payment($last);
+    $activeFlank = $a->verify('', $chain->payment($otherFrame));
+    check(array_column($a->feed()['entries'],'rarity') === [172], 'Publish only the confirmed rank');
+    $second = $b->verify('',$hash2);
+    $third = $a->verify('',$hash3);
+    check($activeFlank['starts'] === $now && $activeFlank['slot'] === 1 && $active['slot'] === 0
+        && $active['status'] === 'active', 'Different frames may start simultaneously');
+    check($second['starts'] === $active['expires'] && $third['starts'] === $second['expires']
+        && $second['ahead'] === 1 && $third['ahead'] === 2 && $third['status'] === 'scheduled'
+        && $third['days'] === (int)ceil(($third['starts']-$now)/86400), 'Paid months queue by slot with wait and position');
+    $feed = $b->feed();
+    $quote = $feed['slots'][0];
+    check($quote['ahead'] === 3 && $quote['queued'] === 2 && $quote['nextStart'] === $third['expires']
+        && $quote['days'] === (int)ceil(($third['expires']-$now)/86400), 'Anonymous queue for a potential buyer');
+    check(array_keys($quote) === ['slot','value','ahead','queued','nextStart','days']
+        && count($feed['entries']) === 2 && $a->image($later['id']) === ''
+        && !str_contains(json_encode($feed), $later['id']) && !str_contains(json_encode($feed),$buyer)
+        && !str_contains(json_encode($feed),$hash3), 'Private identifiers stay out of the queue');
+    rejects('Cannot sell a second place to a queued bear', fn()=> $b->prepare('203',$buyer,$jpeg,4));
+    $now = $active['expires']-1;
+    check($a->verify('',$hash2)['days'] === 1 && $a->image($later['id']) === '', 'Round a last partial day up');
+    ++$now;
+    $a->maintain();
+    check($a->image($later['id']) === $jpeg && $b->image($centre['id']) === ''
+        && $b->verify('',$hash3)['ahead'] === 1 && $a->verify('',$hash2)['days'] === 0
+        && $a->feed()['slots'][0]['queued'] === 1, 'Exact rollover moves the queue without a browser or another charge');
+    $now = $third['expires'];
+    check(!$a->feed()['entries'] && $a->feed()['slots'][0]['nextStart'] === $now,
+        'After the final paid turn the frame is immediately free');
+    echo "PASS six ordered price tiers, immutable quotes, shared prompt protection, paid queue, privacy and rollover\n";
+
+    // Reopen a prior SQLite file with both active and unverified pre-tier orders.
+    $db = new \PDO('sqlite:'.$dir.'/room.sqlite');
+    $old = [];
+    for ($i=0; $i<3; ++$i) {
+        $order = $a->prepare((string)(350+$i),$buyer,$jpeg,2,$digest);
+        $legacyHash = $chain->payment($order);
+        $old[] = [$order,$legacyHash];
+        $db->prepare('DELETE FROM frame_orders WHERE id=?')->execute([$order['id']]);
+        if ($i<2) {
+            $db->prepare('UPDATE orders SET starts=?,expires=?,hash=? WHERE id=?')
+               ->execute([$now,monthEnd($now),$legacyHash,$order['id']]);
+        }
+    }
+    $db = null;
+    $c = new Salon($dir,$chain,$recipient,$clock);
+    $assigned = $c->feed()['entries'];
+    check(count($assigned) === 2 && count(array_unique(array_column($assigned,'slot'))) === 2
+        && array_column($assigned,'starts') === [$now,$now], 'Pre-tier displays retain dates in distinct frames');
+    $d = new Salon($dir,$chain,$recipient,$clock);
+    check($d->feed() === $c->feed(), 'Running the upgrade twice is harmless');
+    $oldPending = $d->verify('',$old[2][1]);
+    check($oldPending['slot'] === 2 && $oldPending['starts'] === monthEnd($now)
+        && $d->verify('',$old[0][1])['status'] === 'active', 'Old receipts and pending side-price transfers still work');
+    unset($c,$d);
+    echo "PASS legacy active and in-flight orders survive an idempotent upgrade\n";
 } finally {
     unset($a, $b);
     foreach (glob($dir . '/room.sqlite*') as $path) unlink($path);

@@ -162,7 +162,7 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
         people[k].actor=actor;
         people[k].before.x=p.x;people[k].before.z=p.z;
       }
-      const period=full?8.25+((k*7)%11)*.273:15;
+      const period=full?17.5+((k*7)%11)*.45:15;
       const route=paths[k],leg=Math.max(0,Math.floor((time-delays[k])/period));
       const from=route[leg%route.length],to=route[(leg+1)%route.length];
       const age=time-delays[k]-period*leg,t=age-pivot+overlap;

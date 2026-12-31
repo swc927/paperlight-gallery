@@ -162,7 +162,7 @@ function signMap(i,returnDoor=false){
     for(const x of [32,w-32])for(const y of [32,h-32])star(c,x,y,12,t.metal);
     c.shadowColor=t.accent;c.shadowBlur=4;
     if(returnDoor){
-      label(c,'P A P E R L I G H T',w/2,53,'700 29px Nunito, sans-serif',t.metal,752);
+      label(c,'P H A N T A B E A R',w/2,53,'700 29px Nunito, sans-serif',t.metal,752);
       label(c,'Return to lobby',w/2,121,'84px Display, Georgia',t.light,820);
     }else{
       label(c,number(i),144,106,'112px Display, Georgia',t.metal,185);

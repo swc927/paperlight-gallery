@@ -40,7 +40,7 @@ const printCue=item=>series==='PhantaBear'?`<div id="printCue">
   <button data-cmd="printMute"><svg aria-hidden="true"><use href="#speak"/></svg></button>
   ${marketplace(item)}<small role="status"></small></div>`:'';
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const name=escape(series),owner=escape(label);
+const name=escape(series),owner=escape(__PAGES__?'PhantaBear':label);
 export const printCount=items.length;
 const pages=Math.ceil(printCount/batch);
 const bar=document.getElementById('salonBar');

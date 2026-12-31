@@ -44,9 +44,10 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
   }
   function place(){
     const viewing=overlay.matches('.printView:not([hidden]),.printZoom:not([hidden])');
-    const parent=viewing?overlay:hud;
+    const inside=overlay.matches('.vvip:not([hidden])');
+    const parent=viewing||inside?overlay:hud;
     if(root.parentElement!==parent)parent.append(root);
-    if(!viewing&&hud.hidden)close();
+    if(!inside&&!viewing&&hud.hidden)close();
     const current=viewing?bears[print?.()]:null;
     artButton.hidden=!current;
     if(current)artButton.textContent='Share #'+current.number+' in chat';
@@ -109,7 +110,7 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
   };
   document.addEventListener('keydown',e=>{
     if(!me||e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!panel.hidden||e.key!=='Enter')return;
-    if(!hud.hidden&&e.target===document.body&&canOpen()){e.preventDefault();e.stopPropagation();open()}
+    if((!hud.hidden||overlay.matches('.vvip:not([hidden])'))&&e.target===document.body&&canOpen()){e.preventDefault();e.stopPropagation();open()}
   });
   window.visualViewport?.addEventListener('resize',fit);
   window.visualViewport?.addEventListener('scroll',fit);

@@ -1,4 +1,4 @@
-# Paperlight · Marina Bay Gallery
+# PhantaBear · Marina Bay Gallery
 
 **[Play the Jay Chou fan gallery at phantabear.com](https://phantabear.com/)** · [GitHub Pages mirror](https://swc927.github.io/paperlight-gallery/)
 
@@ -10,7 +10,7 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit Paperlight 2.4
+## Visit PhantaBear 2.5
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
@@ -73,12 +73,24 @@ Admission is free for a bear with a gold ingot, cash, a money gun, a money or go
 
 **入场 / 入場** 携带金元宝、现金、撒钱枪、金钱项链、金项链或金链帽的小熊可免费入场。也可以在门口换熊。／ 攜帶金元寶、現金、撒錢槍、金錢項鍊、金項鍊或金鍊帽的小熊可免費入場。也可以在門口換熊。
 
-Follow the red carpet in Sakura Court or select **Map → VVIP entrance**. Walk between the two doormen, tap the doors or press **E**. You can also [visit the entrance](https://phantabear.com/#entrance), select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. Up to four different bears from the approved collection walk between the displays and pause to study them. Select a frame, or use the arrows to move between frames. There are six lightboxes per room. A room selector appears as the exhibition grows. Select **Gallery** to return. The salon is a first-person viewing space. Friends stay connected while you browse. Visitors in the salon share a performance clock and tap reactions. Other players’ avatars stay outside this first-person viewer.
+Follow the red carpet in Sakura Court or select **Map → VVIP entrance**. Walk between the two doormen, tap the doors or press **E**. You can also [visit the entrance](https://phantabear.com/#entrance), select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. With **Friends**, each eligible player enters the same salon. Friends see one another walking, using **Props** and chatting. Choose **First person** for an unobstructed view, or **See my bear** to watch your own actions. **Gallery** returns to the main floor. Four visiting bears take long turns studying the art. Their selection excludes bears claimed by room members.
 
-1. Choose **Exhibit your bear → Find my bears in MetaMask** or enter a number and tap **Check bear**. A previously supplied original that matches the current print loads automatically. Each exhibition requires the owner’s permission.
+**好友** · 加入同一个房间，各自选择符合入场条件的熊。进入贵宾厅后，可以一起走动、使用道具和聊天。／ 加入同一個房間，各自選擇符合入場條件的熊。進入貴賓廳後，可以一起走動、使用道具和聊天。
+
+Select a frame to inspect its rarity and open its OpenSea page. Six gold lightboxes show the rarest available house portraits by OpenSea rank as checked on 31 December 2026. [#8734](https://opensea.io/item/ethereum/0x67d9417c9c3c250f61a83c7e8658dac487b56b09/8734) leads at 92 of 10,000. Rank describes trait rarity. It does not predict a sale price.
+
+| Position | Frames | ETH per calendar month |
+| --- | ---: | ---: |
+| Centre | 1 | 0.1 |
+| Front left and front right | 2 | 0.05 |
+| Left, right and rear | 3 | 0.01 |
+
+Each frame has an independent queue. Choose a frame under **Exhibit your bear** to see how many bookings are ahead, the estimated days to wait and the next UTC dates before connecting a wallet. The house portrait takes no place in the queue. A verified guest takes that spot for one month. The next paid guest follows, or the house portrait returns. Viewing a quote does not hold a spot. Final verification determines order, so simultaneous payments may change the start time.
+
+1. Select a frame and choose **Find my bears in MetaMask** or enter a number and tap **Check bear**. A previously supplied original that matches the current print loads automatically. Each exhibition requires the owner’s permission.
 2. For a first exhibition, confirm permission and select **Verify & get original**. Use the MetaMask extension or MetaMask mobile browser with the account that directly owns the bear. The gallery checks Ethereum Mainnet, retrieves the full-size OpenSea PNG and verifies its dimensions and fingerprint. Tap **Save original PNG**, then choose the saved file from Downloads or Files. If you already have the PNG, tap **I have the original PNG** instead. You may select or drop several PNGs up to 8 MiB each. Only the matching file is uploaded. **Verify & review** checks ownership again before payment. A photo lookup alone never creates a reservation or requests payment.
-3. Review the bear, sender, recipient and public reference. **Pay 0.01 ETH in MetaMask** requests a one-time transfer plus network gas. Verify the details in the wallet. Do not send an ordinary transfer to the recipient. It would lack the unique reservation reference. No NFT approval or transfer is required.
-4. Keep the bear in the same wallet until verification. Once the transaction is final and verified, the guest print is visible publicly for one calendar month, including after a later sale. The end is the same UTC time next month, clamped to the last day for shorter months. There is no automatic renewal.
+3. Review the frame, price, dates, bear, sender, recipient and public reference. **Pay** in MetaMask requests a one-time transfer plus network gas. Verify the details in the wallet. Do not send an ordinary transfer to the recipient. It would lack the unique reservation reference. No NFT approval or transfer is required.
+4. Keep the bear in the same wallet until verification. After final verification, check the receipt for the exact dates and days until your turn. The guest print stays on public display for the booked calendar month, including after a later sale. The end is the same UTC time next month, clamped to the last day for shorter months. There is no automatic renewal.
 5. If interrupted, reopen **Exhibit your bear**. A saved payment is checked automatically. If there is no saved receipt, choose **Already paid? Check payment**. Paste the hash from MetaMask Activity if needed. Do not make a second payment. A rejected or unverified transfer cannot activate a display. The gallery cannot reverse a transfer.
 
 Guest prints stay separate from the playable collection. Only phantabear.com and its www alias offer checkout. The [mirror](https://swc927.github.io/paperlight-gallery/#vvip) displays the exhibition and links to the main site. The offline edition contains no checkout. See the [service handover](PROJECT_HANDOVER.md#119-guest-exhibition) for testing and recovery.
@@ -157,7 +169,7 @@ Select **Theatre** in Sakura Court or open the [Jay Chou theatre](https://phanta
 2. Choose the collection name or press **J** to search by number or a combination of traits. Use the arrows in the detail panel to browse the results. **See in room** places the matching print on a side wall and takes you to its frame. Looking or walking restores the other visitors.
 3. The side walls show twelve prints at a time. The last set overlaps the preceding set if needed to fill the room. **Home** or **Galleries → Marina Bay lobby** returns to the bay. The original cast, portraits, conversations, art and drawing lessons are still there.
 
-The public display is a reviewed selection of 93 prints with numbers and traits. The label reads Paperlight. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
+The public display is a reviewed selection of 93 prints with numbers and traits. The title, icon and public labels use PhantaBear. The original internal collection identifier is preserved for imports. Each print opens as a still with catalogue details. The 60 original Paperlight works have pencil lessons. Keep your original personal HTML separate because it also contains your own display label.
 
 ## Visit a bear on OpenSea
 

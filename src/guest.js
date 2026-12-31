@@ -1,3 +1,6 @@
+import {words as w} from './social-menu.js';
+import {rankOf,salonHanging} from './salon-hanging.js';
+import {slotName,slotSummary,slotPrice,validFeed,isSlot} from './booking.js';
 import {engagement,shareLink,certificate} from './collectors.js';
 import {WebGLRenderer} from 'three';
 import {createGuestRoom} from './guest-room.js';
@@ -12,28 +15,33 @@ export function addGuestButton(open){
 }
 const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
   '<canvas aria-label="Drag to look around. Use WASD or the arrow keys to walk."></canvas>'+
+  '<div id="gLabels" data-no-translate></div><div id="gNotice" hidden role="status"></div>'+
   '<div class="gTools"><div class="gTop"><button id="gExit">‹ &nbsp; Gallery</button>'+
+  '<button id="gProps" data-no-translate></button>'+
   '<button id="gApply" class="gGold">'+crown+' Exhibit your bear</button></div>'+
   '<div class="gBottom"><p id="gHint" role="status"></p><div class="gNav">'+
   '<button id="gPrev" aria-label="Previous frame">‹</button><button id="gHome">Salon view</button>'+
   '<button id="gNext" aria-label="Next frame">›</button></div>'+
   '<label id="gPage" hidden>Room <select aria-label="Exhibition room"></select></label></div>'+
+  '<button id="gCamera" data-no-translate></button>'+
   '<div id="gStick" aria-label="Drag to walk"><div></div></div></div>'+
   '<div class="gCurtain" hidden><article role="dialog" aria-modal="true" aria-label="VVIP exhibition">'+
   '<button id="gClose" aria-label="Close panel">×</button><div id="gCard"></div></article></div></section>';
 
-export function openGuest({openPanel,exit,bears=[],exclude=[],shared,exhibit=null}){
+export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,face,music,exhibit=null}){
   openPanel('vvip',markup);
   const root=document.querySelector('.gSalon'),get=s=>root.querySelector(s),canvas=get('canvas');
   const card=get('#gCard'),curtain=get('.gCurtain'),hint=get('#gHint'),select=get('select');
-  let done=false,page=0,entries=[],artId=null,expiry,rev=0,clock=0,unavailable=false;
+  let done=false,quotes=null,display=[],entries=[],artId=null,expiry,rev=0,clock=0,unavailable=false;
   const now=()=>Math.floor((Date.now()+clock)/1000);
   const touch=matchMedia('(pointer:coarse)').matches;
   const renderer=new WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(touch?1.12:1.6,devicePixelRatio));
-  const room=createGuestRoom({renderer,canvas,bears,exclude,shared,onInspect:inspect,onApply:()=>flow.start()});
+  const room=createGuestRoom({renderer,canvas,bears,exclude,shared,onInspect:inspect,onApply:i=>flow.start(i),
+    club:visit?{visit,me,face,music,openTools:show,closeTools:back}:null});
   const flow=checkout({card,show,refresh});
   function show(html){
+    document.querySelector('#chatPanel:not([hidden]) #chatHide')?.click();
     room.setPaused(true);get('.gTools').inert=true;
     card.innerHTML=html;curtain.hidden=false;curtain.scrollTop=0;
     get('#gClose').focus({preventScroll:true});
@@ -45,18 +53,25 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,exhibit=nul
     room.setPaused(false);get('.gTools').inert=false;get('#gApply').focus({preventScroll:true});
   }
   function inspect(entry){
-    if(entry.expires<=now()){update();return}
+    if(!entry.house&&entry.expires<=now()){update();return}
     artId=entry.id;
-    show('<small>VVIP · Guest exhibition</small><h2>PhantaBear #'+entry.number+'</h2>'+
-      '<img alt="Guest PhantaBear #'+entry.number+'">'+
-      '<p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p>'+
-      '<button id="gShare">Share exhibition</button><button id="gCert" disabled>Exhibition certificate</button>'+
-      '<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>');
+    const rank=entry.rarity||rankOf(entry.number);
+    const title=entry.house?w('Curator’s selection','馆藏精选','館藏精選'):w('Guest exhibition','嘉宾展览','嘉賓展覽');
+    show('<small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small><h2>PhantaBear #'+entry.number+'</h2>'+
+      '<img alt="PhantaBear #'+entry.number+'">'+
+      (rank?'<p class="gRank" data-no-translate>'+w('OpenSea rarity','OpenSea 稀有度')+' <b>#'+rank+' / 10,000</b> · Top '+(rank/100).toFixed(2)+'%</p>':'')+
+      (entry.house?'':'<p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p>')+
+      '<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>'+
+      '<section id="gAvailability">'+slotSummary(quotes,entry.slot)+'</section>'+
+      '<button id="gBook" data-no-translate>'+w('Exhibit here','在此展出')+' · '+slotPrice(entry.slot)+' / '+w('month','月')+'</button>'+
+      '<button id="gShare">Share exhibition</button>'+
+      (entry.house?'':'<button id="gCert" disabled>Exhibition certificate</button>'));
     const pic=get('#gCard img');
     pic.onload=()=>get('#gCert')&&(get('#gCert').disabled=false);
     pic.crossOrigin='anonymous';pic.src=entry.image;
-    get('#gShare').onclick=e=>shareLink('exhibition-'+entry.id,e.currentTarget);
-    get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
+    get('#gBook').onclick=()=>{artId=null;flow.start(entry.slot)};
+    get('#gShare').onclick=e=>shareLink(entry.house?'bear-'+entry.number:'exhibition-'+entry.id,e.currentTarget);
+    if(!entry.house)get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
     engagement(card,entry.number,true);
     remaining();
   }
@@ -70,20 +85,26 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,exhibit=nul
     clearTimeout(expiry);
     const t=now();
     entries=entries.filter(e=>e.expires>t);
-    if(artId&&!entries.some(e=>e.id===artId))back();
-    const count=Math.ceil(entries.length/6);
-    page=Math.min(page,Math.max(0,count-1));
-    get('#gPage').hidden=count<=1;
-    if(select.options.length!==count){
-      select.replaceChildren(...Array.from({length:count},(_,i)=>new Option((i+1)+' / '+count,''+i)));
+    display=salonHanging(bears,entries,face);
+    if(artId&&!display.some(e=>e?.id===artId))back();
+    for(const e of display){
+      if(!e)continue;
+      const q=quotes?.slots[e.slot],rank=e.rarity||rankOf(e.number);
+      e.priceLabel=slotPrice(e.slot);
+      e.rarityLabel=rank?w('Rank','稀有度')+' '+rank+' / 10,000':w('Guest exhibition','嘉宾展览','嘉賓展覽');
+      e.queueLabel=!q?w('Check availability','查询展位','查詢展位'):q.ahead?
+        w(q.queued+' waiting · '+q.days+'d',q.queued+' 排队 · '+q.days+'天',q.queued+' 排隊 · '+q.days+'天'):
+        w('Available now','可立即展出');
     }
-    select.value=String(page);
-    room.setEntries(entries.slice(page*6,page*6+6));
-    hint.textContent=unavailable?'Guest list unavailable · Reconnecting…':
-      (entries.length?entries.length+' on view  ·  ':'')+(matchMedia('(pointer: coarse)').matches?'Drag to look · Tap a frame':'WASD to walk · Drag to look · Select a frame');
+    room.setEntries(display);
+    const current=display.find(e=>e?.id===artId);
+    if(current&&get('#gAvailability'))get('#gAvailability').innerHTML=slotSummary(quotes,current.slot);
+    hint.textContent=unavailable?w('Bookings offline · Reconnecting…','展位连接中…','展位連線中…'):
+      (touch?w('Drag to look · Tap a frame','拖动环视 · 点选画框','拖動環視 · 點選畫框'):
+        w('WASD to walk · Drag to look · Select a frame','WASD 移动 · 拖动环视 · 点击画框','WASD 移動 · 拖動環視 · 點擊畫框'));
     if(entries.length){
-      const left=Math.min(...entries.map(e=>e.expires))*1000-Date.now()-clock;
-      expiry=setTimeout(update,Math.max(10,Math.min(left+10,86400000)));
+      const left=(Math.min(...entries.map(e=>e.expires))-t)*1000;
+      expiry=setTimeout(()=>{quotes=null;update();refresh()},Math.max(50,Math.min(left+50,86400000)));
     }
   }
   async function refresh(number){
@@ -92,28 +113,31 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,exhibit=nul
       const feed=await api('feed');
       if(done||serial!==rev)return;
       if(!Number.isSafeInteger(feed.now)||!Array.isArray(feed.entries))throw Error();
+      quotes=validFeed(feed)?feed:null;
       clock=feed.now*1000-Date.now();
       entries=feed.entries.filter(e=>openSeaItem('PhantaBear',e.number)&&/^[a-f0-9]{32}$/.test(e.id)
-        &&Number.isSafeInteger(e.expires)&&e.expires>feed.now&&e.starts<=feed.now).map(e=>({...e,image:endpoint+'image&id='+e.id}));
-      const idx=entries.findIndex(e=>e.number===number);
-      if(idx>=0){page=Math.floor(idx/6);room.focus(idx%6)}
+        &&Number.isSafeInteger(e.expires)&&e.expires>feed.now&&e.starts<=feed.now).map((e,i)=>({...e,house:false,
+        rarity:Number.isInteger(e.rarity)&&e.rarity>=1&&e.rarity<=10000?e.rarity:null,
+        slot:isSlot(e.slot)?e.slot:i,image:endpoint+'image&id='+e.id}));
+      const active=entries.find(e=>e.number===number);
+      if(active)room.focus(active.slot)
       if(exhibit){
         const guest=entries.find(e=>e.id===exhibit);
         exhibit=null;
-        if(guest&&curtain.hidden){page=Math.floor(entries.indexOf(guest)/6);room.focus(entries.indexOf(guest)%6);inspect(guest)}
+        if(guest&&curtain.hidden){room.focus(guest.slot);inspect(guest)}
         else if(curtain.hidden)show('<h2>Exhibition ended</h2><p>This guest print is no longer on display.</p>');
       }
       unavailable=false;
-    }catch{if(done||serial!==rev)return;unavailable=true}
+    }catch{if(done||serial!==rev)return;unavailable=true;quotes=null}
     update();
   }
   get('#gPrev').onclick=()=>room.next(-1);
   get('#gNext').onclick=()=>room.next(1);
   get('#gHome').onclick=()=>room.focus(-1);
   get('#gExit').onclick=back;
-  get('#gApply').onclick=flow.start;
+  get('#gApply').onclick=()=>flow.start(room.index);
   get('#gClose').onclick=back;
-  select.onchange=()=>{page=+select.value;update();room.focus(-1)};
+
   const pad=get('#gStick'),knob=pad.firstElementChild;
   pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};
   pad.onpointermove=e=>{
@@ -129,9 +153,9 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,exhibit=nul
   document.addEventListener('visibilitychange',resume);
   const countdown=setInterval(()=>{if(artId)remaining()},1000);
   const poll=setInterval(()=>{if(!document.hidden)refresh()},45000);
-  hint.textContent='Checking the exhibition…';
+  update();
   refresh();
-  return {back,get locked(){return flow.locked},step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
+  return {back,get busy(){return !curtain.hidden},get motion(){return room.motion},get action(){return room.action},get locked(){return flow.locked},step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
     done=true;clearInterval(countdown);clearInterval(poll);clearTimeout(expiry);flow.clear();
     window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resume);
     room.dispose();renderer.dispose();renderer.forceContextLoss();

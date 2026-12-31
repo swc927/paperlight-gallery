@@ -45,6 +45,14 @@ $sample = [
 ];
 $html = message(['tokenId' => '23']) . message($sample) . message(['tokenId' => '24']);
 demand(GuestArt::source('23', $html) === $url, 'Original source mismatch');
+$rank = null;
+$ranked = $sample + ['rarity'=>['rank'=>92,'totalSupply'=>10000]];
+GuestArt::source('23', message($ranked), $rank);
+demand($rank === 92, 'Display the verified item rank');
+GuestArt::source('23', message(['tokenId'=>'24'] + $ranked) . $html, $rank);
+demand($rank === null, 'Never display the rank of another token');
+GuestArt::source('23', message($ranked) . message(['rarity'=>['rank'=>1,'totalSupply'=>10000]]+$sample), $rank);
+demand($rank === null, 'Never guess a conflicting rank');
 foreach (['', '023', '10001', '-1', "23\n", '23/extra'] as $invalid) {
     rejects(InvalidArgumentException::class, fn() => originalInfo($invalid));
 }

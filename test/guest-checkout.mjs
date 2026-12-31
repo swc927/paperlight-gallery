@@ -15,18 +15,29 @@ const original='https://raw2.seadn.io/ethereum/'+contract+'/'+id+'.png';
 const word=n=>n.toString(16).padStart(64,'0');
 const reference='PhantaBear #'+number+' VVIP '+id;
 const data='0x'+Buffer.from(reference).toString('hex');
-const value='0x'+(10n**16n).toString(16),chainId='0x1';
-const order={id,number,payer,recipient,value,chainId,data};
+const chainId='0x1';
+const fees=[10,5,1,1,1,5];
+const price=i=>({1:'0.01 ETH',5:'0.05 ETH',10:'0.1 ETH'})[fees[i]];
+const wei=i=>'0x'+(BigInt(fees[i])*10n**16n).toString(16);
+function frames(now){
+  return fees.map((_,slot)=>({slot,value:wei(slot),ahead:0,queued:0,nextStart:now,days:0}));
+}
 const starts=Date.UTC(2028,0,31,8,5)/1000,expires=Date.UTC(2028,1,29,8,5)/1000;
-async function testCheckout(browser,automatic,discover=false,photo=false){
+async function testCheckout(browser,automatic,discover=false,photo=false,queued=false){
   const touch=automatic||discover||photo;
+  const slot=queued?5:automatic?0:discover?(photo?4:1):photo?3:2;
+  let service=queued?'old':'ready',attempt=0;
+  const value=wei(slot);
+  const slots=frames(starts);
+  if(queued)Object.assign(slots[slot],{ahead:1,nextStart:starts+86400,days:1});
+  const order={id,number,payer,recipient,chainId,data,now:starts,...slots[slot]};
   const initial=photo?['check','photo']:['check'];
   const calls=[],prompts=[],requests=[],previews=[],errors=[];
   let chain='0xaa36a7',checks=0,entry,wrongOwner=false;
   let allowPhoto=false,selectedFile=false,checksAtPhoto=0;
   const ownerChecks=()=>calls.filter(c=>c.method==='eth_call'&&c.params[0].data.startsWith('0x6352211e')).length;
   const context=await browser.newContext({offline:true,serviceWorkers:'block',reducedMotion:'reduce',
-    viewport:touch?{width:390,height:844}:{width:1200,height:820},isMobile:touch,hasTouch:touch});
+    viewport:touch?{width:queued?320:390,height:queued?568:844}:{width:1200,height:820},isMobile:touch,hasTouch:touch});
   await context.route('**/*',route=>{
     errors.push('Blocked unexpected URL '+route.request().url().slice(0,140));
     return route.abort();
@@ -76,7 +87,11 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
       assert.equal(url.pathname,'/guest.php');
       const action=url.searchParams.get('action');
       const reply=json=>route.fulfill({json});
-      if(action==='feed')return reply({enabled:true,now:starts,entries:entry?[entry]:[]});
+      if(action==='feed'){
+        // No new orders during an old or disabled deployment.
+        if(service==='old')return reply({enabled:true,now:starts,entries:[]});
+        return reply({enabled:service==='ready',now:starts,entries:entry?[entry]:[],slots});
+      }
       if(action==='image'){
         assert.equal(url.searchParams.get('id'),entry?.id);
         return route.fulfill({contentType:'image/jpeg',body:art[1]});
@@ -93,12 +108,12 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
       const fields=Object.fromEntries(form);
       if(action==='prepare'){
         if(automatic){
-          assert.deepEqual(fields,{number,payer,consent:'yes',sourceHash:sha256});
+          assert.deepEqual(fields,{number,payer,consent:'yes',slot:String(slot),value,sourceHash:sha256});
           return reply(order);
         }
         assert.ok(selectedFile,'Preparing an exhibition requires a visitor-selected original');
         const {art:file,...rest}=fields;
-        assert.deepEqual(rest,{number,payer,consent:'yes'});
+        assert.deepEqual(rest,{number,payer,consent:'yes',slot:String(slot),value});
         assert.equal(file.type,'image/png');
         assert.equal(file.name,'original.png');
         assert.equal(form.getAll('art').length,1);
@@ -107,6 +122,11 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
       }
       if(action==='preflight'){
         assert.deepEqual(fields,{id});
+        if(queued){
+          // Swapping to the opposite wall at the same price must also fail.
+          if(!attempt++)return reply({...order,nonce,slot:1});
+          return reply({...order,nonce,ahead:2,queued:1,nextStart:expires,days:29});
+        }
         return reply({...order,nonce});
       }
       if(action==='cancel'){
@@ -116,7 +136,9 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
       assert.equal(action,'verify');
       assert.deepEqual(fields,{id,hash});
       if(++checks===1)return reply({status:'confirming'});
-      entry={id,number,starts,expires};
+      if(queued)return reply({status:'scheduled',number,starts:expires,expires:Date.UTC(2028,2,29,8,5)/1000,
+        slot,ahead:checks===2?2:1,days:checks===2?29:14,now:starts});
+      entry={id,number,starts,expires,slot};
       return reply({status:'active',...entry});
     }catch(e){
       errors.push(e.message);
@@ -176,10 +198,38 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
   }
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('paperlight-vvip-receipt')));
   const clickConnect=()=>button(discover||photo?'Verify & review':'Connect MetaMask & verify').click();
-  const pay=()=>button('Pay 0.01 ETH in MetaMask').click();
+  const pay=()=>button('Pay '+price(slot)+' in MetaMask').click();
   try{
     await page.goto(origin+'/#vvip',{timeout:60000});
     await open();
+    if(queued){
+      await page.locator('#gRetry').waitFor();
+      assert.equal(await page.locator('#gContinue').count(),0);
+      service='off';
+      await page.locator('#gRetry').click();
+      await page.locator('#booking [data-frame="5"]').click();
+      assert.ok(await page.locator('#gContinue').isDisabled());
+      assert.equal(calls.length,0);
+      await page.locator('#gClose').click();
+      service='ready';
+      await page.locator('#gApply').click();
+    }
+    await page.locator('#booking').waitFor();
+    assert.equal(await page.locator('#booking [data-frame]').count(),6);
+    for(const i of fees.keys()){
+      const choice=page.locator('#booking [data-frame="'+i+'"]');
+      assert.equal(await choice.locator('b').innerText(),price(i));
+    }
+    await page.locator('#booking [data-frame="'+slot+'"]').click();
+    assert.equal(await page.locator('#gContinue').innerText(),'Continue · '+price(slot));
+    if(queued){
+      assert.match(await page.locator('.bookingDetail').innerText(),/1 ahead.*1 day/);
+      assert.match(await page.locator('.bookingDetail').innerText(),/2028-02-01 08:05 UTC/);
+      if(process.env.QUEUE_CAPTURE)await page.screenshot({path:process.env.QUEUE_CAPTURE+'slot.png'});
+    }
+    assert.ok(await page.locator('#gCard').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile frame picker width');
+    assert.deepEqual(calls,[]);
+    await page.locator('#gContinue').click();
     const input=page.getByLabel('PhantaBear number');
     await input.fill('10001');
     await button('Check bear').click();
@@ -293,7 +343,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
     }
     await clickConnect();
     await page.getByText(reference,{exact:true}).waitFor();
-    for(const text of [payer,recipient,'0.01 ETH'])await page.getByText(text,{exact:true}).waitFor();
+    for(const text of [payer,recipient,price(slot)])await page.getByText(text,{exact:true}).waitFor();
     assert.deepEqual(requests,[...initial,'prepare']);
     assert.deepEqual(calls.filter(c=>c.method==='wallet_switchEthereumChain'),
       [{method:'wallet_switchEthereumChain',params:[{chainId}]}]);
@@ -304,10 +354,20 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
     // selections have already established the owner's account.
     assert.equal(calls.filter(c=>c.method==='eth_requestAccounts').length,photo&&!discover?2:1);
     const transfer=[{from:payer,to:recipient,chainId,value,data}];
+    if(queued){
+      await pay();
+      await page.locator('.gNote').filter({hasText:'payment details do not match'}).waitFor();
+      assert.deepEqual(prompts,[]);
+      await pay();
+      await page.locator('.gNote').filter({hasText:'queue changed'}).waitFor();
+      assert.match(await page.locator('.bookingQuote').innerText(),/2 ahead.*29 days/);
+      assert.deepEqual(prompts,[]);
+    }
+    const firstRequests=[...initial,'prepare',...(queued?['preflight','cancel','preflight','cancel']:[])];
     await pay();
     await page.getByText('Request cancelled in MetaMask.').waitFor();
     assert.deepEqual(prompts,[transfer]);
-    assert.deepEqual(requests,[...initial,'prepare','preflight','cancel']);
+    assert.deepEqual(requests,[...firstRequests,'preflight','cancel']);
     assert.equal(await saved(),null);
     await pay();
     await page.getByText(/Waiting for Ethereum finality/).waitFor();
@@ -316,6 +376,24 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
     const walletCount=calls.length;
 
     await page.reload({timeout:60000});
+    if(queued){
+      await open();
+      await page.getByRole('heading',{name:'Place reserved'}).waitFor();
+      assert.match(await page.locator('.bookingLine').innerText(),/2 ahead.*29 days/);
+      await page.locator('#gSaveTurn').click();
+      await page.locator('#gClose').click();
+      await page.locator('#gApply').click();
+      await page.locator('#gTrack').click();
+      await page.getByRole('heading',{name:'Place reserved'}).waitFor();
+      assert.match(await page.locator('.bookingLine').innerText(),/1 ahead.*14 days/);
+      await page.locator('#gSaveTurn').click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem('paperlight-vvip-turn')),null);
+      assert.equal(calls.length,walletCount);
+      assert.deepEqual(requests,[...firstRequests,'preflight','cancel','preflight','verify','verify','verify']);
+      assert.deepEqual(errors,[]);
+      console.log('PASS old and disabled feeds, same-price wall swap, changed wait, 320 px queue and opt-in booking recovery.');
+      return;
+    }
     const [print]=await Promise.all([
       page.waitForResponse(origin+'/guest.php?action=image&id='+id),
       open()
@@ -328,12 +406,12 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
       'https://etherscan.io/tx/'+hash);
     assert.equal(await saved(),null);
     await button('Close panel').click();
-    await page.locator('#gHint').filter({hasText:'1 on view'}).waitFor();
+    await page.locator('#gHint').waitFor();
     assert.equal(calls.length,walletCount,'Recovery must never prompt the wallet.');
     assert.deepEqual(requests,[...initial,'prepare','preflight','cancel','preflight','verify','verify']);
     assert.deepEqual(previews,automatic?[{method:'GET',type:'image',referer:undefined}]:[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS offline VVIP',automatic?'archive reuse':photo?(discover?'verified wallet download and separate upload':'verified typed number download and separate upload'):discover?'wallet discovery and drop':'manual number and multiple PNGs','with consent, cancellation, simulated payment and recovery.');
+    console.log('PASS offline VVIP',price(slot),automatic?'archive reuse':photo?(discover?'verified wallet download and separate upload':'verified typed number download and separate upload'):discover?'wallet discovery and drop':'manual number and multiple PNGs','with consent, cancellation, simulated payment and recovery.');
   }catch(e){
     console.error('Checkout diagnostics', {automatic,discover,photo,requests,errors,methods:calls.map(c=>c.method)});
     throw e;
@@ -344,6 +422,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
 
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||undefined});
 try{
+  await testCheckout(browser,true,false,false,true);
   await testCheckout(browser,false);
   await testCheckout(browser,true);
   await testCheckout(browser,false,true);

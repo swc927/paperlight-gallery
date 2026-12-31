@@ -24,7 +24,14 @@ export function pose(value){
   if('y' in value)state.y=wing===7&&Number.isFinite(value.y)?clamp(value.y,0,3.34):0;
   if('pose' in value)state.pose=['wave','highfive','glasses','coffee','camera','cheer','sit','sitCoffee','runway'].includes(value.pose)?value.pose:'';
   if('welcomes' in value)state.welcomes=value.welcomes===true;
-  if('privateSalon' in value)state.privateSalon=value.privateSalon===true;
+  // Retain the outside pose for the return journey. A separate, bounded
+  // floor pose cannot move a player in a different room.
+  if('privateSalon' in value){
+    const q=value.salon;
+    state.privateSalon=value.privateSalon===true;
+    state.salon=state.privateSalon&&q&&[q.x,q.z,q.yaw,q.speed].every(Number.isFinite)
+      ?{x:clamp(q.x,-5.1,5.1),z:clamp(q.z,-5.1,5.1),yaw:q.yaw%turn,speed:clamp(q.speed,0,3.2)}:null;
+  }
   if('view' in value)state.view=Number.isFinite(value.view)?value.view%turn:0;
   if('action' in value)state.action=propPose(value.action);
   if('round' in value){
@@ -54,7 +61,7 @@ export function snapshot(value){
 }
 
 // The host resolves each claim synchronously. Only a new join can get a fallback.
-export function visitState(){
+export function visitState(admits=()=>true){
   const guests=new Map();
   function occupied(bear){
     for(const row of guests.values())if(row.bear===bear)return true;
@@ -65,6 +72,7 @@ export function visitState(){
     if(!p||!validId(id)||!validBear(preferredBear)||guests.has(id)||guests.size>=capacity)return null;
     let bear=preferredBear;
     while(occupied(bear))bear=(bear+1)%bearCount;
+    if(p.privateSalon&&!admits(bear))return null;
     const row={id,bear,...p};
     guests.set(id,row);
     return {...row};
@@ -72,12 +80,14 @@ export function visitState(){
   function take(id,bear){
     const row=guests.get(id);
     if(!row||!validBear(bear)||(row.bear!==bear&&occupied(bear)))return false;
+    if(row.privateSalon&&!admits(bear))return false;
     row.bear=bear;
     return true;
   }
   function move(id,value){
     const p=pose(value),row=guests.get(id);
-    if(!p||!row)return false;
+    if(!p||!row||p.privateSalon&&!admits(row.bear))return false;
+    if(p.privateSalon!==row.privateSalon)row.action=null;
     Object.assign(row,p);
     return true;
   }

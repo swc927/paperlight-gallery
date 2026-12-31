@@ -7,7 +7,7 @@ import {halls} from './plan.js';
 
 const byId=id=>document.getElementById(id);
 const icon='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8M18 14q4 1 4 6"/></svg>';
-const where=({wing:w,x,z,y})=>document.body.dataset.hideTags?'Hide and seek':w===7&&y>3?'Sky bridge':w===8?'Marina Bay rooftop':w===7?'Lightboxes · '+salons[bayFor({x,z})].name:w===6?'Jay Chou Theatre':w<0?'Marina Bay Lobby':halls[w];
+const where=({wing:w,x,z,y,privateSalon})=>privateSalon?'VVIP':document.body.dataset.hideTags?'Hide and seek':w===7&&y>3?'Sky bridge':w===8?'Marina Bay rooftop':w===7?'Lightboxes · '+salons[bayFor({x,z})].name:w===6?'Jay Chou Theatre':w<0?'Marina Bay Lobby':halls[w];
 const displayCode=s=>s.match(/.{4}/g).join(' ');
 const fromLink=()=>location.hash.startsWith('#room=')?readCode(location.hash):'';
 const shareURL=code=>(location.protocol==='file:'?'https://swc927.github.io/paperlight-gallery/':
@@ -67,7 +67,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
       '<button class="secondary" id="openRoomChat">Room chat</button>'+
       '<button id="leaveVisit">Leave room</button>':'';
     openPanel('friends','<section class="panel friendsPanel">'+close+
-      '<div class="caps">'+icon+' Paperlight · Friends</div><h2>'+(live?'Your room':joining?'Opening room':code?'You’re invited':'Visit together')+
+      '<div class="caps">'+icon+' PhantaBear · Friends</div><h2>'+(live?'Your room':joining?'Opening room':code?'You’re invited':'Visit together')+
       '</h2><div id="friendNote" role="status"></div>'+(live?room:joining?waiting:start)+'</section>');
     byId('friendNote').textContent=notice;
     if(live){
@@ -116,7 +116,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
   function changed(next,id,recovered=false){
     const first=!self,was=mine(),before=rows;
     self=id;rows=next;
-    const key=rows.map(r=>[r.id,r.bear,r.wing,r.wing===7?bayFor(r):null].join('/')).join(',');
+    const key=rows.map(r=>[r.id,r.bear,r.wing,r.privateSalon,r.wing===7?bayFor(r):null].join('/')).join(',');
     if(key===signature)return;
     signature=key;
     const me=mine(),switched=was&&was.bear!==me.bear;

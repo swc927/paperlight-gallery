@@ -10,7 +10,7 @@ let serial = 0;
 function listing(number='258') {
   const id = (++serial).toString(16).padStart(32,'a');
   const data = '0x'+Buffer.from('PhantaBear #'+number+' VVIP '+id).toString('hex');
-  return {id,number,payer,recipient,value:'0x'+(10n**16n).toString(16),chainId:'0x1',data};
+  return {id,number,payer,recipient,slot:2,value:'0x'+(10n**16n).toString(16),chainId:'0x1',data};
 }
 
 function mockProvider(overrides={}) {
@@ -118,7 +118,7 @@ test('order checks bind the displayed number, id, memo, payer, checksum, fee and
     {number:258}, {number:'259'}, listing('0258'), listing('10001'),
     {payer:other}, {payer:'0x'+'AB'.repeat(20)}, {payer:undefined},
     {recipient:recipient.toLowerCase()}, {recipient:recipient.slice(1)}, {recipient:'0x'+'0'.repeat(40)},
-    {value:10**16}, {value:'0x02386f26fc10000'}, {chainId:1}, {chainId:'0x89'},
+    {slot:'2'}, {slot:0}, {slot:undefined}, {slot:6}, {slot:-1}, {value:10**16}, {value:'0x02386f26fc10000'}, {chainId:1}, {chainId:'0x89'},
     {data:order.data+'00'}, {data:order.data.toUpperCase()}, {data:listing().data}
   ]) {
     await assert.rejects(sendPayment(wallet,{...order,...patch}),/payment details/);

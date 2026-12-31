@@ -42,6 +42,7 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
     for(const [i,root] of fxByBear){
       const p=root.position,q=c.root.position;
       if(i===c.me||Math.abs(p.y-q.y)>1||c.wing===7&&bayFor(p)!==bayFor(q))continue;
+      if(c.wing===9&&distance(p,q)>=5)continue;
       const friend=people.has(i);
       if(c.hiding&&friend)continue;
       choices.push({i,friend,sitting:sitting(root),d:distance(p,q)});
@@ -53,7 +54,7 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
     if(!c.root.userData.collection)return;
     const targets=partners(c);
     menu(propMenu({bear:bears[c.me],bears,face,close,targets,tracks:music.tracks,
-      claimed:i=>c.visit.taken(i),canSit:c.canSit,seated:c.seated,wet:!!c.root.userData.swimming,
+      wardrobe:c.wing!==9,claimed:i=>c.visit.taken(i),canSit:c.canSit,seated:c.seated,wet:!!c.root.userData.swimming,
       playing:packet(c.me,c.wing)?.kind}));
     variant=0;
     const box=document.querySelector('.propPanel');
@@ -109,7 +110,7 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
     // other devices. Do not restart an action with each motion snapshot.
     for(const row of others){
       const data=row.action;
-      if(!data||row.wing!==c.wing||!canPerform(bears[row.bear],data.kind)){
+      if(!data||(c.wing===9?!row.privateSalon:row.privateSalon||row.wing!==c.wing)||!canPerform(bears[row.bear],data.kind)){
         remote.delete(row.bear);continue;
       }
       let run=remote.get(row.bear);

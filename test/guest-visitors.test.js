@@ -69,10 +69,10 @@ test('Idle salon pairs face each other, play with their own props and resume bro
   advance(2);
   assert.deepEqual(effects(),[]);
   assert.equal(left.userData.pose,'');
-  advance(4);
+  advance(10);
   assert.ok(!right.position.equals(mark[1]));
   const seen=new Set();
-  for(let i=0;i<160;i++){
+  for(let i=0;i<340;i++){
     advance(.25);
     for(const e of effects())seen.add(e);
     for(const [j,p] of people.entries())

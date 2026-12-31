@@ -1,4 +1,35 @@
-# Paperlight handover
+# PhantaBear handover
+
+## 2.5.0 · Multiplayer salon and six exhibition queues
+
+The public release branches are `feature/portrait-bears` for source and `gh-pages` for the standalone player. [Main gallery](https://phantabear.com/) · [Mirror](https://swc927.github.io/paperlight-gallery/). Start with the VVIP section of the [README](README.md#vvip-collectors-salon).
+
+- The gated VVIP view shares the existing Friends room. `visit-state.js` and `friends.js` carry separate salon coordinates and check entry. `salon-party.js` interpolates eligible peers and reuses the props and chat interfaces. Touch builds one arriving friend at a time. Visitors avoid claimed identities and pause longer at art. Keep the original collection identifier and storage keys across branding changes.
+- `salon-frames.js` and `salon-hanging.js` draw six exhibits and choose ranked owner art from the active catalogue. OpenSea ranks for 93 originals were checked on 31 December 2026. Refresh the table for newly supplied originals. A guest can have no known rank. Never derive a rank from the asking price.
+- `booking.js` and `guest-checkout.js` show the frame quote before a wallet request. The service fixes slot, reference and value for each order. Centre costs 0.1 ETH, front diagonals 0.05 each and sides and rear 0.01 each. The SQLite transaction serializes final verification in each frame and calculates one calendar month from the later of now or the last end. Keep the receipt to check the actual start. A pending transfer reserves no dates. Older orders retain their original terms.
+- Publish the reviewed helpers in `deploy/` (guest-chain, guest-art and guest-store PHP files), then guest.php and prints.php on the main host before publishing the standalone player. Preserve host settings, private files, database, images and updater. The schema is additive. Verify the feed exposes six slots with the matching values, then check both hostnames and the mirror against the tested HTML hash. Only the main site and its www alias accept bookings.
+
+### Rebuild and verify
+
+Use Node, npm, PHP with SQLite and GD, the Playwright browsers and a WebGL 2 capable browser. From a full checkout use the previous public player as the approved asset source.
+
+```sh
+npm ci
+git fetch origin gh-pages
+git show 08865b2:index.html > ../previous.html
+npm run build -- --pages --collection ../previous.html
+npm test
+npm run guest
+python3 -m http.server 8761 --bind 127.0.0.1 --directory dist/pages
+# In another terminal
+PLAYER_URL=http://127.0.0.1:8761/ node test/room-salon.mjs
+```
+
+Verified 183 unit cases, simulated payment and recovery flows, legacy orders, concurrent settlement, bilingual chat, touch walking, shared props, exit and return, host handoff, visitor uniqueness and the wealth gate. Test payments only with the fixtures. Real card or wallet transfers are outside the test plan. Mobile coverage uses browser emulation. Check physical phones and a full salon on slower networks next.
+
+Recovery baseline is source `254e4a3` and player `08865b2`. If rollback is needed, pause new checkout and preserve verified orders and any pending references. Keep the compatible queue service until all paid windows have been honoured. Restore reviewed player bytes by a new commit on gh-pages. Never replace the live database with fixtures.
+
+## Previous releases
 
 Version 2.4.0 on the public [feature/portrait-bears branch](https://github.com/swc927/paperlight-gallery/tree/feature/portrait-bears). The 1.14.0 release is 128bdad on feature/portrait-bears and 0a2dbc8 on gh-pages. The 1.13.0 release is 8a72089 on feature/portrait-bears and 8df5c81 on gh-pages. The previous visitor release is 6227366 on feature/portrait-bears and 5993e21 on gh-pages. The first portrait edition is 31dd834 on feature/portrait-bears and beb9310 on gh-pages. The previous vinyl edition is 04d708c on feature/gallery-vinyl and bbf67dd on gh-pages. The multiplayer release is 5d71e35 on feature/gallery-friends and 7b9f943 on gh-pages. Version 1.8.0 remains at 862cc30 on feature/gallery-piano. Version 1.7.0 remains at ed03274 on feature/gallery-visitors. Version 1.6.0 remains at 35cef60 on feature/celestial-theatre. Version 1.5.0 remains at bc1c782 on feature/bear-company. Version 1.4.0 remains at 40be86e on feature/collector-salon. Version 1.3.0 remains at 42cf68b on feature/drawing-studio. The 1.2.0 build is preserved at 3b3b5d9 on feature/living-gallery. The portrait build is preserved at 72a6f9b on feature/portrait-light and 1.0.0 remains on main. The public game runs on [phantabear.com](https://phantabear.com/) with a GitHub Pages mirror. The personal edition runs from a standalone local HTML file. The Singapore and PrismGallery repositories are unchanged.
 

@@ -33,7 +33,7 @@ export const dayCode=()=>Math.floor((Date.now()+28800000)/86400000);
 export function roomStamp(bay){mark('room'+bay)}
 export function progress(prefix){return salons.filter((_,i)=>has(prefix+i)).length}
 function row(...pairs){return '<div class="skyGrid">'+pairs.map(([key,title,cls])=>tool(key,title,cls)).join('')+'</div>'}
-export function card(close,title,content,category='Paperlight &nbsp; / &nbsp; Marina Bay'){
+export function card(close,title,content,category='PhantaBear &nbsp; / &nbsp; Marina Bay'){
   return '<section class="panel skyPanel">'+close+'<small>'+category+'</small><h2>'+title+'</h2>'+content+'</section>';
 }
 export function clubMenu(close,light,quality,online,theatre,visitors='',sky=''){
@@ -71,7 +71,7 @@ export function souvenir(){
   const g=c.getContext('2d');g.fillStyle='#ffeed1';g.fillRect(0,0,c.width,c.height);
   g.strokeStyle='#be8c48';g.lineWidth=3;g.strokeRect(40,40,970,c.height-80);
   g.font='68px Display';g.fillStyle='#412132';g.textAlign='center';g.fillText('Gallery passport',525,159);
-  g.font='26px Nunito';g.fillText('P A P E R L I G H T    /    M A R I N A   B A Y',525,226);
+  g.font='26px Nunito';g.fillText('P H A N T A B E A R    /    M A R I N A   B A Y',525,226);
   salons.forEach(({name},i)=>{
     const x=225+300*(i%3),y=340+198*Math.floor(i/3);
     g.beginPath();g.arc(x,y,59,0,Math.PI*2);g.stroke();g.fillStyle=has('room'+i)?'#a14346':'#c2a784';g.font='46px Display';
@@ -79,7 +79,7 @@ export function souvenir(){
     g.font='28px Nunito';g.fillText(name+(has('gold'+i)?' ★':''),x,y+105);
   });
   g.fillStyle='#442532';g.fillText(progress('room')+' salons   ·   '+progress('gold')+' gold bears   ·   phantabear.com',525,c.height-108);
-  const a=document.createElement('a');a.download='Paperlight-Passport.png';a.href=c.toDataURL();a.click();
+  const a=document.createElement('a');a.download='PhantaBear-Passport.png';a.href=c.toDataURL();a.click();
 }
 export function personalShelf(close,fresh){
   const indices=printNumbers.map((_,i)=>i);

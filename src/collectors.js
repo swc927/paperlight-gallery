@@ -15,7 +15,7 @@ export async function shareLink(hash,button){
   const link='https://phantabear.com/#'+hash;
   try{
     if(navigator.share&&matchMedia('(pointer: coarse)').matches)
-      return await navigator.share({title:'Paperlight · PhantaBear Gallery',url:link});
+      return await navigator.share({title:'PhantaBear Gallery',url:link});
     await navigator.clipboard.writeText(link);
     const old=button.textContent;
     button.textContent='Copied';
@@ -37,7 +37,7 @@ export function certificate(number,image,exhibition=false,until=0){
   const label=(s,y,px,font='Display',color='#ffe1aa')=>{
     g.textAlign='center';g.fillStyle=color;g.font=px+'px '+font+',serif';g.fillText(s,720,y);
   };
-  label('P A P E R L I G H T     /     M A R I N A   B A Y',124,24,'Nunito');
+  label('P H A N T A B E A R     /     M A R I N A   B A Y',124,24,'Nunito');
   label(exhibition?'Certificate of exhibition':'Collector’s keepsake',213,73);
   g.drawImage(image,525,265,390,390);g.lineWidth=3;g.strokeRect(516,256,408,408);
   label('PhantaBear #'+number,746,59,'Display','#fff4e3');
@@ -45,7 +45,7 @@ export function certificate(number,image,exhibition=false,until=0){
   label(exhibition?'VVIP Collectors’ Salon    ·    On view through '+date:'Gallery visit    ·    '+date,806,30,'Nunito');
   label('phantabear.com    /    Souvenir only    /    No proof of ownership',891,22,'Nunito');
   const a=document.createElement('a');
-  a.href=c.toDataURL('image/png');a.download='Paperlight-'+number+'.png';a.click();
+  a.href=c.toDataURL('image/png');a.download='PhantaBear-'+number+'.png';a.click();
 }
 const symbols={save:'♡',heart:'♥',star:'★',clap:'👏'};
 const labels={save:'Favourite',heart:'Love',star:'Star',clap:'Applaud'};

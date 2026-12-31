@@ -35,7 +35,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
   const code=joinCode||randomCode(),hostId='pl-v3-'+editionKey+'-'+code;
   const visitorId='pl-visitor-v'+randomCode().toLowerCase().slice(1);
   const guests=new Map(),pending=new Set(),reserved=new Set();
-  let hosting=!joinCode,room=hosting?visitState():null;
+  let hosting=!joinCode,room=hosting?visitState(stage?.admits):null;
   let roster=[],self='',recovering=false,claim,election,release,watchdog;
   let PeerClass,closed=false,peer,upstream,connected=false,sequence=0;
   let dirty=true,poseNow,previous='',lastSend=0,lastHeard=Date.now(),retryTimer;
@@ -177,7 +177,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
             send(conn,{type:'full'});
             pending.delete(g);setTimeout(()=>conn.close(),400);return;
           }
-          if(!room.add(id,msg.bear,{...host,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
+          if(!room.add(id,msg.bear,{...host,privateSalon:false,salon:null,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
         }
         pending.delete(g);guests.set(id,g);g.ready=true;g.last=now;publish();return;
       }
@@ -233,7 +233,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
         const mine=roster.find(r=>r.id===self),round=roster[0].round;
         const old=peer;peer=candidate;hosting=connected=chatEnabled=true;recovering=false;
         old.destroy();listen(peer);
-        room=visitState();
+        room=visitState(stage?.admits);
         if(!room.add('host',mine.bear,{...(poseNow||mine),round}))return stop(ended);
         for(const r of roster){
           if(r.id===self||r.id==='host')continue;

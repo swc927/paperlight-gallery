@@ -405,7 +405,7 @@ export async function makeRoom(scene) {
     if(mode==='study'){
       for(let i=0;i<6;i++)display(g,sketchMaps[i],i,(i%3-1)*1.21,2.79-1.25*Math.floor(i/3),.99,true,frames);
       const sign=canvas(1200,330,(c,w,h)=>{
-        c.textAlign='center';c.fillStyle='#784135';c.font='135px Display, Georgia';c.fillText('Paperlight',w/2,163);
+        c.textAlign='center';c.fillStyle='#784135';c.font='135px Display, Georgia';c.fillText('PhantaBear',w/2,163);
         c.font='bold 38px Nunito, sans-serif';c.fillText('T H E    P E N C I L    S T U D I E S',w/2,269);
       });
       picture(g,sign,3.1,.85,0,4.17,.05,{transparent:true});return;

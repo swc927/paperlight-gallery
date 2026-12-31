@@ -30,7 +30,7 @@ export function arrivalPlate(number){
     </g>
     <g>${leaves}</g><g transform="scale(-1 1)">${leaves}</g>
     <g text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" fill="#ffe8bd">
-      <text y="-194" font-size="18" letter-spacing="5">PAPERLIGHT</text>
+      <text y="-194" font-size="18" letter-spacing="5">PHANTABEAR</text>
       <text y="-44" font-size="14" letter-spacing="3">COLLECTION</text>
       <rect x="-121" y="-24" width="242" height="51" fill="#241725" opacity=".38" rx="6"/>
       <text y="24" font-family="Georgia,serif" fill="#fff3cc" font-size="${number.length===5?60:72}">#${number}</text>

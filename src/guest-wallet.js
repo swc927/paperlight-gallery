@@ -1,11 +1,11 @@
 import { keccak_256 } from '@noble/hashes/sha3';
 import { bytesToHex } from '@noble/hashes/utils';
+import {isSlot,slotValue} from './booking.js';
 import { openSeaItem } from './opensea.js';
 
 const MAINNET = '0x1';
 export const phantaContract='0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
 export const walletPageSize=12;
-const PRICE = '0x2386f26fc10000'; // 0.01 ETH in wei
 const prompted = new Set();
 
 function isAddress(value) {
@@ -147,21 +147,21 @@ export async function verifyOwner(wallet,number){
     throw Error('This account does not own PhantaBear #'+number+'. Choose another bear or reconnect with its owner.');
 }
 
-export function validateOrder(wallet,order,number) {
+export function validateOrder(wallet,order,number,slot=order?.slot) {
   if (!openSeaItem('PhantaBear',number) || order?.number !== number ||
       typeof order.id !== 'string' || !/^[0-9a-f]{32}$/.test(order.id) ||
       !isAddress(order.payer) || order.payer !== order.payer.toLowerCase() || order.payer !== wallet?.payer ||
       !checksummed(order.recipient) || order.recipient.toLowerCase() === order.payer ||
-      order.value !== PRICE || order.chainId !== MAINNET ||
+      !isSlot(slot) || order.slot!==slot || order.value!==slotValue(slot) || order.chainId !== MAINNET ||
       order.data !== '0x'+bytesToHex(new TextEncoder().encode('PhantaBear #'+number+' VVIP '+order.id))) {
     throw new Error('The payment details do not match this listing. Start again before paying.');
   }
 }
 
-export async function sendPayment(wallet,order) {
+export async function sendPayment(wallet,order,slot=order?.slot) {
   // Capture only validated primitives before any asynchronous wallet prompts.
   const snapshot = {...order};
-  validateOrder(wallet,snapshot,snapshot.number);
+  validateOrder(wallet,snapshot,snapshot.number,slot);
   const {id,payer,recipient,value,data,chainId} = snapshot;
   const provider = wallet.provider;
   if (typeof provider?.request !== 'function') throw new Error('Reconnect MetaMask before paying.');

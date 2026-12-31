@@ -78,25 +78,27 @@ try {
     }
     if (!$live) reply(['error'=>'New reservations are paused. You can still check an existing transfer.'],503);
     if ($action==='prepare') {
+        $slot = Chain::selection(field($_POST,'slot'),field($_POST,'value'));
         $number = field($_POST,'number');
         $payer = strtolower(field($_POST,'payer'));
         if (!preg_match('/^0x[a-f0-9]{40}$/D',$payer) || field($_POST,'consent')!=='yes')
             throw new InvalidArgumentException('Confirm the account and permission to display your print.');
+        $rank = null;
         $digest = field($_POST,'sourceHash');
         if ($digest !== '') {
             if ($_FILES) throw new InvalidArgumentException('Choose only one artwork source.');
             $salon->check($number,$payer);
-            $print = GuestArt::reuse($archive,$salon,$number,$digest);
+            $print = GuestArt::reuse($archive,$salon,$number,$digest,$rank);
         } else {
             $file = $_FILES['art'] ?? [];
             if (($file['error'] ?? 1)!==UPLOAD_ERR_OK || $file['size']>GuestArt::MAX_BYTES ||
                 !is_uploaded_file($file['tmp_name'])) throw new InvalidArgumentException('Upload the original PNG up to 8 MiB.');
             $salon->check($number,$payer);
             $png = file_get_contents($file['tmp_name']);
-            $print = validateArtwork($number,$png);
+            $print = validateArtwork($number,$png,$rank);
             $digest = hash('sha256',$png);
         }
-        reply($salon->prepare($number,$payer,$print,$digest));
+        reply($salon->prepare($number,$payer,$print,$slot,$digest,$rank));
     }
     if ($action==='cancel') {
         $salon->cancel(field($_POST,'id'),field($_POST,'nonce'));

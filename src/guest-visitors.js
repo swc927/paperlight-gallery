@@ -120,7 +120,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       play=null;ready=Math.max(ready,elapsed+1.8);
     }else if(roomTime!=null){
       // The same pair meets on the central aisle even for late arrivals.
-      const cycle=Math.floor(roomTime/20),age=roomTime%20-1;
+      const cycle=Math.floor(roomTime/42),age=roomTime%42-1;
       const source=people[cycle%2],target=people[1-cycle%2];
       const tool=handheld(source.spec);
       const kind=tool&&tool!=='skate'&&cycle%3!==2?tool:cycle%2?'necklace':'bag';
@@ -130,7 +130,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
     }else if(play){
       play.action.age+=dt;
       if(play.action.age>=play.action.duration){
-        play=null;ready=elapsed+6+(turn%4);
+        play=null;ready=elapsed+18+(turn%5);
       }
     }else if(elapsed>=ready){
       play=encounter(people,camera,first,turn);
@@ -138,7 +138,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       else ready=elapsed+.5;
     }
   }
-  function step(time,dt,index){
+  function step(time,dt,index,crew){
     elapsed+=dt;
     fx?.reset();
     const roomTime=shared?.time;
@@ -147,12 +147,12 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       const {actor,shadow}=person;
       const partner=play?.source===person?play.target:play?.target===person?play.source:null;
       person.rate+=Math.max(-4*dt,Math.min(4*dt,(partner?0:1)-person.rate));
-      if(roomTime==null)person.clock+=dt*person.rate;
+      if(roomTime==null)person.clock+=dt*person.rate*.74;
       else if(i<2){
         // Dwell for seven seconds, then make a complete return trip.
-        const lap=Math.floor(roomTime/20)+Math.max(0,roomTime%20-7)/13;
+        const lap=Math.floor(roomTime/42)+Math.max(0,roomTime%42-7)/35;
         person.clock=routes[i].period*(lap+.5-routes[i].offset);
-      }else person.clock=roomTime;
+      }else person.clock=roomTime*.64;
       const {x,z,yaw,attention,target}=salonPose(i,person.clock);
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const p=actor.root.position;
@@ -177,7 +177,8 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       });
     }
     const active=play&&play.action.age>=0?[play.action]:[];
-    if(index<0)shared?.layers(scene,null,-3,active);
+    if(index<0)shared?.layers(scene,crew?.root,-3,active);
+    if(crew)return active;
     if(active.length){
       fx??=createSocialFX(scene);
       fx.step(active);

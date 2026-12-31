@@ -1,0 +1,137 @@
+import {CircleGeometry,Mesh,MeshBasicMaterial,Vector3} from 'three';
+import {makeBear} from './bear-rig.js';
+import {makeProps} from './social-play.js';
+import {wealthTrait} from './wealth.js';
+import {words as w} from './social-menu.js';
+
+const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+// Arrival spots look down the main aisle. Pick a vacant spot on entry only.
+// Reordering the room or promoting a new host must never move a walking bear.
+export function arrival(rows,id){
+  const here=rows.filter(r=>r.id!==id&&r.privateSalon&&r.salon);
+  const points=[[-.72,2.62],[.92,1.9],[.67,3.65],[-1.8,1.8],[-2.35,3],[2.36,2.62],
+    [-.48,1.02],[1.97,.74],[0,4.62],[-2.73,.58],[3.14,1.28],[-1.86,4.14]];
+  const [x,z]=points.find(([x,z])=>here.every(r=>Math.hypot(x-r.salon.x,z-r.salon.z)>1.09))||points[0];
+  return {x,z,yaw:0,pitch:-.12};
+}
+export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,openTools,closeTools,walk}){
+  const hud=canvas.closest('.gSalon'),layer=hud.querySelector('#gLabels'),mobile=matchMedia('(pointer:coarse)').matches;
+  const shape=new CircleGeometry(.56,22),material=new MeshBasicMaterial({color:0x100617,transparent:true,opacity:.38,depthWrite:false});
+  const peers=new Map(),anchor=new Vector3(),first=visit.active?arrival(visit.rows,visit.mine().id):{x:0,z:2.65,yaw:0,pitch:-.1};
+  Object.assign(eye,first);
+  const motion={x:eye.x,z:eye.z,yaw:Math.PI,speed:0};
+  let frame=0,forced=0,bubble;
+  function spawn(i,id){
+    const actor=makeBear(bears[i]),shadow=new Mesh(shape,material);
+    actor.root.userData.salonMember=id||'self';
+    actor.root.scale.setScalar(.86);
+    shadow.rotation.x=-Math.PI/2;
+    scene.add(actor.root,shadow);
+    let tag;
+    if(id){
+      tag=document.createElement('span');
+      tag.dataset.salonFriend=id;
+      tag.textContent=bears[i].name+'  #'+bears[i].number;
+      layer.append(tag);
+    }
+    return {actor,shadow,tag,i,placed:false};
+  }
+  function release({actor,shadow,tag}){
+    actor.dispose();shadow.removeFromParent();tag?.remove();
+  }
+  const self=spawn(me),root=self.actor.root;
+  root.position.set(eye.x,0,eye.z);root.rotation.y=Math.PI;
+  const notice=hud.querySelector('#gNotice');
+  function notify(text){
+    clearTimeout(bubble);notice.textContent=text;notice.hidden=false;
+    bubble=setTimeout(()=>{notice.hidden=true},2800);
+  }
+  const props=makeProps({bears,hud,face,music,notify,menu:openTools,close:'',exit:closeTools,
+    change:()=>{},context:()=>({scene,root,me,visit,wing:9}),
+    stage(kind,target){
+      walk();
+      if(target){
+        forced=performance.now()+2900;
+        motion.yaw=Math.atan2(target.position.x-eye.x,target.position.z-eye.z);
+      }
+    }});
+  const button=hud.querySelector('#gProps');
+  button.onclick=()=>props.open();
+  button.textContent=w('Props','道具');
+  hud.querySelector('#gCamera').onclick=()=>{third=!third;walk();label()};
+  let third=visit.active;
+  function label(){
+    const b=hud.querySelector('#gCamera');
+    b.textContent=third?w('First person','第一人称','第一人稱'):w('See my bear','看我的熊');
+    b.setAttribute('aria-pressed',String(third));
+  }
+  label();
+  // Clip the follow camera against the actual eight walls. A close-up
+  // changes the local view only, leaving the other players in place.
+  function position(index,dt,walking){
+    frame++;
+    props.reset();
+    const speed=Math.hypot(eye.x-motion.x,eye.z-motion.z)/Math.max(.001,dt);
+    motion.speed=walking?Math.min(2.88,speed):0;
+    if(motion.speed>.04){
+      forced=0;motion.yaw=Math.atan2(eye.x-motion.x,eye.z-motion.z);
+    }else if(performance.now()>forced)motion.yaw=eye.yaw+Math.PI;
+    motion.x=eye.x;motion.z=eye.z;
+    const s=Math.sin(eye.yaw),c=Math.cos(eye.yaw);
+    let d=third&&index<0?3.16:0;
+    for(let j=0;j<8&&d>0;j++){
+      const x=Math.sin(j*Math.PI/4),z=Math.cos(j*Math.PI/4),along=x*s+z*c;
+      if(along>.01)d=Math.min(d,Math.max(0,(5.81-x*eye.x-z*eye.z)/along));
+    }
+    if(d<1.42)d=0;
+    const pitch=d?Math.min(.45,eye.pitch):eye.pitch;
+    camera.position.set(eye.x+d*s,d?Math.max(.8,Math.min(4.8,2.05-d*Math.sin(pitch))):1.62,eye.z+d*c);
+    camera.rotation.set(pitch,eye.yaw,0,'YXZ');
+    camera.updateMatrixWorld();
+    draw(self,motion,dt,index,!!d);
+    const others=visit.others();
+    for(const [id,g] of peers)if(!others.some(r=>r.id===id&&r.bear===g.i&&r.privateSalon&&r.salon)){
+      release(g);peers.delete(id);
+    }
+    let builds=mobile?1:3;
+    for(const r of others){
+      if(!r.privateSalon||!r.salon||!wealthTrait(bears[r.bear])||r.bear===me)continue;
+      let g=peers.get(r.id);
+      if(!g){
+        if(builds--<=0)continue;
+        peers.set(r.id,g=spawn(r.bear,r.id));
+      }
+      draw(g,r.salon,dt,index,true);
+    }
+    const count=String(peers.size+1);
+    if(hud.dataset.players!==count)hud.dataset.players=count;
+  }
+  function draw(g,p,dt,index,show){
+    const {actor,tag,shadow}=g,body=actor.root,q=body.position;
+    const d=Math.hypot(p.x-q.x,p.z-q.z),k=!g.placed||d>2.1||!tag?1:1-Math.exp(-dt*13);
+    q.x+=(p.x-q.x)*k;q.z+=(p.z-q.z)*k;
+    body.rotation.y=turn(body.rotation.y,p.yaw,g.placed?Math.min(1,dt*12):1);
+    g.placed=true;
+    const distance=q.distanceToSquared(camera.position);
+    anchor.set(q.x,1.87,q.z).project(camera);
+    const centered=index>=0&&Math.abs(anchor.x)<.66;
+    const visible=show&&distance>1&&(!tag||Math.hypot(q.x-camera.position.x,q.z-camera.position.z)>.74)&&!centered;
+    body.visible=shadow.visible=visible;
+    shadow.position.set(q.x,.014,q.z);
+    const inFrame=visible&&anchor.z>0&&anchor.z<1&&Math.abs(anchor.x)<1.18&&Math.abs(anchor.y)<1.2;
+    if(tag){
+      const hide=!inFrame||index>=0||Math.abs(anchor.x)>.93||Math.abs(anchor.y)>.82;
+      if(tag.hidden!==hide)tag.hidden=hide;
+      if(!hide)tag.style.transform='translate('+Math.round((1+anchor.x)*canvas.clientWidth/2)+'px,'+
+        Math.round((1-anchor.y)*canvas.clientHeight/2)+'px) translate(-50%,-100%)';
+    }
+    if(!mobile||!tag||inFrame&&distance<29||(frame+g.i)%(inFrame?2:4)===0)
+      actor.update(performance.now()/1000,p.speed/.86);
+  }
+  return {root,motion,first,position,reset:()=>{motion.speed=0},get action(){return props.packet(me,9)},
+    apply:(dt,time,actions)=>props.step(dt,time,actions),
+    dispose(){
+      clearTimeout(bubble);props.clear();release(self);peers.forEach(release);
+      shape.dispose();material.dispose();
+    }};
+}

@@ -1,5 +1,6 @@
 // Original lacquer panels and inlaid surfaces for empty and occupied bays.
 import * as T from 'three';
+import {words as text} from './social-menu.js';
 const TAU=2*Math.PI;
 const random=seed=>()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
 export function paint(w,h,draw){
@@ -79,23 +80,45 @@ export function moonStudy(i,number){
       c.save();c.translate(x,y);c.scale(x>384?-1:1,y>384?-1:1);
       c.strokeRect(7,7,40,40);c.strokeRect(15,15,23,23);c.restore();
     }
-    type(c,number?'PhantaBear #'+number:'Exhibit your bear',384,642,63,'#fff1c6',625);
-    type(c,number?'T A P    T O    V I E W':'T A P    T O    A P P L Y',384,705,23,'#ffda9b',535,true);
+    type(c,number?'PhantaBear #'+number:text('Exhibit your bear','展出你的熊','展出你的熊'),384,642,63,'#fff1c6',625);
+    type(c,number?text('T A P    T O    V I E W','点击查看','點擊查看'):text('T A P    T O    A P P L Y','点击申请','點擊申請'),384,705,23,'#ffda9b',535,true);
   });
 }
-export function nameplate(number){
-  return paint(720,96,(c,w,h)=>{
-    wash(c,w,h,'#462435','#221624','#180e1c');
-    type(c,number?'PhantaBear #'+number:'Open for exhibition',w/2,h/2,54,'#ffde98',626);
-    for(const x of [26,w-26]){
-      c.save();c.translate(x,h/2);c.rotate(Math.PI/4);c.fillStyle='#efbe69';c.fillRect(-7,-7,14,14);c.restore();
+export function nameplate(entry){
+  return paint(1152,192,(c,w,h)=>{
+    wash(c,w,h,'#442735','#241521','#120c18');
+    c.lineWidth=2;c.strokeStyle='#ca975f';c.strokeRect(6,6,w-12,h-12);
+    if(entry?.number==null){
+      type(c,text('Open for exhibition','开放展位','開放展位'),w/2,h/2,77,'#ffde98',930);
+      return;
     }
+    const title='PhantaBear #'+entry.number;
+    const rarity=entry.rarityLabel,price=entry.priceLabel,queue=entry.queueLabel;
+    const cx=512;
+    // Keep the price separate from a rarity rank. The wallet and schedule
+    // live on the detail card, which remains the accessible text equivalent.
+    c.fillStyle='#c6965d8c';c.fillRect(cx,28,2,h-56);
+    c.save();c.translate(cx,h/2);c.rotate(Math.PI/4);
+    c.fillStyle='#ffda9c';c.fillRect(-10,-10,20,20);c.restore();
+    type(c,title,cx/2,price?60:96,70,'#fff1ce',cx-62);
+    if(price)type(c,price+' '+text('/ month','/ 月'),cx/2,134,50,'#ffd180',cx-62,true);
+    const right=(w+cx)/2;
+    type(c,rarity||text('Guest exhibition','嘉宾展览','嘉賓展覽'),right,queue?61:96,64,'#ffdf96',w-cx-64,true);
+    if(queue)type(c,queue,right,134,51,'#fff2df',w-cx-64,true);
+  });
+}
+export function backlight(){
+  return paint(512,512,c=>{
+    // Only the penumbra is visible behind the projecting enamel housing.
+    c.shadowColor='#ffb857';c.fillStyle='#ffd677';c.shadowBlur=42;
+    c.fillRect(42,42,428,428);c.shadowBlur=15;c.fillRect(42,42,428,428);
   });
 }
 export function lettering(){
   return paint(1024,144,(c,w,h)=>{
-    type(c,'Collectors’ Salon',512,78,116,'#643d23',973);
-    type(c,'Collectors’ Salon',512,73,116,'#ffdfa4',973);
+    const sign=text('Collectors’ Salon','收藏家会所','收藏家會所');
+    type(c,sign,512,78,116,'#643d23',973);
+    type(c,sign,512,73,116,'#ffdfa4',973);
   });
 }
 export function panel(){

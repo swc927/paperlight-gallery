@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#39283a">
-<title>Paperlight · Marina Bay Gallery</title>
+<title>PhantaBear · Marina Bay Gallery</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -22,12 +22,12 @@
 <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
 <symbol id="move" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M6 8l-4 4 4 4m12-8 4 4-4 4M8 6l4-4 4 4m-8 12 4 4 4-4"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
-<symbol id="cranelogo" viewBox="0 0 66 56"><g stroke="none"><path fill="#ffdfaf" d="M0 13l35 10-10 18z"/><path fill="#fa8a7a" d="M5 1l34 22-9 18z"/><path fill="#fff6df" d="M30 41L58 0 43 37z"/><path fill="#ffb897" d="M25 41l26-21 9 0-14 12-5 12-20 10z"/><path fill="#ffecdb" d="M50 23l10-3 6 7-8-3-16 17z"/><path fill="#eb6a5c" d="M0 13l30 28-14-7z"/></g></symbol>
+<symbol id="phantaMark" viewBox="0 0 66 56"><g stroke="none"><path fill="#fff2c8" d="M12 20C-2 14 4-3 17 2q5 2 6 7 10-3 20 0c2-9 15-11 19-3q4 10-8 15c11 24-8 34-21 34S0 45 12 20Z"/><path fill="#ee8d54" d="M10 7q8-4 9 4l-5 4Q6 13 10 7m46 0q-8-4-9 4l5 4q8-2 4-8"/><ellipse fill="#e99d56" cx="33" cy="31" rx="23.5" ry="21"/><path fill="#fff4d8" d="M23 40c0-12 20-12 20 0s-20 12-20 0"/><g fill="#261729" stroke="#36152f" stroke-width="3.8" stroke-linejoin="round"><path d="M6 23h54M33 38l-2-1h4z"/><path id="starLens" d="m20 13 4.4 8.1 9.1 1.2-6.6 6.3 1.6 9L20 33l-8.5 4.6 1.6-9-6.6-6.3 9.1-1.2Z"/><path d="m46 13 4.4 8.1 9.1 1.2-6.6 6.3 1.6 9L46 33l-8.5 4.6 1.6-9-6.6-6.3 9.1-1.2Z"/></g><g fill="#ffe488"><path d="m20 18 2.4 5 5.8.8-4.2 4 1 5.2-5-2.5-5 2.5 1-5.2-4.2-4 5.8-.8zM46 18l2.4 5 5.8.8-4.2 4 1 5.2-5-2.5-5 2.5 1-5.2-4.2-4 5.8-.8Z"/></g><path fill="none" stroke="#35192b" stroke-width="1.8" stroke-linecap="round" d="M29 42q4 4 8 0"/></g></symbol>
 </defs></svg>
 <canvas id="world" aria-label="Three-dimensional gallery. Move with W A S D. Drag to look around."></canvas>
 <div id="shading"></div>
 <div id="hud">
-  <header><svg class="logo"><use href="#cranelogo"/></svg><div><h1>Paperlight</h1><small id="location">MARINA BAY GALLERY</small></div></header>
+  <header><svg class="logo"><use href="#phantaMark"/></svg><div><h1>PhantaBear</h1><small id="location">MARINA BAY GALLERY</small></div></header>
   <nav aria-label="Gallery controls">
     <button id="galleries" aria-label="Galleries" aria-haspopup="dialog" aria-keyshortcuts="G" title="Galleries (G)"><svg aria-hidden="true"><use href="#frames"/></svg><span>Galleries</span></button>
     <button id="stories" aria-label="Scenes" aria-haspopup="dialog" aria-keyshortcuts="C" title="Scenes (C)"><svg aria-hidden="true"><use href="#clapper"/></svg><span>Scenes</span></button>
@@ -52,7 +52,7 @@
 </div>
 <div id="overlay" hidden role="dialog" aria-modal="true" aria-label="Gallery"></div>
 <div id="toast" role="status"></div>
-<div id="loading"><svg class="logo"><use href="#cranelogo"/></svg><h1>Paperlight</h1><small>OPENING THE GALLERY</small><div class="bar"></div></div>
+<div id="loading"><svg class="logo"><use href="#phantaMark"/></svg><h1>PhantaBear</h1><small>OPENING THE GALLERY</small><div class="bar"></div></div>
 <script type="application/json" id="textures">ASSET_DATA</script>
 <script type="application/json" id="wing-art">WING_DATA</script>
 <script type="application/json" id="cast-voice">CAST_DATA</script>

@@ -7,7 +7,7 @@ Bears|选熊|選熊
 Camera|拍照
 Friends|好友
 Your visit|畅游画廊|暢遊畫廊
-Paperlight / Marina Bay|Paperlight / 滨海湾|Paperlight / 濱海灣
+PhantaBear / Marina Bay|PhantaBear / 滨海湾|PhantaBear / 濱海灣
 Marina Bay|滨海湾|濱海灣
 Marina Bay Gallery|滨海湾画廊|濱海灣畫廊
 Marina Bay rooftop|滨海湾天台|濱海灣天台
@@ -232,7 +232,7 @@ Choose bear|选熊|選熊
 Walk together|一起逛
 Room chat|房间聊天|房間聊天
 Leave room|离开房间|離開房間
-Paperlight · Friends|Paperlight · 好友
+PhantaBear · Friends|PhantaBear · 好友
 Your room|你的房间|你的房間
 Opening room|正在进入房间|正在進入房間
 You’re invited|好友邀请你加入|好友邀請你加入
@@ -279,7 +279,7 @@ Choose a bear|选择小熊|選擇小熊
 Find a bear|查找小熊
 Name, # or outfit|名字、编号或造型|名字、編號或造型
 Photo gallery ↗|图片画廊 ↗|圖片畫廊 ↗
-Paperlight companions|Paperlight · 小熊伙伴|Paperlight · 小熊夥伴
+PhantaBear companions|PhantaBear · 小熊伙伴|PhantaBear · 小熊夥伴
 New group|换一组|換一組
 Last group|上一组|上一組
 Show bears|筛选小熊|篩選小熊

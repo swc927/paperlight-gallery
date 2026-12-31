@@ -164,7 +164,7 @@ if (!is_string($number) || !preg_match(NUMBER,$number)) $number='';
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#281423"><title>PhantaBear · Paperlight photos</title>
+<meta name="theme-color" content="#281423"><title>PhantaBear · Gallery photos</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
@@ -220,7 +220,7 @@ footer{margin:36px auto 0;border-top:1px solid #bf9d83;padding-top:18px;font-siz
 <script defer src="/prints.js"></script>
 <script defer src="/transfer-events.js"></script>
 </head><body data-block="<?=$block?>">
-<header><div class="top"><span class="brand">Paperlight</span><a href="/">Enter 3D gallery →</a></div></header>
+<header><div class="top"><span class="brand">PhantaBear</span><a href="/">Enter 3D gallery →</a></div></header>
 <main>
 <small>PhantaBear &nbsp; · &nbsp; Photo collection</small>
 <h1>Collectors’ prints</h1>

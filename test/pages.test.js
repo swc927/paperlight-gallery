@@ -11,7 +11,7 @@ test('Pages refuses fallback art or a different collection of the same size',()=
 });
 test('Pages gives the shared link a title and embedded icon',()=>{
   const page=pagesTemplate(readFileSync(new URL('../src/index.html',import.meta.url),'utf8'));
-  assert.match(page,/<title>Jay Chou Fan Gallery · 93 PhantaBears/);
+  assert.match(page,/<title>PhantaBear · Jay Chou Fan Gallery/);
   assert.match(page,/href="data:image\/svg\+xml,/);
   assert.match(page,/OPENING THE PHANTABEAR GALLERY/);
 });

@@ -12,7 +12,25 @@ final class Chain
 {
     private const RPC = 'https://ethereum-rpc.publicnode.com';
     private const BEARS = '0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
-    private const PRICE = '0x2386f26fc10000'; // 10^16 wei. Never use floats for money.
+    // Fixed integer wei quantities for the centre, flanking and side frames.
+    // Keep a prepared order bound to its original frame and exact price.
+    public static function frameValue(int $slot): string
+    {
+        return match ($slot) {
+            0 => '0x16345785d8a0000',       // 0.10 ETH
+            1, 5 => '0xb1a2bc2ec50000',     // 0.05 ETH
+            2, 3, 4 => '0x2386f26fc10000',  // 0.01 ETH
+            default => throw new InvalidArgumentException('Choose a valid frame.'),
+        };
+    }
+
+    public static function selection(string $slot, string $value): int
+    {
+        if (!preg_match('/^[0-5]$/D', $slot) || self::frameValue((int)$slot) !== $value)
+            throw new InvalidArgumentException('Choose a frame and review the current price before continuing.');
+        return (int)$slot;
+    }
+
     private const NUMBER = '(?:0|[1-9][0-9]{0,3}|10000)';
     private const LIMIT = 1048576;
     private $customRpc;
@@ -164,6 +182,11 @@ final class Chain
         $recipient = self::hex($order['recipient'] ?? null, 20);
         $ref = self::hex($order['data'] ?? null);
         $after = $order['afterBlock'] ?? null;
+        // The old service can still have unconfirmed 0.01 ETH references.
+        $legacy = !array_key_exists('slot', $order) && !array_key_exists('value', $order);
+        self::expect($legacy || (is_int($order['slot'] ?? null) && $order['slot'] >= 0 && $order['slot'] <= 5 &&
+            ($order['value'] ?? null) === self::frameValue($order['slot'])));
+        $expected = $legacy ? self::frameValue(2) : $order['value'];
         self::expect(is_int($after) && $after > 0 && strlen($ref) > 2 && strlen($ref) <= 514 &&
             is_string($order['number'] ?? null) && preg_match('/^' . self::NUMBER . '$/D', $order['number']) &&
             $payer !== $recipient &&
@@ -177,7 +200,7 @@ final class Chain
             array_key_exists('to', $tx) && array_key_exists('blockNumber', $tx));
         if ($tx['to'] === null || self::quantity($tx['chainId'] ?? null) !== '0x1' ||
             self::hex($tx['to'], 20) !== $recipient || self::hex($tx['from'] ?? null, 20) !== $payer ||
-            self::quantity($tx['value'] ?? null, 64) !== self::PRICE || self::hex($tx['input'] ?? null) !== $ref) {
+            self::quantity($tx['value'] ?? null, 64) !== $expected || self::hex($tx['input'] ?? null) !== $ref) {
             return ['status' => 'invalid'];
         }
         if ($tx['blockNumber'] === null) {

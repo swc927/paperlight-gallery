@@ -12,9 +12,11 @@ function originalInfo(string $number): array {
     return GuestArt::original($number);
 }
 
-function validateArtwork(string $number, string $png): string {
+function validateArtwork(string $number, string $png, ?int &$rank=null): string {
     if (!GuestArt::size($png)) throw new InvalidArgumentException('Choose the original square PNG.');
-    return GuestArt::printFromUpload($png, originalInfo($number));
+    $source = originalInfo($number);
+    $rank = $source['rank'];
+    return GuestArt::printFromUpload($png, $source);
 }
 
 final class GuestArt {
@@ -51,11 +53,12 @@ final class GuestArt {
             throw new InvalidArgumentException('Invalid PhantaBear number.');
         }
         $item = 'https://opensea.io/item/ethereum/' . self::CONTRACT . '/' . $number;
-        $url = self::source($number, self::download($item, 'text/html'));
+        $rank = null;
+        $url = self::source($number, self::download($item, 'text/html'), $rank);
         $original = self::download($url, 'image/png');
         $size = self::size($original);
         if (!$size) throw new RuntimeException('The original artwork format could not be verified.');
-        return ['url' => $url, 'sha256' => hash('sha256', $original), 'size' => $size]
+        return ['rank' => $rank, 'url' => $url, 'sha256' => hash('sha256', $original), 'size' => $size]
             + ($withFile ? ['png'=>$original] : []);
     }
 
@@ -65,7 +68,7 @@ final class GuestArt {
         return (is_string($known) && hash_equals($known,$hash)) || $salon->previouslyShown($number,$hash);
     }
 
-    public static function reuse(array $archive, Salon $salon, string $number, string $expected): string {
+    public static function reuse(array $archive, Salon $salon, string $number, string $expected, ?int &$rank=null): string {
         if (!self::supplied($archive,$salon,$number,$expected)) {
             throw new InvalidArgumentException('Please supply this original PNG once.');
         }
@@ -75,12 +78,15 @@ final class GuestArt {
         if (!hash_equals($expected,$source['sha256'])) {
             throw new InvalidArgumentException('The original changed. Check the bear again before paying.');
         }
+        $rank = $source['rank'];
         return self::printFromUpload($source['png'],$source);
     }
 
     // Read only the item JSON. Recommendations, thumbnails and redirects are
     // ineligible. If OpenSea changes its page format, decline before checkout.
-    public static function source(string $number, string $html): string {
+    public static function source(string $number, string $html, ?int &$rank=null): string {
+        $rank = null;
+        $ranks = [];
         $address = self::CONTRACT;
         $url = null;
         $offset = 0;
@@ -101,9 +107,16 @@ final class GuestArt {
                 ($url !== null && $url !== $next)) {
                 throw new RuntimeException('Unverified original artwork location.');
             }
+            // Optional attribution only, from this same verified item.
+            // Neither the client nor a related listing can supply a rank.
+            $n = $row['rarity']['rank'] ?? null;
+            if (is_int($n) && $n >= 1 && $n <= 10000 && ($row['rarity']['totalSupply'] ?? null) === 10000) {
+                $ranks[$n] = true;
+            }
             $url = $next;
         }
         if ($url === null) throw new RuntimeException('No verified original PNG found.');
+        if (count($ranks) === 1) $rank = array_key_first($ranks);
         return $url;
     }
 

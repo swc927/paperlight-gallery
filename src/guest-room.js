@@ -1,15 +1,17 @@
 // The VVIP salon uses an independent renderer. Its only external resources
-// are the art URLs of confirmed entries on the currently selected page.
+// are confirmed exhibition images. House portraits use the local collection.
+import {salonParty} from './salon-party.js';
 import {pickShowOff} from './show-off.js';
 import {createGuestVisitors} from './guest-visitors.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {glassFinish,glazingFrag} from './print-glass.js';
-import {moonStudy,nameplate,lettering,panel,glow,marble,windowView} from './guest-room-art.js';
+import {salonFrames} from './salon-frames.js';
+import {moonStudy,nameplate,lettering,panel,glow,marble,windowView,backlight} from './guest-room-art.js';
 
 const R=6.4, HEIGHT=6.3, STEP=Math.PI/4, WIDTH=2*R*Math.tan(STEP/2);
-const walls=[0,1,7,2,6,4],gold=0xfac678,bronze=0x945632,ivory=0xfff2cb,onyx=0x271c2a;
+const walls=[0,1,2,4,6,7],gold=0xfac678,bronze=0x945632,ivory=0xfff2cb,onyx=0x271c2a;
 const basis=a=>new T.Matrix4().makeRotationY(a).setPosition(-R*Math.sin(a),0,-R*Math.cos(a));
 
 function marbleFloor(stone){
@@ -55,7 +57,7 @@ function monogram(){
   return new T.ExtrudeGeometry(letters,{depth:.05,bevelThickness:.013,bevelSize:.012,bevelSegments:2});
 }
 
-export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[],shared}){
+export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[],shared,club}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.045,35);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textureSet=new Set();
@@ -123,7 +125,8 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   const lamp=new T.PointLight(0xffd29c,39,10,1.75);lamp.position.set(0,4.8,-1.3);scene.add(lamp);
   const key=new T.DirectionalLight(0xffffed,1.4);key.position.set(2,4,3);scene.add(key);
 
-  const slots=[],hits=[],obstacles=[];
+  const slots=[],hits=[],obstacles=[],spark=[],frames=salonFrames();
+  const aura=basic(backlight(),true);aura.blending=T.AdditiveBlending;aura.opacity=.62;
   const rope=new T.TubeGeometry(new T.CatmullRomCurve3([
     new T.Vector3(-1.6,.65,.93),new T.Vector3(0,.29,.93),new T.Vector3(1.6,.65,.93)
   ]),20,.033,8,false);
@@ -152,8 +155,8 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
       return;
     }
     if(i===0||i===4){
-      part(letters,brass,0xffffff,.035,4.88,.13,1,1,1);
-      board(sign,0,4.43,.18,3.43,.49);
+      part(letters,brass,0xffffff,.035,4.97,.13,1,1,1);
+      board(sign,0,4.68,.18,2.99,.42);
     }else{
       for(let j=-6;j<=6;j++){
         const h=.95-.13*Math.abs(j);
@@ -161,26 +164,73 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
         part(gem,light,ivory,.193*j,4.89+.5*h,.15,.042,.072,.042);
       }
     }
-    // Recessed diffuser, gilded moulding, velvet mat and reflective glaze.
-    for(const [size,z,color,mat] of [[3.24,.05,onyx,satin],[3.18,.104,bronze,metal],[3.04,.16,gold,metal],[2.97,.196,onyx,satin],[2.89,.222,ivory,light],[2.79,.241,gold,metal],[2.73,.255,onyx,satin]]){
-      box(mat,color,0,2.45,z,size,size,.087);
+    // Centre, flanking pair and three smaller side or rear cabinets.
+    const centre=slot===0,premium=slot===1||slot===5;
+    const side=centre?2.96:premium?2.4:2.02,y=centre?2.65:premium?2.54:2.43;
+    const reach=side/2+.285,base=y-reach,bar=base-.306;
+    const span=centre?3.16:premium?2.96:2.82;
+    frames.add(matrix,side,y,slot);
+    part(flat,aura,0xffffff,0,y,.01,reach*2.37,reach*2.37,1);
+    // Share the brocade backing until each portrait is decoded. Generating
+    // a second set of six full-sized temporary paintings slows phone entry.
+    const empty=wallsilk.map;
+    const print=board(basic(empty),0,y,.334,side,side);
+    board(glazing,0,y,.344,side,side);
+    // The gold corner rosettes catch the same spark pass as the cut glass.
+    for(const sx of [-1,1])for(const sy of [-1,1]){
+      const corner=reach-.105,x=sx*corner,h=y+sy*corner;
+      box(metal,bronze,x,h,.405,.164,.164,.055,0,0,STEP);
+      box(metal,gold,x,h,.43,.134,.134,.043,0,0,STEP);
+      part(gem,metal,0xffedc7,x,h,.457,.065,.065,.04);
+      for(const sign of [1,-1]){
+        const d=sign*.093;
+        part(gem,light,ivory,x+d,h+d,.406,.012,.045,.012,0,0,-STEP);
+      }
+      const star=new T.Vector3(x,h,.494).applyMatrix4(matrix);
+      spark.push(star.x,star.y,star.z);
     }
-    const empty=keep(moonStudy(slot));
-    const print=board(basic(empty),0,2.45,.306,2.68,2.68);
-    board(glazing,0,2.45,.315,2.68,2.68);
-    box(metal,gold,0,.67,.185,2.39,.368,.17);
-    const plaque=board(basic(nameplate()),0,.67,.276,2.32,.31);
-    slots[slot]={print,plaque,empty};
+    for(const s of [-1,1]){
+      for(const t of [0,1]){
+        const u=reach-.102,offset=(1-t)*s*u;
+        const width=centre?.935:.559;
+        const a=t?s*u:0;
+        box(metal,gold,offset,y+a,.375,t?width:.063,t?.063:width,.038);
+        box(satin,onyx,offset,y+a,.401,t?width-.04:.035,t?.035:width-.04,.018);
+        box(light,ivory,offset,y+a,.412,t?width-.12:.017,t?.017:width-.12,.01);
+      }
+    }
+    if(centre){
+      // Fluted gold wings set the principal case apart at the entrance.
+      for(const sx of [-1,1]){
+        for(let j=0;j<5;j++){
+          const x=sx*(1.4+.087*j),length=.61-.088*j;
+          box(metal,gold,x,5.28,.18,.028,length,.032);
+          part(gem,light,ivory,x,5.34+length*.5,.18,.027,.058,.027);
+        }
+        for(let j=0;j<3;j++){
+          const x=sx*(reach+.055+j*.054),length=2.84-.47*j;
+          box(metal,gold,x,y,.107,.026,length,.036);
+          for(const d of [-1,1])part(gem,light,ivory,x,y+d*(length*.5+.07),.107,.028,.062,.028);
+        }
+      }
+    }
+    // Keep the brass lettering above the cord when viewed from the aisle.
+    box(satin,onyx,0,bar,.142,span+.105,.607,.25);
+    box(metal,gold,0,bar,.269,span+.057,.556,.063);
+    const plaque=board(basic(nameplate()),0,bar,.302,span,.508);
+    slots[slot]={print,plaque,empty,reach,span,y,bar};
     print.userData.slot=plaque.userData.slot=slot;hits.push(print,plaque);
-    for(const x of [-1.6,1.6]){
+    const post=span/2+.243;
+    for(const x of [-post,post]){
       shadow(x,.93,.79,.79);
       part(drum,metal,bronze,x,.054,.93,.19,.086,.19);
-      part(drum,metal,gold,x,.355,.93,.043,.606,.043);
-      part(globe,metal,gold,x,.668,.93,.092,.092,.092);
+      part(drum,metal,gold,x,.326,.93,.043,.532,.043);
+      part(globe,metal,gold,x,.585,.93,.092,.092,.092);
     }
-    part(rope,satin,0xad183b,0,0,0,1,1,1);
+    part(rope,satin,0xad183b,0,-.09,0,post/1.6,1,1);
   }
   for(let i=0;i<8;i++){matrix.copy(basis(i*STEP));galleryWall(i)}
+  scene.add(frames.finish());
   matrix.identity();
 
   // Radial glazed ceiling and the stepped crystal light above the medallion.
@@ -225,7 +275,6 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
       diffuseColor.rgb+=pow(clamp(edge,0.,1.),3.)*vec3(.118,.039,.047);
     `);
   };
-  const spark=[];
   const flute=new T.LatheGeometry([[.003,0],[.024,.024],[.038,.074],[.04,.159],[.038,.169]]
     .map(([r,y])=>new T.Vector2(r,y)),14);
   const glass=new T.MeshPhongMaterial({shininess:80,specular:0xfffcf2,transparent:true,opacity:.44,depthWrite:false});
@@ -371,34 +420,52 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   const keys=new Set(),stick=new T.Vector2(),ray=new T.Raycaster(),pointer=new T.Vector2();
   const home={x:0,z:4.91,yaw:0,pitch:.127};
   const eye={...home};
+  const crew=club&&salonParty({...club,scene,camera,bears,canvas,eye,walk(){index=-1;target=null}});
+  if(crew)Object.assign(home,crew.first);
   let patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
   const loader=new T.TextureLoader();
   function setEntries(entries){
     if(disposed)return;
+    const display=[];
+    for(const [i,e] of entries.entries())if(e)display[e.slot??i]=e;
     slots.forEach((slot,i)=>{
-      const entry=entries[i],previous=slot.entry;
-      slot.entry=entry;
-      if(previous?.image===entry?.image&&previous?.number===entry?.number)return;
+      const entry=display[i],previous=slot.entry,first=!('entry' in slot);
+      slot.entry=entry?{...entry}:undefined;
       const {print,plaque,empty}=slot;
-      remove(plaque.material.map);
-      plaque.material.map=keep(nameplate(entry?.number));
+      // Days and rank can change independently of the portrait. A price or
+      // queue refresh must never initiate a second download of the same art.
+      if(['number','rarityLabel','queueLabel','priceLabel'].some(key=>entry?.[key]!==previous?.[key])){
+        remove(plaque.material.map);
+        plaque.material.map=keep(nameplate(entry));
+      }
+      if(!first&&previous?.image===entry?.image&&previous?.number===entry?.number&&!slot.retry)return;
+      slot.retry=false;
       if(print.material.map!==empty)remove(print.material.map);
-      const fallback=entry?keep(moonStudy(i,entry.number)):empty;
-      print.material.map=fallback;
-      // Ignore any late image from an earlier page, including after leaving.
-      const pending=slot.pending=entry?.image;
-      if(pending)loader.load(pending,map=>{
-        if(disposed||slot.pending!==pending||print.material.map!==fallback){map.dispose();return}
-        remove(fallback);
+      print.material.map=empty;
+      const pending=slot.pending={};
+      const current=()=>!disposed&&slot.pending===pending;
+      const fallback=()=>{
+        if(!current())return;
+        print.material.map=keep(moonStudy(i,entry?.number));
+        slot.retry=!!entry?.image;
+      };
+      if(!entry?.image){fallback();return}
+      loader.load(entry.image,map=>{
+        if(!current()){map.dispose();return}
         map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
         print.material.map=keep(map);
-      });
+      },undefined,fallback);
     });
   }
   function destination(i){
     if(i<0)return home;
-    const yaw=STEP*walls[i],distance=T.MathUtils.clamp(2.38/(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)),3.42,5.97);
-    return {x:-(R-distance-.3)*Math.sin(yaw),z:-(R-distance-.3)*Math.cos(yaw),yaw,pitch:Math.atan(.83/distance)};
+    const {y,reach,bar,span}=slots[i],top=i===0?5.48:y+reach,low=bar-.28;
+    const yaw=STEP*walls[i],slope=Math.tan(camera.fov*Math.PI/360);
+    // Include both the raised corners and the price plaque in the focus view.
+    const distance=Math.min(7.96,Math.max(3.3,(top-low)/(camera.aspect>1.95?1.32:1.55)/slope,
+      (Math.max(reach,span/2+.05)+.17)/(slope*camera.aspect)+.23));
+    const pitch=(Math.atan((top-1.62)/distance)+Math.atan((low-1.62)/distance))/2;
+    return {x:-(R-distance-.39)*Math.sin(yaw),z:-(R-distance-.39)*Math.cos(yaw),yaw,pitch};
   }
   function focus(i){
     if(i>=slots.length||i< -1||!Number.isInteger(i))return;
@@ -418,7 +485,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   }
   function move(x,y){stick.set(x,y).clampLength(0,1)}
   function reset(){keys.clear();move(0,0);drag=null;canvas.style.cursor='grab'}
-  function setPaused(value){paused=value;reset()}
+  function setPaused(value){paused=value;reset();crew?.reset()}
   function inactive(){
     const el=document.activeElement;
     return paused||canvas.hidden||el?.isContentEditable||el?.matches('input,textarea,select');
@@ -458,13 +525,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     drag=null;canvas.style.cursor='grab';
     if(!tap||inactive())return;
     const i=pick(e);
-    const hit=index<0&&shared&&pickShowOff(ray,scene,null);
+    const hit=index<0&&shared&&pickShowOff(ray,scene,crew?.root);
     if(hit&&(!Number.isInteger(i)||hit.distance<(ray.intersectObjects(hits,false)[0]?.distance??Infinity))){
       shared.show(hit.root,hit.kind);return;
     }
     if(i==null)return;
     index=i;target=null;
-    if(slots[i].entry)onInspect(slots[i].entry);else onApply();
+    if(slots[i].entry)onInspect(slots[i].entry,i);else onApply(i);
   });
   listen(canvas,'lostpointercapture',e=>{if(drag?.id===e.pointerId)reset()});
   listen(window,'blur',reset);
@@ -491,11 +558,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   function step(time,dt){
     if(disposed)return;
     dt=Math.min(.065,Math.max(0,dt));
+    let walking=false;
     if(inactive()){if(drag||keys.size||stick.lengthSq())reset()}
     else{
       const x=stick.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft');
       const y=stick.y+held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
       if(x||y){
+        walking=true;
         target=null;index=-1;
         const d=2.88*dt/Math.max(1,Math.hypot(x,y));
         const c=Math.cos(eye.yaw),s=Math.sin(eye.yaw);
@@ -508,6 +577,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     }
     camera.position.set(eye.x,1.62,eye.z);
     camera.rotation.set(eye.pitch,eye.yaw,0,'YXZ');
+    crew?.position(index,dt,walking);
     if(!reduced){
       gleamTime.value=time;
       motes.rotation.y=time*.029;motes.position.y=.107*Math.sin(time*.49);
@@ -520,12 +590,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
       patrons.dispose();
       patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
     }
-    patrons.step(time,dt,index);
+    const ambient=patrons.step(time,dt,index,crew);
+    crew?.apply(dt,time,ambient);
     renderer.render(scene,camera);
   }
   function dispose(){
     if(disposed)return;
-    disposed=true;events.abort();reset();canvas.style.cursor='';
+    disposed=true;events.abort();crew?.dispose();reset();canvas.style.cursor='';
     patrons.dispose();
     const geometry=new Set(),materials=new Set();
     scene.traverse(o=>{
@@ -538,5 +609,5 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     textureSet.clear();scene.clear();
   }
   resize();reset();
-  return {setEntries,step,resize,dispose,focus,next,move,setPaused,get index(){return index}};
+  return {setEntries,step,resize,dispose,focus,next,move,setPaused,get motion(){return crew?.motion},get action(){return crew?.action??null},get index(){return index}};
 }

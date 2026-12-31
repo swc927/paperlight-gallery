@@ -289,8 +289,8 @@ const areaNow=()=>wing===ARCADE?bayFor(actors[player].root.position):wing===ROOF
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
   const seat=sharedSeat(),p=seat?.eye||saved?.p||a.root.position;
-  return {bear:members[player],wing,gesture,view:Math.round(yaw*100)/100,welcomes:!!canWelcome(),privateSalon:!!guestSalon,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
-    ...games.packet(visit),action:props?.packet(members[player],wing)??null,x:p.x,z:p.z,
+  return {bear:members[player],wing,gesture,view:Math.round(yaw*100)/100,welcomes:!!canWelcome(),privateSalon:!!guestSalon,salon:guestSalon?.motion??null,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
+    ...games.packet(visit),action:guestSalon?guestSalon.action:props?.packet(members[player],wing)??null,x:p.x,z:p.z,
     yaw:seat?seat.yaw+pi:saved?.r??a.root.rotation.y,speed:mode||seat?0:a.speed};
 }
 function nextBear(){
@@ -344,6 +344,7 @@ async function meetFriend(id,arrival=false){
   const target=visit.rows.find(r=>r.id===id);
   if(!target)return;
   if(!arrival)exit();
+  if(target.privateSalon){if(!arrival)enterGuest();return}
   if(wing!==target.wing){
     if(target.wing===ROOF)await enterRoof();
     else if(target.wing===ARCADE)await enterArcade(bayFor(target));
@@ -466,7 +467,8 @@ function enterGuest(exhibit=null){
       return;
     }
     const exclude=visit?.active?visit.rows.map(r=>r.bear):members;
-    guestSalon=openGuest({openPanel,exit,bears,exclude,shared,exhibit:typeof exhibit==='string'?exhibit:null});
+    props?.clear();
+    guestSalon=openGuest({openPanel,exit,bears,exclude,shared,visit,me:members[player],face:printImage,music,exhibit:typeof exhibit==='string'?exhibit:null});
   }
 }
 function openPanel(type,html){
@@ -972,7 +974,7 @@ function save(){
   const out=document.createElement('a');
   look();draw();
   out.href=world.toDataURL('image/png');
-  out.download='Paperlight — '+(pose?badgeName(pose.id):'All six of us')+'.png';
+  out.download='PhantaBear — '+(pose?badgeName(pose.id):'All six of us')+'.png';
   out.click();notify(pose?'Portrait captured':'Group photo captured');
 }
 function updateView(){
@@ -1797,7 +1799,7 @@ function shootView(p,aspect){
 function snapPhoto(){
   draw();
   const link=document.createElement('a');
-  link.href=world.toDataURL('image/png');link.download='Paperlight-'+(bearAt(player)?.number||'Bay')+'-'+Date.now()+'.png';link.click();
+  link.href=world.toDataURL('image/png');link.download='PhantaBear-'+(bearAt(player)?.number||'Bay')+'-'+Date.now()+'.png';link.click();
 }
 function advanceRunway(dt){
   const a=actors[player],k=walkShow.t+=dt;
@@ -2094,8 +2096,9 @@ function tick(stamp){
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
   if(guestSalon){
+    guestSalon.step(stamp/1000,dt);
     if(visit?.active)visit.move(walkState());
-    guestSalon.step(stamp/1000,dt);requestAnimationFrame(tick);return;
+    requestAnimationFrame(tick);return;
   }
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
@@ -2212,7 +2215,7 @@ async function init(){
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
-    visit=makeVisit({openPanel,exit,notify,bears,stage:{create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>inspect(i,true,false),canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
+    visit=makeVisit({openPanel,exit,notify,bears,stage:{admits:i=>!!wealthTrait(bears[i]),create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>{if(guestSalon)exit();inspect(i,true,false)},canOpen:()=>!emerge&&!guestSalon?.busy,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){

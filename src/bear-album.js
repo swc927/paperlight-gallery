@@ -113,7 +113,7 @@ export function makeAlbum(renderer,studio,bears){
   }
   function markup(closeButton){
     return `<section class="panel bearBook">${closeButton}
-      <div class="bearTitle"><div><div class="caps">${paw} Paperlight companions</div>
+      <div class="bearTitle"><div><div class="caps">${paw} PhantaBear companions</div>
       <h2>Choose a bear</h2></div>
       ${__PAGES__?`<a class="bearPhotoLink" href="${photoGallery}" target="_blank" rel="noopener noreferrer">${photoArrivals.length?`<b>${photoArrivals.length} new</b>`:''} Photo gallery ↗</a>`:''}
       <button data-cmd="newTeam">New group</button></div>

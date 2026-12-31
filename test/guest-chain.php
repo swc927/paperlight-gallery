@@ -83,6 +83,24 @@ function outcome(string $label, array $changes, string $expected, ?int $height =
     ++$checks;
 }
 
+foreach ([10,5,1,1,1,5] as $slot=>$factor) {
+    $value = '0x'.dechex($factor*10**16);
+    expectGuestChain(Chain::selection((string)$slot,$value) === $slot, 'exact selection');
+    $price = ['order'=>compact('slot','value')];
+    outcome("frame $slot exact", $price + ['tx'=>['value'=>$value]], 'verified', 100);
+    foreach ([-1,1] as $delta) {
+        outcome("frame $slot incorrect amount", $price + ['tx'=>['value'=>'0x'.dechex($factor*10**16+$delta)]], 'invalid');
+    }
+}
+foreach (['', '01', '6', '-1', '2 ', "0\n", '0', '5'] as $slot) {
+    try {
+        Chain::selection($slot,Chain::frameValue(2));
+        throw new LogicException('A missing or mismatched frame must fail before checkout');
+    } catch (InvalidArgumentException $expected) {}
+}
+outcome('stored price and frame disagree', ['order'=>['slot'=>0,'value'=>Chain::frameValue(2)]], 'unavailable');
+outcome('stored price missing', ['order'=>['slot'=>2]], 'unavailable');
+outcome('malformed slot', ['order'=>['slot'=>'2','value'=>Chain::frameValue(2)]], 'unavailable');
 outcome('matching finalized payment', [], 'verified', 100);
 outcome('unseen', ['tx' => null, 'receipt' => null], 'pending');
 outcome('mempool', ['tx' => ['blockNumber' => null, 'blockHash' => null, 'transactionIndex' => null],

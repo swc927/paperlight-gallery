@@ -2,6 +2,9 @@ import {ownerPhoto,watchOwner} from './guest-photo.js';
 import {matchingOriginal} from './guest-original.js';
 import {connectWallet,ownedBears,phantaContract,validateOrder,verifyOwner,sendPayment,walletPageSize} from './guest-wallet.js';
 import {openSeaItem} from './opensea.js';
+import {words as w} from './social-menu.js';
+import {isSlot,slotPrice,slotValue,dateLabel,validQuote,validFeed,bookingPicker,
+  selectionText,quotePanel,unavailable,receiptLine} from './booking.js';
 
 const home='https://phantabear.com';
 const primary=[home,'https://www.phantabear.com'].includes(location.origin);
@@ -9,7 +12,7 @@ export const endpoint=(primary?location.origin:home)+'/guest.php?action=';
 const storage='paperlight-vvip-receipt';
 const hashPattern=/^0x[a-fA-F0-9]{64}$/;
 const idPattern=/^[a-f0-9]{32}$/;
-export const dateLabel=t=>new Date(t*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
+export {dateLabel};
 
 export async function api(action,fields){
   const options={cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'};
@@ -46,11 +49,25 @@ function remember(r){
   }catch{inMemory=r}
 }
 const external=' target="_blank" rel="noopener noreferrer"';
-const fee='<p class="gFee"><strong>0.01 ETH</strong> + gas · Ethereum Mainnet<br>One calendar month · No renewal</p>';
+const savedBooking='paperlight-vvip-turn';
+const resumeButton='<button id="gResume">Already paid? Check payment</button>';
+function tracked(){
+  try{
+    const r=JSON.parse(localStorage.getItem(savedBooking));
+    if(typeof r?.hash==='string'&&hashPattern.test(r.hash)&&
+       typeof r.id==='string'&&(!r.id||idPattern.test(r.id)))return {hash:r.hash,id:r.id};
+  }catch{}
+}
+function rememberTurn(saved){
+  try{
+    if(saved)localStorage.setItem(savedBooking,JSON.stringify(saved));else localStorage.removeItem(savedBooking);
+    return true;
+  }catch{return false}
+}
 const rights='I own this PhantaBear and have permission to display its artwork publicly here for one month.';
 
 export function checkout({card,show,refresh}){
-  let timer,version=0,locked=false,preview,releasePhoto;
+  let timer,version=0,locked=false,preview,releasePhoto,quote;
   const get=s=>card.querySelector(s);
   const current=v=>v===version;
   function releasePreview(){
@@ -76,26 +93,61 @@ export function checkout({card,show,refresh}){
       finally{if(current(v))button.disabled=false}
     };
   }
-  function start(){
+  function start(selected){
     if(!primary||window.top!==window.self){
-      render('VVIP · Collectors’ Salon','Exhibit your bear',fee+
+      render('VVIP · Collectors’ Salon','Exhibit your bear',
         '<p>Reservations and payment checks are available on the gallery’s main site.</p>'+
         '<a class="gGold" href="'+home+'/#vvip"'+external+'>Open phantabear.com ↗</a>');
       return;
     }
     const saved=receipt();
     if(saved)return recover(saved,true);
-    choose();
+    selectFrame(isSlot(selected)?selected:undefined);
   }
 
+  // Looking at the queue never asks for a wallet or locks a spot.
+  async function selectFrame(selected){
+    const title=w('Choose a frame','选择展位','選擇展位');
+    const v=render('VVIP · Collectors’ Salon',title,'<p>Checking the exhibition…</p>'+resumeButton);
+    get('#gResume').onclick=()=>recover(receipt());
+    let feed;
+    try{feed=await api('feed')}catch{}
+    if(!current(v))return;
+    const available=validFeed(feed);
+    const body=available?bookingPicker(feed,selected):'<p>'+unavailable()+'</p><button id="gRetry">'+
+      w('Retry','重试','重試')+'</button>';
+    const saved=tracked();
+    render('VVIP · Collectors’ Salon',title,body+
+      (saved?'<button id="gTrack">'+w('Check my saved booking','查看已保存的预约','查看已儲存的預約')+'</button>':'')+resumeButton);
+    if(saved)get('#gTrack').onclick=()=>recover(saved,true);
+    get('#gResume').onclick=()=>recover(receipt());
+    if(!available){get('#gRetry').onclick=()=>selectFrame(selected);return}
+    const proceed=get('#gContinue');
+    function pick(slot){
+      selected=slot;
+      for(const b of card.querySelectorAll('[data-frame]'))b.setAttribute('aria-pressed',String(+b.dataset.frame===slot));
+      get('.bookingDetail').innerHTML=selectionText(feed,slot);
+      proceed.disabled=!isSlot(slot)||!feed.enabled;
+      proceed.textContent=w('Continue','继续','繼續')+(isSlot(slot)?' · '+slotPrice(slot):'');
+    }
+    for(const b of card.querySelectorAll('[data-frame]'))b.onclick=()=>pick(+b.dataset.frame);
+    proceed.onclick=()=>{
+      if(!feed.enabled||!isSlot(selected))return;
+      quote=feed.slots[selected];
+      choose();
+    };
+    pick(selected);
+  }
   function choose(){
-    const v=render('01   /   03     ·     Exhibition','Exhibit your bear',fee+
+    const v=render('01   /   03     ·     Exhibition','Exhibit your bear',quotePanel(quote)+
+      '<button id="gPickFrame">'+w('Change frame','更换展位','更換展位')+'</button>'+
       '<button id="gFind">Find my bears in MetaMask</button>'+
       '<p class="gHelp">Read-only lookup on Ethereum Mainnet. Connect the owning wallet or enter a number below.</p>'+
       '<div id="gOwned" hidden></div>'+
       '<form><label>PhantaBear number<input name="number" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" placeholder="Enter your bear’s number" required></label>'+
       '<button type="submit" class="gGold">Check bear</button></form>'+
-      '<button id="gResume">Already paid? Check payment</button>');
+      resumeButton);
+    get('#gPickFrame').onclick=()=>selectFrame(quote.slot);
     const find=get('#gFind'),list=get('#gOwned'),input=get('input'),form=get('form');
     let wallet,reading=false;
     get('#gResume').onclick=()=>recover(receipt());
@@ -180,7 +232,7 @@ export function checkout({card,show,refresh}){
       '<p class="gHelp">Read-only check on Ethereum Mainnet. You’ll review the fee before paying.</p>'+
       '<button id="gLocal">I have the original PNG</button><button id="gRestart">Change bear</button>');
     const consent=get('input[type=checkbox]'),local=get('#gLocal');
-    get('#gRestart').onclick=start;
+    get('#gRestart').onclick=choose;
     local.onclick=()=>artwork(info,connected,null,consent.checked);
     submit(async()=>{
       if(!consent.checked)return;
@@ -285,7 +337,7 @@ export function checkout({card,show,refresh}){
         }
       };
     }
-    get('#gRestart').onclick=start;
+    get('#gRestart').onclick=choose;
     submit(async v=>{
       if(matching)throw Error('Please wait for the local file check to finish.');
       if(!known&&!art)throw Error('Choose the unchanged original PNG before continuing.');
@@ -301,9 +353,11 @@ export function checkout({card,show,refresh}){
         if(!current(v))return;
         note('Confirming ownership and checking the original print with the gallery…');
         const source=known?{sourceHash:sha256}:{art};
-        const order=await api('prepare',{number,payer:wallet.payer,consent:'yes',...source});
+        const slot=quote.slot;
+        const order=await api('prepare',{number,payer:wallet.payer,consent:'yes',slot,value:slotValue(slot),...source});
         if(!current(v))return;
-        validateOrder(wallet,order,number);
+        validateOrder(wallet,order,number,slot);
+        if(!validQuote(order,slot,order.now))throw Error(unavailable());
         if(order.recipient!==info.recipient)throw Error('The recipient changed. No payment requested.');
         review(wallet,order);
       }finally{
@@ -314,26 +368,40 @@ export function checkout({card,show,refresh}){
   }
 
   function review(wallet,order){
-    const {id,number,payer,recipient}=order;
-    render('03   /   03     ·     Review','PhantaBear #'+number,fee+
+    const {id,number,payer,recipient,slot}=order,price=slotPrice(slot);
+    render('03   /   03     ·     Review','PhantaBear #'+number,quotePanel(order)+
       '<dl><dt>From</dt><dd>'+payer+'</dd><dt>Gallery recipient</dt><dd>'+recipient+'</dd>'+
       '<dt>Public transfer reference</dt><dd>PhantaBear #'+number+' VVIP '+id+'</dd></dl>'+
       '<p>Check the address and gas in MetaMask. ETH transfers are irreversible. This payment only displays the artwork. You keep the NFT.</p>'+
-      '<p>Keep the bear until payment is verified. Display starts at activation and ends automatically on the same date and time next month (UTC), or the last day if shorter.</p>'+
-      '<form><button type="submit" class="gGold">Pay 0.01 ETH in MetaMask</button></form><button id="gRestart">Back</button>');
-    get('#gRestart').onclick=start;
+      '<p data-no-translate>'+w(
+        'Keep the bear until payment is verified. Verification sets your place in line. Your start may shift if another payment clears first. Your month ends on the same date and time next month (UTC), or on its last day if shorter.',
+        '请持有小熊直至付款核验完成。按核验顺序排队，其他人先完成核验时展期可能顺延。展期至下个月相同日期与时间（UTC）结束，若无对应日期则在月底结束。',
+        '請持有小熊直至付款核驗完成。依核驗順序排隊，其他人先完成核驗時展期可能順延。展期至下個月相同日期與時間（UTC）結束，若無對應日期則於月底結束。')+'</p>'+
+      '<form><button type="submit" class="gGold" data-no-translate>'+w('Pay '+price+' in MetaMask','在 MetaMask 支付 '+price)+
+      '</button></form><button id="gRestart">Back</button>');
+    get('#gRestart').onclick=()=>start(slot);
     submit(async v=>{
       const pending=receipt();
       if(pending)return recover(pending,true);
       note('Checking the reservation again…');
       const fresh=await api('preflight',{id});
       try{
-        validateOrder(wallet,fresh,number);
-        if(fresh.recipient!==recipient||fresh.id!==id)throw Error('Payment details changed. Please start again.');
+        validateOrder(wallet,fresh,number,slot);
+        if(fresh.recipient!==recipient||fresh.id!==id||typeof fresh.nonce!=='string'||!idPattern.test(fresh.nonce)||!validQuote(fresh,slot,fresh.now))
+          throw Error('Payment details changed. Please start again.');
+        if(fresh.ahead!==order.ahead||fresh.queued!==order.queued||(fresh.ahead&&fresh.nextStart!==order.nextStart)){
+          await api('cancel',{id,nonce:fresh.nonce});
+          if(current(v)){
+            review(wallet,fresh);
+            note(w('The queue changed. Review the new dates before paying.',
+              '队列已变化，请先核对新展期再付款。','佇列已變更，請先核對新展期再付款。'));
+          }
+          return;
+        }
         if(!current(v)){await api('cancel',{id,nonce:fresh.nonce});return}
         locked=true;get('#gRestart').disabled=true;
         note('Review the single transfer in MetaMask. Keep this page open.');
-        const hash=await sendPayment(wallet,order);
+        const hash=await sendPayment(wallet,order,slot);
         const saved={id,hash};
         remember(saved);
         if(current(v))recover(saved,true);
@@ -354,7 +422,7 @@ export function checkout({card,show,refresh}){
       '<form><label>Ethereum transaction hash<input required spellcheck="false" autocomplete="off" placeholder="0x…" maxlength="66"></label>'+
       '<a hidden id="gExplorer"'+external+'>View on Etherscan ↗</a><button type="submit" class="gGold">Check payment</button></form>'+
       '<button id="gRestart">Back</button>');
-    get('#gRestart').onclick=choose;
+    get('#gRestart').onclick=()=>selectFrame(quote?.slot);
     const input=get('input'),link=get('#gExplorer');
     let attempts=0;
     input.value=saved?.hash||'';
@@ -376,10 +444,28 @@ export function checkout({card,show,refresh}){
         return;
       }
       if(['active','scheduled','expired'].includes(state)&&openSeaItem('PhantaBear',result.number)){
+        if(!Number.isSafeInteger(result.starts)||!Number.isSafeInteger(result.expires)||
+          result.starts<=0||result.starts>=result.expires||result.expires>=253402300800)
+          throw Error(w('Keep your transaction hash and try Check payment again.',
+            '请保留交易哈希，稍后再次查询付款。','請保留交易雜湊，稍後再次查詢付款。'));
         if(receipt()?.hash===hash)remember(null);
+        if(state!=='scheduled'&&tracked()?.hash===hash)rememberTurn(null);
         render('PhantaBear #'+result.number,({active:'Now on display',scheduled:'Place reserved',expired:'Exhibition ended'})[state],
-          '<p>'+dateLabel(result.starts)+'<br>to '+dateLabel(result.expires)+'</p>'+
-          '<a href="https://etherscan.io/tx/'+hash+'"'+external+'>View receipt ↗</a>');
+          receiptLine(result)+'<p>'+dateLabel(result.starts)+'<br>to '+dateLabel(result.expires)+'</p>'+
+          '<a href="https://etherscan.io/tx/'+hash+'"'+external+'>View receipt ↗</a>'+
+          (state==='scheduled'?'<button id="gSaveTurn" data-no-translate></button>':''));
+        if(state==='scheduled'){
+          const save=get('#gSaveTurn');
+          const update=()=>save.textContent=tracked()?.hash===hash?
+            w('Forget this booking on this device','清除此设备上的预约记录','清除此裝置上的預約記錄'):
+            w('Remember this booking on this device','在此设备上记住本次预约','在此裝置上記住本次預約');
+          save.onclick=()=>{
+            if(!rememberTurn(tracked()?.hash===hash?null:{hash,id}))
+              note(w('Save the transaction hash to check again.','请保存交易哈希，以便再次查询。','請儲存交易雜湊，以便再次查詢。'));
+            update();
+          };
+          update();
+        }
         refresh(state==='active'?result.number:undefined);return;
       }
       if(['failed','invalid'].includes(state)&&receipt()?.hash===hash)remember(null);

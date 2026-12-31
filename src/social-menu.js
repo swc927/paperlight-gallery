@@ -32,7 +32,7 @@ const photos=(i,face)=>'<img alt="" src="'+face(i)+'">';
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 const tote=icon('M4 7h16l1 14H3zM8 10V6a4 4 0 0 1 8 0v4M9 14l3 3 3-3');
 const gem=icon('M3 5l4 2 5-2 5 2 4-2-9 16zM3 5l4 7h10l4-7M7 12l5-7 5 7-5 9z');
-export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,seated,claimed,wet}){
+export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,seated,claimed,wet,wardrobe:allowWardrobe=true}){
   const w=words,k=handheld(bear),skating=playing==='skate';
   const choices=k==='paint'?inks.map(x=>w(...x)):k==='radio'?tracks:null;
   const seat=w('Seated','已入座');
@@ -60,5 +60,5 @@ export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,se
     '<button class="useProp" data-use="'+k+'" '+(noTarget?'disabled':'')+'>'+label+' <b>→</b></button>'+
     '<div class="skyGrid"><button data-use="bag">'+tote+propLabel('bag')+'</button><button data-use="necklace">'+gem+propLabel('necklace',bear)+'</button></div>'+
     (canSit?'<button class="takeSeat" data-sky="rest">'+(seated?w('Stand up','起身'):w('Take a seat','坐下来','坐下來'))+'</button>':''))+
-    '<details><summary>'+w('Switch bears by prop','按道具换熊','按道具換熊')+'</summary><div class="propWardrobe">'+wardrobe+'</div></details></section>';
+    (allowWardrobe?'<details><summary>'+w('Switch bears by prop','按道具换熊','按道具換熊')+'</summary><div class="propWardrobe">'+wardrobe+'</div></details>':'')+'</section>';
 }
