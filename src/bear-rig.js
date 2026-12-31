@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {dressBear} from './bear-clothes.js';
 import {headwear} from './bear-headwear.js';
 import {dressCollection} from './collection-rig.js';
+import {collectionActions} from './collection-actions.js';
 import {vinylFinish} from './vinyl-finish.js';
 
 const tau=2*Math.PI,{sin,cos,max,min,abs,sign}=Math;
@@ -255,7 +256,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
   const {seed}=spec,rest=chin.position.y;
   // Plant each foot for half a stride, then return it along a lifted arc.
   // Sweep phase from travelled distance to keep the contact speed consistent.
-  let flourishStart=-Infinity;
+  const actions=spec.traits?collectionActions({root,head,body,arms,paws},seed):null;
   let at=-1,phase=0,pace=0,step=.215,lastYaw=root.rotation.y,turn=0;
   let interest=0,speech=0,joy=0,surprise=0;
   const stagger=seed%157*.27,gazeTarget=new T.Vector2();
@@ -302,6 +303,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
       // The gesturing paw hangs back during a step, then rises while speaking.
       const wave=(i===seed%2?speech:interest*.45)*(1.-pace);
       arm.rotation.order='ZXY';
+      arm.rotation.y=0;
       arm.rotation.z=s*(.225+.047*breathe+.10*pace+wave*(.66+.2*sin(now*6)));
       arm.rotation.x=-s*pace*cos(phase)*(.64+.23*run)-.045-.08*speech-wave*(1.18+.23*sin(now*5.7));
       paw.rotation.y=-s*(.80-.75*wave);
@@ -318,8 +320,8 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
       leg.rotation.x=-Math.atan2(drag,riseY);
       leg.scale.y=Math.hypot(riseY,drag)/.354;
     }
-    const beatTime=t-flourishStart;
-    const lift=beatTime>=0&&beatTime<1.7?sin(Math.PI*beatTime/1.7)**2:0;
+    const action=actions?.step(t,dt,acting,close,speaking,pace);
+    const lift=action?.play??0;
     if(lift){
       body.rotation.y-=.24*lift;
       head.rotation.y+=.39*lift;
@@ -327,7 +329,7 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
       head.rotation.x-=.09*lift;
       u.smile.value+=lift*(1-u.smile.value);
     }
-    attire?.(t,pace,phase,speech,lift,beatTime);
+    attire?.(t,pace,phase,speech,lift,action?.age);
   }
   function dispose(){
     root.removeFromParent();
@@ -343,6 +345,5 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
     for(const thing of resources)if(!thing.userData?.keep)thing.dispose();
   }
   const headPoint=()=>head.localToWorld(new T.Vector3(0,.02,.25));
-  const flourish=spec.traits?t=>{flourishStart=t}:undefined;
-  return {root,height:1.70,headPoint,update,dispose,flourish};
+  return {root,height:1.70,headPoint,update,dispose,flourish:actions?.flourish,point:actions?.point};
 }

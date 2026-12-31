@@ -41,7 +41,12 @@ test('All supported collections reserve six distinct players before assigning sp
     const cast=[count-1,0,1,2,3,4],online=cast.map(bear=>({bear}));
     for(const friends of [[],online]){
       const hall=select(cast,friends,true),theatre=select(cast,friends,false);
-      assert.equal(hall.length,salons.length*readersPerRoom);
+      assert.equal(hall.length,salons.reduce((n,r)=>n+r.readers,0));
+      assert.ok(hall.length>=salons.length*readersPerRoom);
+      if(count===93){
+        assert.equal(hall.length,76);
+        assert.equal(salons[0].readers,12);
+      }
       assert.equal(theatre.length,11);
       const roster=[...cast,...hall,...theatre];
       assert.ok(roster.every(i=>Number.isInteger(i)&&i>=0&&i<count));

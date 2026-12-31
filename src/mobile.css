@@ -1,0 +1,89 @@
+/* One tappable escape from either the camera or browser magnification. */
+body{transform:var(--fit-layout,none);transform-origin:0 0}
+#fitView{display:none;transition:none}
+#perspective #fitView,#overlay #fitView{
+  min-height:42px;gap:4px;padding:0 10px;white-space:nowrap;font-size:13px;
+  color:#352132;background:linear-gradient(130deg,#fff4d4,#ffd797);
+  border:1px solid #fff1c6;box-shadow:0 2px 12px #36162659;touch-action:manipulation
+}
+#fitView svg{width:18px;height:18px;stroke-width:2.2}
+#fitView[data-floating]{
+  display:inline-flex;position:fixed;z-index:15;left:0;top:0;margin:0;
+  transform-origin:0 0;transition:none;pointer-events:auto
+}
+#world,.gSalon canvas{touch-action:pinch-zoom}
+#overlay,.gCurtain{touch-action:pan-y pinch-zoom}
+#overlay.zoom{touch-action:pan-x pan-y pinch-zoom}
+@media(pointer:coarse),(max-width:800px){
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  :root{
+    --left-edge:calc(var(--space) + env(safe-area-inset-left));
+    --right-edge:calc(var(--space) + env(safe-area-inset-right));
+    --foot:calc(10px + env(safe-area-inset-bottom))
+  }
+  header,#special,#pad,.portrait .studioName,.showBrand{left:var(--left-edge)}
+  nav,#perspective,.portrait .x,.showtime .x{right:var(--right-edge)}
+  .portrait .studioName,.portrait .x,.showBrand,.showtime .x{top:calc(var(--space) + env(safe-area-inset-top))}
+  #overlay:not(.vvip),.gCurtain,.gTools{
+    padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))
+  }
+  #overlay:not(.vvip,.portrait,.showtime,.duet,.photo),.gCurtain{
+    padding-top:max(9px,env(safe-area-inset-top));padding-bottom:max(9px,env(safe-area-inset-bottom))
+  }
+  #overlay>.panel{max-width:100%;max-height:min(95dvh,100%)}
+  .gTools{padding-left:var(--left-edge);padding-right:var(--right-edge)}
+  #gStick{left:var(--left-edge)}
+  #perspective{
+    display:grid;grid-template-columns:42px 42px;gap:6px;
+    bottom:calc(var(--bottom) + 100px);justify-items:center
+  }
+  #perspective #view,#perspective #gesture{width:42px;min-height:42px}
+  #perspective #view{grid-column:2}
+  #fitView{display:inline-flex;grid-column:1/-1;width:90px}
+  #pad{bottom:calc(var(--bottom) + 102px)}
+  #interact{
+    bottom:calc(var(--bottom) + 112px);max-width:calc(100vw - 214px);
+    left:49%;padding:8px;border-radius:18px;overflow-wrap:anywhere
+  }
+  #cast{bottom:var(--foot)}
+  .bearFilter select,#gPage select{font-size:16px;max-width:116px}
+}
+@media(max-width:670px) and (orientation:portrait){
+  #special{right:var(--right-edge);justify-items:stretch}
+  #salonBar{justify-items:stretch}
+  #salonBar div button,#companyRow button,#company{flex:auto}
+  #salonBar div button{min-height:35px}
+  #salonBar .hanging button{min-height:35px!important}
+  #companyRow #company button,#friends,#vvip{min-height:35px}
+  .bearCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bearFilter select{max-width:104px}
+}
+@media(max-width:360px){
+  #special{left:9px;right:9px}
+  header{left:8px}nav{right:8px}
+  #salonBar div.hanging button{padding-inline:5px}
+  #salonBar div:first-child button{padding-inline:4px}
+  #interact{max-width:calc(100vw - 204px);font-size:12px}
+  .bearFilter output{font-size:11px}
+  .bearFilter input::placeholder{font-size:12px}
+  .bearFilter input{padding-inline:5px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  :root{--space:12px;--bottom:calc(8px + env(safe-area-inset-bottom))}
+  header .logo{height:36px}
+  #special{top:calc(57px + env(safe-area-inset-top));right:var(--right-edge)}
+  #salonBar{display:flex;flex-wrap:wrap;max-width:100%}
+  #salonBar div:first-child button{padding-inline:7px}
+  #salonBar div.hanging button{padding-inline:6px}
+  #perspective,#pad{bottom:var(--bottom)}
+  #pad{width:74px;height:74px}
+  #cast{bottom:var(--bottom);gap:9px}
+  #interact{bottom:calc(var(--bottom) + 75px)}
+  .bearCards{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}
+  .bearTitle:has(.bearPhotoLink){display:flex;padding-right:45px}
+  .bearTitle .bearPhotoLink{margin-left:auto}
+  .bearTitle .caps{display:none}
+  .bearTitle h2{margin:0;font-size:21px}
+  .gTools{padding-bottom:var(--bottom)}
+  #gStick{bottom:var(--bottom);width:74px;height:74px}
+}

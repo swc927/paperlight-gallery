@@ -89,7 +89,10 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   const loose=paws[0],grip=paws[1];
   oval(loose,0,0,0,.118,.125,.105,fur,.45,0,24,2.4);
   oval(loose,.077,.01,.071,.064,.076,.060,fur,.46,-.42,18);
-  for(let i=-1;i<=1;i++)oval(loose,i*.054,-.044,.069,.047,.065,.036,fur,.43,0,14);
+  for(const i of [-1,1])oval(loose,i*.054,-.044,.069,.047,.065,.036,fur,.43,0,14);
+  const finger=new T.Group();
+  finger.name='pointer';finger.position.set(0,-.044,.069);loose.add(finger);
+  oval(finger,0,0,0,.047,.065,.036,fur,.43,0,14);
   grip.position.set(skate?.365:.335,skate?.334:.299,skate?-.16:.27);
   const prop=paw(grip,spec,kit);
   kit.finish();
@@ -120,7 +123,49 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
       grip.rotation.x=-arm.rotation.x-body.rotation.x+.019*sweep;
       grip.rotation.z=-arm.rotation.z-body.rotation.z+.023*roll;
     }
+    // Play to the weight and grip of each prop. Visitors and the player's
+    // star control use the same motion, with the paw locked to the handle.
+    if(lift){
+      const nod=sin(age*14)*lift;
+      switch(type){
+        case 'MICROPHONE':
+          arm.rotation.z+=.29*lift;arm.rotation.y-=.23*lift;
+          grip.rotation.z+=.42*lift-.21*flourish;
+          head.rotation.y+=.26*lift;head.rotation.x+=.10*nod;
+          break;
+        case 'PAINTBRUSH':
+          arm.rotation.x+=.29*nod;arm.rotation.y+=.27*flourish;
+          grip.rotation.z+=.28*flourish;
+          break;
+        case 'NUNCHUCKS':case 'WHIP':
+          arm.rotation.z-=.22*lift;grip.rotation.x+=.42*flourish;
+          break;
+        case 'SKATEBOARD':
+          arm.rotation.y+=.18*lift;grip.rotation.z-=.16*lift;
+          break;
+        case 'BOOMBOX':
+          arm.rotation.z+=.33*lift+.08*nod;head.rotation.x+=.14*nod;
+          break;
+        case 'BASKETBALL':
+          arm.rotation.z+=.16*nod;grip.rotation.z-=.16*nod;
+          head.rotation.x-=.17*lift;
+          break;
+        case 'TEAPOT':case 'WINE':
+          grip.rotation.z+=.28*lift;grip.rotation.y+=.57*lift;
+          break;
+        case 'ICE CREAM':case 'HAMBURGER':case 'PHANTACi BOTTLE':
+          arm.rotation.x+=.26*lift;head.rotation.y+=.32*lift;
+          grip.rotation.y-=.33*lift;
+          break;
+        case 'JOKER CARD':case 'PLAYING CARDS':case 'CASH':
+          grip.rotation.y+=.69*flourish;
+          break;
+        case 'MONEY GUN':case 'GOLD INGOT':
+          grip.rotation.z+=.21*nod;
+          break;
+      }
+    }
     outfit?.(t,pace,phase,speech);
-    prop?.(t,pace,phase,speech);
+    prop?.(t,pace,phase,speech,lift,age);
   };
 }

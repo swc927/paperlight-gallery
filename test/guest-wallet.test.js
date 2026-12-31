@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connectWallet, sendPayment, validateOrder} from '../src/guest-wallet.js';
+import {connectWallet, ownedBears, sendPayment, validateOrder, verifyOwner} from '../src/guest-wallet.js';
 
 const payer = '0x'+'ab'.repeat(20);
 const other = '0x'+'cd'.repeat(20);
@@ -163,4 +163,51 @@ test('uncertain or malformed transaction responses cannot trigger repeat prompts
     }
     assert.equal(provider.calls.filter(c => c.method === 'eth_sendTransaction').length,1);
   }
+});
+
+const contract='0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
+const abi=value=>'0x'+value.toString(16).padStart(64,'0');
+test('wallet discovery limits reads to 12 NFTs from one mainnet block per page',async()=>{
+  const owner=payer.slice(2).padStart(64,'0'),height='0xf0';
+  const provider=mockProvider({eth_blockNumber:height,eth_call:([tx,tag])=>{
+    assert.equal(tag,height);
+    assert.equal(tx.to,contract);
+    if(tx.data==='0x70a08231'+owner)return abi(14);
+    assert.equal(tx.data.slice(0,-64),'0x2f745c59'+owner);
+    return abi(Number('0x'+tx.data.slice(-64))+100);
+  }});
+  const wallet={provider,payer};
+  assert.deepEqual(await ownedBears(wallet),{total:14,ids:Array.from({length:12},(_,i)=>String(i+100))});
+  assert.equal(provider.calls.filter(c=>c.method==='eth_call').length,13);
+  assert.deepEqual(await ownedBears(wallet,12),{total:14,ids:['112','113']});
+  assert.equal(provider.calls.filter(c=>c.method==='eth_call').length,16);
+  await assert.rejects(ownedBears(wallet,-1),/valid page/);
+  assert.ok(provider.calls.every(c=>['eth_blockNumber','eth_accounts','eth_chainId','eth_call'].includes(c.method)));
+});
+test('malformed, implausible and duplicate holdings cannot be selected',async()=>{
+  for(const [reply,expected] of [
+    [{eth_blockNumber:'latest'},/block/],
+    [{eth_call:abi(10001)},/invalid/],
+    [{eth_call:'0x01'},/invalid/],
+    [{eth_call:[abi(12)]},/invalid/],
+    [{eth_call:abi(2)},/duplicate/]
+  ]){
+    const provider=mockProvider({eth_blockNumber:'0xf0',...reply});
+    await assert.rejects(ownedBears({provider,payer}),expected);
+  }
+  assert.deepEqual(await ownedBears({provider:mockProvider({eth_blockNumber:'0x1',eth_call:abi(0)}),payer}),
+    {total:0,ids:[]});
+});
+test('only a direct current owner can prepare a listing through the connected wallet',async()=>{
+  const provider=mockProvider({eth_call:'0x'+'0'.repeat(24)+payer.slice(2)});
+  await verifyOwner({provider,payer},'258');
+  assert.deepEqual(provider.calls.find(c=>c.method==='eth_call').params,[
+    {to:contract,data:'0x6352211e'+abi(258).slice(2)},'latest']);
+  await assert.rejects(verifyOwner({provider,payer},'0258'),/valid PhantaBear/);
+  for(const bad of [payer,abi(0),abi(3),'0x'+'f'.repeat(24)+payer.slice(2)])
+    await assert.rejects(verifyOwner({provider:mockProvider({eth_call:bad}),payer},'258'),/does not own/);
+  let reads=0;
+  await assert.rejects(verifyOwner({provider:mockProvider({
+    eth_accounts:()=>[++reads===1?payer:other],eth_call:'0x'+'0'.repeat(24)+payer.slice(2)
+  }),payer},'258'),/account changed/);
 });

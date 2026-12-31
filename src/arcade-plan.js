@@ -25,9 +25,17 @@ export function readersFor(total,cast=total){
   if(!Number.isInteger(cast)||cast<72||cast>total)throw RangeError('Invalid salon cast');
   return Math.min(8,Math.floor((cast-theatreReaders-6)/count));
 }
+// Use spare identities for pairs taking a slower, wider view of the art.
+// Fill the entrance first, then neighbouring rooms as the collection grows.
+export function salonReadersFor(total,cast=total){
+  const base=readersFor(total,cast),rooms=roomsFor(total);
+  const pairs=Math.floor((cast-theatreReaders-6-rooms*base)/2);
+  return Array.from({length:rooms},(_,i)=>base+bound(2*pairs-4*i,0,4));
+}
 
 export function planSalons(total,cast=total){
   const rooms=roomsFor(total),readersPerRoom=readersFor(total,cast),placements=[],delta=total-10*rooms;
+  const readers=salonReadersFor(total,cast);
   const salons=names.slice(0,rooms).map((name,i)=>{
     const row=Math.floor(i/3),col=row%2?2-i%3:i%3,x=22*(col-1),z=-11-22*row;
     // Keep eight works on the long walls. Replace corner windows with lightboxes
@@ -44,7 +52,7 @@ export function planSalons(total,cast=total){
       const point={x:w.x+w.nx*.30+u*w.nz,y:2.25,z:w.z+w.nz*.30-u*w.nx};
       placements.push({i:placements.length,room:i,point,normal:{x:w.nx,y:0,z:w.nz}});
     }
-    return {i,x,z,name,color:colors[i],walls,first,count};
+    return {i,x,z,name,color:colors[i],walls,first,count,readers:readers[i]};
   });
   return {salons,placements,readersPerRoom};
 }

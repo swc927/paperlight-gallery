@@ -29,6 +29,8 @@ import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
 import {furnishSalons} from './arcade-lounge.js';
 import {makeArcade} from './arcade-room.js';
+import {bindFitView} from './fit-view.js';
+import {velvetDoor,threshold,clearGuards} from './velvet-door.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
 import {arcadeConstrain,arcadeBoom,arcadeSight,arcadePath,salons,arcadeWidth,arcadeLength,bayFor,bayEntry,bays,mapOrder,hangingCount} from './arcade-plan.js';
 import {salonBoom,salonConstrain} from './print-plan.js';
@@ -88,7 +90,26 @@ function showAccessory(){
   studyView=null;
   if(first)changeView();
   actor.flourish(elapsed);
-  gesture=(gesture+1)%256;
+  gesture=(gesture+1)%128;
+}
+// Aim at an actual visible frame. Keep a blocked view from selecting a
+// painting behind the wall or a painting hanging on the other side.
+function pointToArt(){
+  const actor=actors[player],p=actor.root.position;
+  if(mode||emerge||!actor.point||!inTribute())return;
+  let target,best=Infinity;
+  for(const frame of room.frames){
+    const q=frame.point,spot=screen(q,q.y),d=separation(p,q);
+    if(!spot.visible||d<.4||wing===ARCADE&&(bayFor(q)!==bayFor(p)||!arcadeSight(p,q)))continue;
+    const score=Math.abs(spot.x/innerWidth-.5)+Math.abs(spot.y/innerHeight-.5)*.45+d*.028;
+    if(score<best){best=score;target=frame}
+  }
+  if(!target)return notify('Turn towards a lightbox to point at it.');
+  const q=target.point;
+  autowalk=studyView=meetView=null;
+  if(first){first=false;updateView()}
+  actor.root.rotation.y=Math.atan2(q.x-p.x,q.z-p.z);
+  if(actor.point(elapsed,q))gesture=128+(gesture+1)%128;
 }
 const fullHouse=fitsSalons(printNumbers.length)&&bears.every(b=>b.traits);
 const audience=fullHouse?makeAudience(bears.length,hangingCount):null;
@@ -115,6 +136,7 @@ function refreshCast(){
 function castButtons(){
   document.body.dataset.cast=bearMode?'bears':'artists';
   $('gesture').hidden=!actors[player].flourish;
+  $('pointArt').hidden=!inTribute()||!actors[player].point;
   $('cast').innerHTML=actors.map((a,i)=>{
     a.bubble.hidden=true;a.bubble.setAttribute('aria-label','Talk to '+badgeName(i));a.text='';
     return '<button data-i="'+i+'" aria-label="Play as '+badgeName(i)+'" title="'+badgeName(i)+' ('+(i+1)+')">'+face(i)+actorName(i)+'</button>';
@@ -237,7 +259,7 @@ function syncWalk(dt){
   visit.move(walkState());
   const privateView=pose||observer||cinema||mode==='photo'||mode==='duet';
   if(!privateView)actors.forEach((a,i)=>{if(i!==player)a.root.visible=false});
-  remote.step({guests:visit.others(),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
+  remote.step({frames:room.frames,guests:visit.others(),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
     shadow:actors[player].shadow,host:'host'});
 }
 function soloAgain(){
@@ -280,6 +302,19 @@ function disposeDrawing(){
   replay?.dispose();replay=null;storedPanel=null;
 }
 let guestSalon=null;
+function atEntrance(){
+  exit();
+  const distance=clamp(3.5/camera.aspect,6.72,7.36);
+  standAt(threshold.x,-distance,pi,-Math.atan(.98/distance));
+  updateBay();flash=.15;
+}
+// Entering the salon is always free. Only the separate exhibit form
+// can request a wallet. Leave room to walk away when the visitor returns.
+function throughDoor(){
+  if(mode||emerge)return;
+  if(actors[player].root.position.z> -2)standAt(threshold.x,-2.5,pi,-.08);
+  enterGuest();
+}
 function enterGuest(){
   if(__PAGES__&&!mode&&!emerge){
     const exclude=[...(bearMode?members:[]),...(visit?.rows??[]).map(r=>r.bear)];
@@ -316,10 +351,10 @@ function help(){
     (__PAGES__?'<p><a href="https://phantabear.com/prints.php" target="_blank" rel="noopener noreferrer">Browse photos and find your original PNG ↗</a></p>':'')+
     '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
     (visit?'<b>Friends</b><span>Create a room and copy its link. Use K to change bears. Select a friend’s face to meet them.</span>':'')+
-    '<b>Look</b><span>Drag to turn. Scroll to zoom. Press V for first person or F for fullscreen.</span>'+
+    '<b>Look</b><span>Drag to turn. Scroll to zoom. On mobile, tap Fit view to reset the camera and page zoom. Press V for first person or F for fullscreen.</span>'+
     '<b>Explore</b><span>Click a picture or artist, or move close and press E. Each drawing starts on blank paper. Choose a numbered step to watch just that part.</span>'+
     '<b>Switch</b><span>Pick a face or press 1–6. Try a different artist at the same portrait.</span>'+
-    '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Artists restores the six friends.</span>'+
+    '<b>Bears</b><span>K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Face a lightbox and tap Point or press Z. Artists restores the six friends.</span>'+
     '<b>Portrait</b><span>Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.</span>'+
     (fullHouse?'<b>Lightboxes</b><span>Press L to see all '+hangingCount+' lightboxes. Walk through the arches, tap Map or use [ and ] to change rooms. Approach a sofa or stool and press E for the view from that seat. Drag to look around. Move or press E to return.</span>':'')+
     '<b>Music</b><span>Select a recording or the three-piece piano playlist. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.</span>'+
@@ -333,6 +368,7 @@ function directory(){
 }
 function locationLabel(){
   $('location').textContent=wing<0?'MARINA BAY GALLERY':wing===SALON?'JAY CHOU TRIBUTE':wing===ARCADE?'GRAND LIGHTBOX HALL':halls[wing];
+  $('pointArt').hidden=!inTribute()||!actors[player].point;
   salonControls(inTribute(),wing===ARCADE);bay=-1;musicState();
 }
 function moveTo(next,number){
@@ -379,8 +415,9 @@ async function enterArcade(index=0,print=-1){
     await frame();
     try{
       const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
-      const pictures=await fillArcade(hall);
+      const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
       arcade={scene:hall,room:{...space,seats:lounge.seats,frames:pictures.frames,step(time,dt){
+        door?.step(time,dt,camera.position,actors[player].root.position);
         lounge.step(time,camera);space.step(time,dt,camera);pictures.step(time,camera);
       }}};
     }catch(error){
@@ -448,10 +485,11 @@ function salonMap(){
   // New volumes open independently, so a visitor can keep a Friends session.
   const link=(i,title)=>i>0&&i<=pages?`<a href="?volume=${i}#lightboxes" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:'';
   const volumes=pages>1?`<nav class="volumeList">${link(current-1,'Previous')}<span>Volume ${current} / ${pages}</span>${link(current+1,'Next')}</nav>`:'';
+  const entrance=__PAGES__?'<button class="velvetLink" data-cmd="door">VVIP entrance · Sakura Court</button>':'';
   const newWorks=ids.length?`<button class="seeArrival" data-cmd="collect-${printCount}">View ${start?'arrivals':'new arrivals'} · #${ids[0]}${ids.length>1?' + '+(ids.length-1):''}</button>`:'';
   openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
     '<div class="caps">'+hangingCount+' lightboxes · '+bays+' rooms</div><h2>Choose a salon</h2>'+
-    volumes+newWorks+'<div class="salonGrid">'+tiles+'</div></section>');
+    volumes+newWorks+entrance+'<div class="salonGrid">'+tiles+'</div></section>');
 }
 function trip(cmd){
   if(mode||emerge)return;
@@ -801,6 +839,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='buddy')return playBear(currentPrint());
   if(cmd==='salon')return enterSalon();
   if(cmd?.startsWith('salon-'))return enterArcade(Number(cmd.slice(6)));
+  if(__PAGES__&&cmd==='door'&&wing===ARCADE)return atEntrance();
   if(cmd==='findBox')return enterArcade(0,currentPrint());
   if(cmd==='locate')return toFrame();
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
@@ -890,6 +929,10 @@ function movePlayer(dt) {
   const ox=p.x,oz=p.z;
   p.addScaledVector(v,dt*(held('ShiftLeft','ShiftRight')?3.9:2.08));
   constrain(p);
+  if(__PAGES__&&wing===ARCADE){
+    clearGuards(p);
+    if(p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
+  }
   a.speed=dt?Math.hypot(p.x-ox,p.z-oz)/dt:0;
   if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
 }
@@ -932,6 +975,12 @@ function stepFriends(dt) {
 function look(dt=0){
   const p=actors[player].root.position,aspect=camera.aspect;
   let fov=clamp(58+Math.max(0,1.45-aspect)*18,54,79);
+  if(__PAGES__&&wing===ARCADE&&first&&aspect<.72){
+    // Fit both doormen in a narrow screen on the walk up from the map.
+    const alignment=T.MathUtils.smoothstep(-Math.cos(yaw),.76,.98);
+    const approach=T.MathUtils.smoothstep(-p.z,4,7)*(1-T.MathUtils.smoothstep(Math.abs(p.x-threshold.x),.5,3));
+    fov+=Math.max(0,Math.min(97,2*Math.atan(.464/aspect)*180/pi)-fov)*alignment*approach;
+  }
   actors.forEach(a=>a.root.visible=true);
   if(cinema){
     actors.forEach(a=>a.root.visible=false);
@@ -1065,13 +1114,15 @@ function proximity(){
       if(d<2.72&&d<best){best=d;found={type:'seat',source:seat}}
     }
   }
+  if(__PAGES__&&wing===ARCADE&&!studyView&&Math.abs(position.x-threshold.x)<2.48&&position.z> -7.65&&
+    Math.cos(yaw)<-.58&&screen(threshold,1.7).visible)found={type:'door',source:threshold};
   if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
   if(nearest?.source===found?.source)return;
   nearest=found;
   $('interact').hidden=!found;
   if(!found)return;
-  const actions={seat:'View from seat',leaveSeat:'Return to walk',prints:'Browse prints',lobby:'Return to lobby'};
+  const actions={door:'Enter VVIP',seat:'View from seat',leaveSeat:'Return to walk',prints:'Browse prints',lobby:'Return to lobby'};
   const i=found.i;
   const label=actions[found.type]??(found.type==='talk'?'Talk to '+actorName(i):
     'View '+(wing<0?titles[i]:wing===SALON?slotName(i):wing===ARCADE?printTitle(i):works[i].title));
@@ -1079,6 +1130,7 @@ function proximity(){
 }
 function interact(){
   if(!nearest||mode)return;
+  if(nearest.type==='door')return throughDoor();
   if(nearest.type==='seat'){
     const seat=nearest.source;
     studyView={seat,yaw:seat.yaw,pitch:-.085};
@@ -1092,7 +1144,16 @@ function interact(){
 const ray=new T.Raycaster(),ground=new T.Plane(up,0);
 function pick(x,y,hover=false){
   if(mode||emerge)return;
-  ray.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera);
+  const rect=world.getBoundingClientRect();
+  ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera);
+  if(__PAGES__&&wing===ARCADE&&bay===0&&ray.ray.direction.z>.05){
+    const t=(threshold.z-camera.position.z)/ray.ray.direction.z;
+    const q=ray.ray.at(t,new V());
+    if(t>0&&Math.abs(q.x-threshold.x)<2.34&&q.y>0&&q.y<4.81&&arcadeSight(camera.position,q,true)){
+      if(!hover)throughDoor();
+      return true;
+    }
+  }
   let best=null,min=Infinity;
   if(!inTribute())for(const [i,a] of actors.entries()){
     if(i===player||!a.root.visible)continue;
@@ -1154,6 +1215,16 @@ function bind(){
   const pad=$('pad'),knob=pad.firstElementChild;
   let drag=null,stickId=null,tap=null;
   function release(){drag=null;stickId=null;tap=null;knob.style.transform='';stick.set(0,0);keys.clear()}
+  bindFitView(()=>{
+    release();autowalk=null;
+    if(pose){
+      pose.zoom=pose.preview?9:bearMode?12:22;
+      $('lens').value=pose.zoom;
+    }else if(!mode){
+      studyView=meetView=null;first=false;pitch=.125;range=targetDistance=3.75;
+      updateView();notify('View restored');
+    }
+  });
   function padMove(e){
     if(e.pointerId!==stickId)return;
     const rect=pad.getBoundingClientRect(),r=rect.width/2;
@@ -1263,6 +1334,7 @@ function bind(){
     if(code==='KeyK')bearBook();
     if(code==='KeyN')nextBear();
     if(code==='KeyX')showAccessory();
+    if(code==='KeyZ')pointToArt();
     if(fullHouse&&code==='KeyL')trip('arcade');
     if(inTribute()&&code==='KeyU')trip('music');
     if(inTribute()&&code==='KeyT')trip('show');
@@ -1280,6 +1352,7 @@ function bind(){
   window.addEventListener('resize',resize);
   castButtons();
   $('gesture').onclick=showAccessory;
+  $('pointArt').onclick=pointToArt;
   $('company').onclick=e=>{
     if(mode||emerge)return;
     const cmd=e.target.closest('[data-team]')?.dataset.team;
@@ -1402,8 +1475,10 @@ async function init(){
   }
   if(__PAGES__){
     addGuestButton(enterGuest);
-    window.addEventListener('hashchange',()=>{if(location.hash==='#vvip')enterGuest()});
+    window.addEventListener('hashchange',()=>{if(location.hash==='#vvip')enterGuest();
+      if(location.hash==='#entrance'&&!mode&&wing===ARCADE)atEntrance()});
     if(entry==='#vvip')enterGuest();
+    if(entry==='#entrance'&&wing===ARCADE)atEntrance();
   }
   if(__PAGES__)window.paperlightBoot.phase(11,'Opening the doors');
   await frame();tick(performance.now());

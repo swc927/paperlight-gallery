@@ -1,4 +1,5 @@
-import {connectWallet,validateOrder,sendPayment} from './guest-wallet.js';
+import {matchingOriginal} from './guest-original.js';
+import {connectWallet,ownedBears,phantaContract,validateOrder,verifyOwner,sendPayment,walletPageSize} from './guest-wallet.js';
 import {openSeaItem} from './opensea.js';
 
 const home='https://phantabear.com';
@@ -26,25 +27,36 @@ export async function api(action,fields){
   return result;
 }
 
+// Private browsing can block storage. Keep this tab's hash available even then.
+let inMemory;
 function receipt(){
+  if(inMemory)return inMemory;
   try{
     const r=JSON.parse(localStorage.getItem(storage));
-    if((!r.id||idPattern.test(r.id))&&hashPattern.test(r.hash))return r;
+    if((!r.id||typeof r.id==='string'&&idPattern.test(r.id))&&
+        typeof r.hash==='string'&&hashPattern.test(r.hash)&&!/^0x0+$/.test(r.hash))
+      return {id:r.id||'',hash:r.hash.toLowerCase()};
   }catch{}
 }
 function remember(r){
-  try{if(r)localStorage.setItem(storage,JSON.stringify(r));else localStorage.removeItem(storage)}catch{}
+  try{
+    if(r)localStorage.setItem(storage,JSON.stringify(r));else localStorage.removeItem(storage);
+    inMemory=null;
+  }catch{inMemory=r}
 }
 const external=' target="_blank" rel="noopener noreferrer"';
 const fee='<p class="gFee"><strong>0.01 ETH</strong> + gas · Ethereum Mainnet<br>One calendar month · No renewal</p>';
 const rights='I own this PhantaBear and have permission to display its artwork publicly here for one month.';
 
 export function checkout({card,show,refresh}){
-  let timer,version=0,locked=false;
+  let timer,version=0,locked=false,preview;
   const get=s=>card.querySelector(s);
   const current=v=>v===version;
+  function releasePreview(){
+    if(preview){URL.revokeObjectURL(preview);preview=null}
+  }
   function clear(){
-    clearTimeout(timer);version++;
+    releasePreview();clearTimeout(timer);version++;
   }
   function render(step,title,markup){
     clear();
@@ -69,61 +81,178 @@ export function checkout({card,show,refresh}){
         '<a class="gGold" href="'+home+'/#vvip"'+external+'>Open phantabear.com ↗</a>');
       return;
     }
-    render('01   /   03     ·     Exhibition','Exhibit your bear',fee+
+    const saved=receipt();
+    if(saved)return recover(saved,true);
+    choose();
+  }
+
+  function choose(){
+    const v=render('01   /   03     ·     Exhibition','Exhibit your bear',fee+
+      '<button id="gFind">Find my bears in MetaMask</button>'+
+      '<p class="gHelp">Read-only lookup on Ethereum Mainnet. Connect the owning wallet or enter a number below.</p>'+
+      '<div id="gOwned" hidden></div>'+
       '<form><label>PhantaBear number<input name="number" inputmode="numeric" pattern="[0-9]{1,5}" maxlength="5" placeholder="Enter your bear’s number" required></label>'+
       '<button type="submit" class="gGold">Check bear</button></form>'+
       '<button id="gResume">Already paid? Check payment</button>');
+    const find=get('#gFind'),list=get('#gOwned'),input=get('input'),form=get('form');
+    let wallet,reading=false;
     get('#gResume').onclick=()=>recover(receipt());
-    get('input').focus({preventScroll:true});
+    find.onclick=()=>discover(0,true);
+    list.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button||reading||form.querySelector('button').disabled)return;
+      if(button.dataset.offset)return discover(Number(button.dataset.offset));
+      if(button.dataset.number){
+        input.value=button.dataset.number;
+        form.requestSubmit();
+      }
+    };
+    async function discover(offset,reconnect=false){
+      if(reading||form.querySelector('button').disabled)return;
+      reading=true;find.disabled=true;list.hidden=true;
+      try{
+        if(reconnect){
+          note('Choose the owner’s account in MetaMask. Switch to Ethereum Mainnet if asked.');
+          wallet=await connectWallet();
+          if(!current(v))return;
+        }
+        note('Reading PhantaBears in this account…');
+        const {total,ids}=await ownedBears(wallet,offset);
+        if(!current(v))return;
+        if(!ids.length){
+          note(total?'The list changed. Refresh your bears.':'No PhantaBears found. Check the selected MetaMask account.');
+          return;
+        }
+        const end=offset+ids.length;
+        input.value='';
+        get('.gHelp').textContent='Ethereum Mainnet · '+wallet.payer.slice(0,6)+'…'+wallet.payer.slice(-4);
+        list.innerHTML='<p>Choose a bear · '+(offset+1)+'–'+end+' of '+total+'</p>'+
+          '<div class="gNumbers">'+ids.map(n=>'<button data-number="'+n+'">#'+n+'</button>').join('')+'</div>'+
+          (offset?'<button data-offset="'+(offset-walletPageSize)+'">Previous</button>':'')+
+          (end<total?'<button data-offset="'+end+'">Next</button>':'');
+        list.hidden=false;find.textContent='Refresh my bears';note('');
+      }catch(err){
+        wallet=null;
+        if(current(v)){
+          get('.gHelp').textContent='Reconnect the owner’s account or enter a number below.';
+          note(err.message);
+        }
+      }finally{
+        reading=false;find.disabled=false;
+      }
+    }
     submit(async v=>{
-      const n=String(Number(get('input').value));
+      if(reading)return note('Finish the MetaMask lookup first.');
+      const n=String(Number(input.value));
       if(!openSeaItem('PhantaBear',n))throw Error('Enter a valid PhantaBear number.');
+      if(wallet){
+        note('Checking ownership of #'+n+' on Ethereum…');
+        await verifyOwner(wallet,n);
+        if(!current(v))return;
+      }
       note('Looking up the bear and its original artwork…');
       const info=await api('check&number='+n);
       if(!current(v))return;
-      if(!info.enabled)throw Error('Reservations are paused. You can still check a previous transfer.');
-      if(info.number!==n||!/^https:\/\/raw2\.seadn\.io\/ethereum\/0x[0-9a-f]{40}\/[a-f0-9]{32}\.png$/i.test(info.original))
+      if(info.enabled!==true)throw Error('Reservations are paused. You can still check a previous transfer.');
+      const prefix='https://raw2.seadn.io/ethereum/'+phantaContract+'/';
+      if(info.number!==n||typeof info.original!=='string'||!info.original.startsWith(prefix)||
+          !/^[a-f0-9]{32}\.png$/i.test(info.original.slice(prefix.length))||
+          typeof info.sha256!=='string'||!/^[a-f0-9]{64}$/.test(info.sha256))
         throw Error('The original print could not be verified.');
-      artwork(info);
+      artwork(info,wallet);
     });
   }
 
-  function artwork(info){
+  function artwork(info,connected){
     const {number,size,sha256}=info;
-    const known=info.automatic===true&&/^[0-9a-f]{64}$/.test(sha256);
+    const known=info.automatic===true;
     const resolution=Number.isSafeInteger(size)&&size>0&&size<=5656?size+' × '+size+' px':'PNG';
-    const field=known?'':'<label>Original artwork · Up to 8 MiB<input type="file" required accept=".png,image/png"></label>';
-    const help=known?'Your original matches the gallery archive. It’s ready to display.':
-      'First exhibition? Save the original PNG and choose it once. Future exhibitions can reuse this exact artwork.';
-    render('02   /   03     ·     Ownership','PhantaBear #'+number,
+    const field=known?'':'<label class="gDrop">Original artwork<span>Choose or drop PNGs</span>'+
+      '<input type="file" required multiple accept=".png,image/png"></label><p id="gMatch" role="status"></p>';
+    const help=known?'Verified archive match. Your exhibition can reuse this artwork.':
+      'Select one or more original PNGs, up to 8 MiB each. Only the exact match leaves your device after you confirm. No ZIP needed.';
+    const v=render('02   /   03     ·     Ownership','PhantaBear #'+number,
       '<div class="gSource">'+(known?'<img alt="PhantaBear #'+number+'">':'')+
       '<div><strong>'+resolution+'</strong><a id="gOriginal"'+external+'>OpenSea original PNG ↗</a></div></div>'+
       '<p>'+help+'</p><form>'+field+
       '<label class="gRights"><input type="checkbox" required>'+rights+'</label>'+
-      '<p>Connect the owner’s account in MetaMask. If needed, approve switching to <b>Ethereum Mainnet</b>. You’ll review the payment next.</p>'+
-      '<button type="submit" class="gGold">Connect MetaMask &amp; verify</button></form>'+
+      '<p>'+(connected?'Ownership checked in MetaMask. We’ll verify again before payment.':
+        'Connect the owner’s account in MetaMask. If asked, approve switching to Ethereum Mainnet.')+' You’ll review the payment next.</p>'+
+      '<button type="submit" class="gGold">'+(connected?'Verify &amp; review':'Connect MetaMask &amp; verify')+'</button></form>'+
       '<button id="gRestart">Change bear</button>');
     get('#gOriginal').href=info.original;
+    let art=null,matching=false,selection=0;
+    const picker=get('input[type=file]');
     if(known){
       const image=get('.gSource img');
       image.referrerPolicy='no-referrer';
       image.onerror=()=>image.hidden=true;
       image.src=info.original;
+    }else{
+      const drop=get('.gDrop'),status=get('#gMatch');
+      const chooseFiles=async files=>{
+        const run=++selection;
+        const valid=()=>current(v)&&run===selection;
+        matching=true;art=null;picker.required=true;note('');
+        drop.querySelector('span').textContent='Choose or drop PNGs';
+        releasePreview();get('.gSource img')?.remove();
+        try{
+          const match=await matchingOriginal(files,sha256,valid,(i,n)=>{
+            status.textContent='Checking on this device · '+i+' / '+n;
+          });
+          if(!valid())return;
+          if(!match){
+            status.textContent='No match. Choose the unchanged original PNG for #'+number+' (up to 8 MiB).';
+            return;
+          }
+          art=match;picker.required=false;
+          drop.querySelector('span').textContent='Change PNG';
+          status.textContent='Matched #'+number+' · Ready to verify';
+          const image=document.createElement('img');
+          image.alt='PhantaBear #'+number;
+          preview=URL.createObjectURL(match);
+          image.src=preview;
+          get('.gSource').prepend(image);
+        }catch{
+          if(valid())status.textContent='Could not check these files. Choose an original PNG again.';
+        }finally{if(valid())matching=false}
+      };
+      picker.onchange=()=>chooseFiles([...picker.files]);
+      drop.ondragover=e=>{e.preventDefault();if(!picker.disabled)drop.classList.add('dragging')};
+      drop.ondragleave=()=>drop.classList.remove('dragging');
+      drop.ondrop=e=>{
+        e.preventDefault();drop.classList.remove('dragging');
+        if(!picker.disabled){
+          picker.value='';
+          chooseFiles([...e.dataTransfer.files]);
+        }
+      };
     }
     get('#gRestart').onclick=start;
     submit(async v=>{
-      const art=get('input[type=file]')?.files[0];
-      if(!known&&(!art||art.size>8388608))throw Error('Choose the original PNG up to 8 MiB.');
-      note('Waiting for MetaMask…');
-      const wallet=await connectWallet();
-      if(!current(v))return;
-      note('Verifying your ownership and the original print…');
-      const source=known?{sourceHash:sha256}:{art};
-      const order=await api('prepare',{number,payer:wallet.payer,consent:'yes',...source});
-      if(!current(v))return;
-      validateOrder(wallet,order,number);
-      if(order.recipient!==info.recipient)throw Error('The recipient changed. No payment requested.');
-      review(wallet,order);
+      if(matching)throw Error('Please wait for the local file check to finish.');
+      if(!known&&!art)throw Error('Choose the unchanged original PNG before continuing.');
+      const consent=get('input[type=checkbox]');
+      if(!consent.checked)return;
+      if(picker)picker.disabled=true;
+      consent.disabled=true;
+      try{
+        note('Verifying the owner’s account with MetaMask…');
+        const wallet=connected||await connectWallet();
+        if(!current(v))return;
+        await verifyOwner(wallet,number);
+        if(!current(v))return;
+        note('Confirming ownership and checking the original print with the gallery…');
+        const source=known?{sourceHash:sha256}:{art};
+        const order=await api('prepare',{number,payer:wallet.payer,consent:'yes',...source});
+        if(!current(v))return;
+        validateOrder(wallet,order,number);
+        if(order.recipient!==info.recipient)throw Error('The recipient changed. No payment requested.');
+        review(wallet,order);
+      }finally{
+        if(picker)picker.disabled=false;
+        consent.disabled=false;
+      }
     });
   }
 
@@ -137,7 +266,8 @@ export function checkout({card,show,refresh}){
       '<form><button type="submit" class="gGold">Pay 0.01 ETH in MetaMask</button></form><button id="gRestart">Back</button>');
     get('#gRestart').onclick=start;
     submit(async v=>{
-      if(receipt()?.id===id)return recover(receipt());
+      const pending=receipt();
+      if(pending)return recover(pending,true);
       note('Checking the reservation again…');
       const fresh=await api('preflight',{id});
       try{
@@ -162,14 +292,16 @@ export function checkout({card,show,refresh}){
 
   function recover(saved,automatic=false){
     const v=render('VVIP · Transfer receipt','Check payment',
-      '<p>Paste the transaction hash from MetaMask Activity. Checking never sends funds. If you already sent ETH, do not pay again.</p>'+
+      '<p>'+(automatic?'Checking your saved transfer.':'Paste the transaction hash from MetaMask Activity.')+
+        ' Checking never sends funds. If you already sent ETH, do not pay again.</p>'+
       '<form><label>Ethereum transaction hash<input required spellcheck="false" autocomplete="off" placeholder="0x…" maxlength="66"></label>'+
       '<a hidden id="gExplorer"'+external+'>View on Etherscan ↗</a><button type="submit" class="gGold">Check payment</button></form>'+
       '<button id="gRestart">Back</button>');
-    get('#gRestart').onclick=start;
+    get('#gRestart').onclick=choose;
     const input=get('input'),link=get('#gExplorer');
+    let attempts=0;
     input.value=saved?.hash||'';
-    input.oninput=()=>{clearTimeout(timer);link.hidden=true};
+    input.oninput=()=>{clearTimeout(timer);link.hidden=true;attempts=0;note('')};
     submit(async()=>{
       clearTimeout(timer);
       const hash=input.value.trim().toLowerCase();
@@ -181,8 +313,9 @@ export function checkout({card,show,refresh}){
       if(!current(v)||input.value.trim().toLowerCase()!==hash)return;
       const state=result.status;
       if(state==='pending'||state==='confirming'){
-        note('Waiting for Ethereum finality. This can take several minutes. Checking again automatically…');
-        timer=setTimeout(()=>{if(current(v))get('form').requestSubmit()},22000);
+        note((state==='pending'?'Waiting for the transfer to appear on Ethereum.':'Waiting for Ethereum finality.')+
+          ' Checking again automatically. Do not pay again.');
+        timer=setTimeout(()=>{if(current(v))get('form').requestSubmit()},Math.min(120000,45000+15000*attempts++));
         return;
       }
       if(['active','scheduled','expired'].includes(state)&&openSeaItem('PhantaBear',result.number)){
@@ -192,7 +325,7 @@ export function checkout({card,show,refresh}){
           '<a href="https://etherscan.io/tx/'+hash+'"'+external+'>View receipt ↗</a>');
         refresh(state==='active'?result.number:undefined);return;
       }
-      if(state==='failed'&&receipt()?.hash===hash)remember(null);
+      if(['failed','invalid'].includes(state)&&receipt()?.hash===hash)remember(null);
       note(state==='failed'?'This transaction failed on Ethereum. No place was activated.':
         'No matching payment found. Check your hash and the transaction details before taking further action.');
     });

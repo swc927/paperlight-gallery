@@ -185,6 +185,7 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
       p.x=next.x;p.y=0;p.z=next.z;
       visit.phase=actor.speed>0?'walk':attention===1?'view':'turn';
       visit.frame=stop.frame;
+      visit.target=stop.point;
       visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,gap(p,stop.point));
       visit.lookX=.075*attention*Math.sin(1.25*time+2.4*k);
       visit.lookY=clamp(.78*visit.tilt,-.2,.34);

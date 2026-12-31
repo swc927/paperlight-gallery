@@ -18,7 +18,7 @@ export function heldProp(grip,spec,kit){
     joint.position.fromArray(point);
     part.position.copy(joint.position).negate();
     parent.add(joint);joint.add(part);
-    motion.push((t,stride,pace,speech)=>move(joint,t,stride,pace,speech));
+    motion.push((t,stride,play,speech)=>move(joint,t,stride,play,speech));
     target=part;
     return part;
   }
@@ -98,8 +98,8 @@ export function heldProp(grip,spec,kit){
     case 'NUNCHUCKS':{
       for(const [x,y,a] of [[-.178,.13,-2.155],[-.144,.339,-1.24]]){
         const f=frame(x,y,.079,a);
-        if(y>.2)hinge(f.point(0,0,0),(joint,t,stride)=>{
-          joint.rotation.set(.08*sin(3*t),.24*cos(2.8*t)+.17*stride,.13*sin(2.8*t)+.09*stride);
+        if(y>.2)hinge(f.point(0,0,0),(joint,t,stride,play)=>{
+          joint.rotation.set(.08*sin(3*t),.24*cos(2.8*t)+.17*stride+.56*play,.13*sin(2.8*t)+.09*stride-.31*play);
         });
         f.rod(-.008,.042,.016,.016,0x786f73,1.42);
         f.rod(.029,.11,.052,.056,0x9ca2a9,1.2);
@@ -148,7 +148,7 @@ export function heldProp(grip,spec,kit){
     }
     case 'MICROPHONE':{
       const f=frame(0,0,.05,.393);
-      hinge(f.point(0,0,0),(joint,t,stride,pace,speech)=>{
+      hinge(f.point(0,0,0),(joint,t,stride,_play,speech)=>{
         // Tip the grille closer for a line, then return to a loose grip.
         joint.rotation.set(.098*sin(2.8*t)+.10*stride,.081*cos(1.55*t),.09*sin(2.2*t)+.11*speech-.08*stride);
       });
@@ -207,8 +207,8 @@ export function heldProp(grip,spec,kit){
         for(const s of [-1,1]){
           add(d.shape(new T.CylinderGeometry(.023,.023,.023,12).translate(x,.21*s,.117)),chrome,1.5);
           const speed=(x<-1?3.1:4.7)+s*.63;
-          hinge(d.point(x,.165*s,.117),(joint,t)=>{
-            joint.quaternion.setFromAxisAngle(axle,speed*t+1.56*sin(t*1.54+s));
+          hinge(d.point(x,.165*s,.117),(joint,t,_stride,play)=>{
+            joint.quaternion.setFromAxisAngle(axle,speed*t+1.56*sin(t*1.54+s)+2*play);
           },deck);
           const wheel=new T.CylinderGeometry(.065,.065,.096,20).translate(x,.165*s,.117);
           add(d.shape(wheel),0xff93cf,.52);
@@ -298,8 +298,8 @@ export function heldProp(grip,spec,kit){
       if(type==='CASH'){
         for(let i=0;i<3;i++){
           const f=frame(0,.013*i,i*.022+.004,.061+.364*i,-.24);
-          hinge(f.point(0,0,0),(joint,t,stride)=>{
-            joint.rotation.z=(i-1)*(.15*sin(2.34*t)+.082*stride);
+          hinge(f.point(0,0,0),(joint,t,stride,play)=>{
+            joint.rotation.z=(i-1)*(.15*sin(2.34*t)+.082*stride+.27*play);
             joint.rotation.x=.062*sin(3.4*t-.41*i)+.04*stride;
           });
           note(f,.557,.158,-.038+i*.021);
@@ -315,8 +315,8 @@ export function heldProp(grip,spec,kit){
         for(let j=0;j<4;j++)g.box(.162+.024*j,.096,0,.009,.007,.087,0x790648,.001);
         label(g,0,.002,.067,.49,.135,'PHANTACi','#190416');
         const origin=g.point(.266,0,0),feed=g.axis(1,0,0);
-        hinge(origin,(joint,t,stride)=>{
-          joint.position.fromArray(origin).addScaledVector(feed,.043*sin(4.5*t));
+        hinge(origin,(joint,t,stride,play)=>{
+          joint.position.fromArray(origin).addScaledVector(feed,.043*sin(4.5*t)+.058*play);
           joint.rotation.set(.20*sin(t*5)+.15*stride,0,.12*cos(4.5*t)+.07*stride);
         });
         note(frame(...g.point(.292,0,0),-.69),.243,.165,-.011);
@@ -349,8 +349,8 @@ export function heldProp(grip,spec,kit){
         face(frame(.018,.13,.077,.18,-.31),.252,.423,[[493,201],[590,181],[521,358],[617,337]],.36);
       }else{
         for(const [x,y,z,a] of [[.157,.05,.042,-1.12],[.107,.133,.06,-.46]]){
-          hinge([.04,.024,z],(joint,t,stride)=>{
-            joint.rotation.z=(a<-.5?1:.34)*(.29*sin(t*2.32)+.17*stride);
+          hinge([.04,.024,z],(joint,t,stride,play)=>{
+            joint.rotation.z=(a<-.5?1:.34)*(.29*sin(t*2.32)+.17*stride-.38*play);
           });
           const f=frame(x,y,z,a,-.18);
           f.box(0,0,0,.194,.341,.012,white,.005);
@@ -396,8 +396,8 @@ export function heldProp(grip,spec,kit){
     }
     case 'BASKETBALL':{
       // Spinning around the centre keeps the lower pole on the index finger.
-      hinge(balance.point(0,.236,0),(joint,t,stride)=>{
-        joint.rotation.set(.15*sin(2.4*t)+.13*stride,4.9*t+.65*sin(t*3),.089*cos(2.4*t),'YXZ');
+      hinge(balance.point(0,.236,0),(joint,t,stride,play)=>{
+        joint.rotation.set(.15*sin(2.4*t)+.13*stride,4.9*t+.65*sin(t*3)+1.98*play,.089*cos(2.4*t),'YXZ');
       });
       ball(...balance.point(0,.236,0),.238,.238,.238,0xb12528,-.42,0,38);
       const stripe=0x331721;
@@ -497,8 +497,8 @@ export function heldProp(grip,spec,kit){
     default:return;
   }
   const stagger=((spec.seed||0)%157)*.27;
-  return (t,pace=0,phase=0,speech=0)=>{
-    const stride=sin(phase-.55)*pace;
-    for(const move of motion)move(t+stagger,stride,pace,speech);
+  return (t,pace=0,phase=0,speech=0,lift=0,age=0)=>{
+    const stride=sin(phase-.55)*pace,play=lift?lift*sin(9.4*age):0;
+    for(const move of motion)move(t+stagger,stride,play,speech);
   };
 }

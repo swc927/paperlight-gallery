@@ -33,7 +33,25 @@ function dispose({actor,contact,tag}){
   tag.remove();
 }
 
-function animate(friend,guest,dt,elapsed){
+// The upper gesture bit means "point". The lower seven bits still sequence
+// repeated presses. Resolve the shared hanging from the validated player
+// pose, without transmitting positions or accepting external scene objects.
+export function pointedFrame({x,z,yaw},frames=[]){
+  const dx=Math.sin(yaw),dz=Math.cos(yaw);
+  let target=null,best=.999,distance=Infinity;
+  for(const {point:p} of frames){
+    if(!p)continue;
+    const u=p.x-x,v=p.z-z,d=Math.hypot(u,v);
+    if(!d)continue;
+    const cosine=(u*dx+v*dz)/d;
+    if(cosine>best+1e-8||Math.abs(best-cosine)<1e-8&&d<distance){
+      best=cosine;distance=d;target=p;
+    }
+  }
+  return target??{x:x+4*dx,y:2.25,z:z+4*dz};
+}
+
+function animate(friend,guest,dt,elapsed,frames){
   const {actor,contact}=friend,root=actor.root,p=root.position;
   const dx=guest.x-p.x,dz=guest.z-p.z,gap=Math.hypot(dx,dz);
   let speed=0;
@@ -52,12 +70,16 @@ function animate(friend,guest,dt,elapsed){
   }
   contact.position.set(p.x,.008,p.z);
   if(guest.gesture!==friend.gesture){
+    friend.aim=null;
     if(guest.gesture!=null&&friend.gesture!=null){
-      actor.flourish?.(elapsed);
+      if(guest.gesture&128)friend.aim=pointedFrame(guest,frames);
+      else actor.flourish?.(elapsed);
       friend.glow=elapsed+1.7;
     }
     friend.gesture=guest.gesture;
   }
+  // A remote body may still be turning towards the requested print.
+  if(friend.aim&&(elapsed>friend.glow-1.1||actor.point?.(elapsed,friend.aim)))friend.aim=null;
   friend.tag.classList.toggle('flourish',elapsed<friend.glow);
   actor.update(elapsed,speed);
 }
@@ -69,7 +91,7 @@ export function friendActors(bears,studio){
     for(const friend of friends.values())dispose(friend);
     friends.clear();labels.length=0;
   }
-  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host}){
+  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host,frames}){
     frame++;labels.length=0;
     for(const g of guests){
       if(typeof g?.id!=='string'||!Number.isInteger(g.bear)||!bears[g.bear]||
@@ -89,11 +111,11 @@ export function friendActors(bears,studio){
       const {actor,contact,tag}=f,root=actor.root;
       if(!show){
         root.visible=contact.visible=false;
-        f.gesture=g.gesture;
+        f.gesture=g.gesture;f.aim=null;
         tag.hidden=f.snap=true;
         continue;
       }
-      animate(f,g,dt,elapsed);
+      animate(f,g,dt,elapsed,frames);
       const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
       const distance=Math.hypot(dx,dz);
       root.visible=contact.visible=distance>.44;

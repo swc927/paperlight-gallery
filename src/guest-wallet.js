@@ -3,6 +3,8 @@ import { bytesToHex } from '@noble/hashes/utils';
 import { openSeaItem } from './opensea.js';
 
 const MAINNET = '0x1';
+export const phantaContract='0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
+export const walletPageSize=12;
 const PRICE = '0x2386f26fc10000'; // 0.01 ETH in wei
 const prompted = new Set();
 
@@ -98,6 +100,51 @@ export async function connectWallet() {
   }
   await recheck(provider,payer);
   return {provider,payer};
+}
+
+// Read only this collection. The server independently verifies the owner
+// before preparing an order, at preflight and again at the transaction block.
+const word=n=>Number(n).toString(16).padStart(64,'0');
+const read=(wallet,data,tag)=>request(wallet.provider,'eth_call',[{to:phantaContract,data},tag]);
+function inventoryNumber(value){
+  if(typeof value!=='string'||!/^0x0{60}[a-fA-F0-9]{4}$/.test(value)||Number(value)>10000)
+    throw Error('The wallet returned an invalid PhantaBear list. Enter the number instead.');
+  return Number(value);
+}
+export async function ownedBears(wallet,start=0){
+  if(!Number.isSafeInteger(start)||start<0||start>=10000||start%walletPageSize)
+    throw Error('Choose a valid page.');
+  const {provider,payer}=wallet;
+  await recheck(provider,payer);
+  const height=await request(provider,'eth_blockNumber');
+  if(typeof height!=='string'||!/^0x[1-9a-f][a-f0-9]{0,13}$/i.test(height))
+    throw Error('The Ethereum block could not be checked. Enter the number instead.');
+  const owner=payer.slice(2).padStart(64,'0');
+  const total=inventoryNumber(await read(wallet,'0x70a08231'+owner,height));
+  const ids=[];
+  // Pin the page to one block. Never scan an entire wallet in the background.
+  for(let offset=start;offset<Math.min(start+walletPageSize,total);offset+=3){
+    const batch=[];
+    for(let i=offset;i<Math.min(offset+3,total);i++)
+      batch.push(read(wallet,'0x2f745c59'+owner+word(i),height));
+    for(const raw of await Promise.all(batch)){
+      const id=String(inventoryNumber(raw));
+      if(ids.includes(id))throw Error('The wallet returned duplicate numbers. Refresh your list.');
+      ids.push(id);
+    }
+  }
+  await recheck(provider,payer);
+  return {total,ids};
+}
+
+export async function verifyOwner(wallet,number){
+  if(!openSeaItem('PhantaBear',number))throw Error('Enter a valid PhantaBear number.');
+  await recheck(wallet.provider,wallet.payer);
+  const owner=await read(wallet,'0x6352211e'+word(number),'latest');
+  await recheck(wallet.provider,wallet.payer);
+  if(typeof owner!=='string'||!/^0x0{24}[0-9a-fA-F]{40}$/.test(owner)||
+      owner.slice(-40).toLowerCase()!==wallet.payer.slice(2))
+    throw Error('This account does not own PhantaBear #'+number+'. Choose another bear or reconnect with its owner.');
 }
 
 export function validateOrder(wallet,order,number) {

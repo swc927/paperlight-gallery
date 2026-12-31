@@ -1,4 +1,4 @@
-import {salons,placements,readersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
+import {salons,placements,readersFor,salonReadersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -8,27 +8,29 @@ const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const inner=4.1,outer=8.5;
 
 // Follow the physical hanging, including any filled corners, independent of
-// catalogue order. Alternate circulation between rooms, never within a room.
-function tour(room,frames,perRoom){
+// catalogue order. The second ring walks the other way past the lounge.
+function tour(room,frames,perRoom,count){
   const direction=room.i%2?-1:1;
   const stops=frames.filter(box=>box.room===room.i)
     .map(({i,point})=>({frame:i,point,angle:facing(room,point)}))
     .sort((a,b)=>direction*(a.angle-b.angle));
-  const people=Array.from({length:perRoom},(_,k)=>{
-    const seed=room.i*perRoom+k,pace=1.04+.049*((seed*5)%8);
+  const people=Array.from({length:count},(_,k)=>{
+    const innerLane=k>=perRoom;
+    const seed=room.i*12+k,pace=(innerLane?.85:1.04)+.049*((seed*5)%8);
     // Enough separation for a pause at the closer pairs of pictures.
-    const route=stops.map((stop,j)=>({
+    const route=(innerLane?stops.slice().reverse():stops).map((stop,j)=>({
       ...stop,angle:stop.angle+.03*Math.sin(2.7*j+seed),
-      radius:7.43+.42*Math.cos(1.8*j+seed*3.5)
+      radius:(innerLane?5.12:7.43)+(innerLane?.16:.42)*Math.cos(1.8*j+seed*3.5)
     }));
     for(const [j,a] of route.entries()){
       const b=route[(j+1)%route.length];
       a.arc=delta(a.angle,b.angle);
       a.dr=b.radius-a.radius;
-      a.bow=.28*Math.sin(seed*3.1+2.3*j);
+      a.bow=(innerLane?.11:.28)*Math.sin(seed*3.1+2.3*j);
       a.duration=.38+Math.hypot(a.arc*(a.radius+b.radius)/2,a.dr)/pace;
     }
-    return {route,seed,offset:k*route.length/perRoom+room.i*.763+.11*Math.sin(seed*2.16),
+    const phase=innerLane?(k-perRoom+.4)/(count-perRoom):k/perRoom;
+    return {route,seed,offset:phase*route.length+room.i*.763+.11*Math.sin(seed*2.16),
       before:{},goal:{},visit:{}};
   });
   return {room,people,nearby:[],period:9.35+.23*(room.i*4%7)};
@@ -113,7 +115,7 @@ function move(group,actors,time,dt,initial){
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
     limit(p,room);
   }
-  // Up to eight readers per room. Check at most 28 pairs locally, never every spectator
+  // Up to twelve readers per room. Check at most 66 pairs locally, never every spectator
   // against the entire gallery. Only repeat when a collision actually moved one.
   for(let pass=0;pass<16;pass++){
     let changed=false;
@@ -132,6 +134,7 @@ function move(group,actors,time,dt,initial){
     const yaw=look+(1-attention)*delta(look,travel);
     rotation.y=initial?yaw:rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt);
     visit.frame=stop.frame;
+    visit.target=stop.point;
     visit.phase=actor.speed?'walk':attention===1&&Math.abs(delta(rotation.y,look))<.01?'view':'turn';
     visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,distance(p,stop.point));
     visit.lookX=attention*(.115*Math.sin(.89*time+2.7*seed)+.05*Math.cos(1.4*time+seed));
@@ -142,7 +145,8 @@ function move(group,actors,time,dt,initial){
 
 export function makeArcadeRoutes(frames=placements,cast=frames.length){
   const perRoom=readersFor(frames.length,cast);
-  const groups=salons.map(room=>tour(room,frames,perRoom));
+  const counts=salonReadersFor(frames.length,cast);
+  const groups=salons.map(room=>tour(room,frames,perRoom,counts[room.i]));
   const readers=groups.flatMap(group=>group.people);
   let previousPlayer,time=0;
   function update(dt,actors,player,initial,friends=[]){

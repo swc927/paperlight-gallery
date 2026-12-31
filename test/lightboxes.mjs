@@ -58,10 +58,10 @@ async function tour(touch){
     await page.waitForFunction(({x,z})=>seats.some(r=>!r.reader&&Math.hypot(r.x-x,r.z-z)<9),room);
     assert.equal(await page.textContent('#location'),room.name.toUpperCase());
     const group=await current(room);
-    assert.equal(group.length,readersPerRoom);
+    assert.equal(group.length,room.readers);
     for(const n of group)audience.add(n);
   }
-  assert.equal(audience.size,readersPerRoom*salons.length);
+  assert.equal(audience.size,salons.reduce((n,r)=>n+r.readers,0));
   await trip('theatre');
   await page.waitForFunction(()=>seats.length===17);
   const company=await page.evaluate(()=>seats.map(r=>r.number));
@@ -74,7 +74,7 @@ async function tour(touch){
   await trip('list');await cmd('collect-'+index);await cmd('buddy');
   await page.waitForFunction(n=>seats.some(r=>!r.reader&&r.number===n),selected);
   const remaining=await current(salons[0]);
-  assert.equal(remaining.length,readersPerRoom);
+  assert.equal(remaining.length,salons[0].readers);
   assert.ok(!remaining.includes(selected));
   await page.waitForFunction(()=>printAudio.paused);
   await page.evaluate(()=>{window.starts=0});

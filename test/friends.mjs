@@ -141,6 +141,12 @@ async function main(){
     await host.el('.friend-tag.flourish').waitFor({state:'detached'});
     pass();
 
+    stage='pointing at a lightbox reaches the other visitor';
+    await guest.el('.friend-tag.flourish').waitFor({state:'detached'});
+    await host.page.keyboard.press('z');
+    await guest.el('.friend-tag.flourish').waitFor({state:'attached'});
+    pass();
+
     stage='guest touch movement visible to host';
     await walk(host,guest);
     pass();

@@ -282,3 +282,30 @@
 @container (max-width:262px){
  #printCue .openSeaLink{width:100%}
 }
+
+.roomPlan .velvetLink{display:flex;width:100%;margin:0 auto 16px;min-height:43px;letter-spacing:.02em;
+  background:linear-gradient(110deg,#5b1927,#943c44 50%,#5b1927);color:#ffedbc;border:1px solid #e3b66e}
+.velvetLink::before,.velvetLink::after{content:"✦";color:#f4cc8e}
+.roomPlan .velvetLink:hover{background:#a13c47}
+#perspective #pointArt{padding:0 11px;background:#28172dda;border-color:#ffdeaf99}
+#pointArt svg{width:21px}
+@media(max-width:1580px){
+  #perspective #pointArt span,#perspective #pointArt kbd{display:none}
+  #perspective #pointArt{width:42px;padding:0}
+}
+@media(min-width:801px) and (max-width:1490px) and (pointer:fine){
+  #perspective #gesture :is(span,kbd){display:none}
+  #perspective #gesture{width:42px;padding:0}
+}
+@media(min-width:801px) and (max-width:1220px) and (pointer:fine){
+  #perspective #view span{display:none}
+  #perspective #view{width:42px;padding:0}
+}
+@media(min-width:801px) and (max-width:1000px) and (pointer:fine){
+  #perspective{display:grid;grid-template-columns:42px 42px;gap:5px}
+  #controls{display:none}
+}
+@media(pointer:coarse),(max-width:800px){
+  #perspective #pointArt{position:absolute;bottom:calc(100% + 6px);right:0;min-height:42px;width:90px;padding:0 6px}
+  #perspective #pointArt span{display:inline;font-size:12px}
+}

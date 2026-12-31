@@ -40,7 +40,13 @@
   <div id="speech"></div>
   <div id="controls"><span><kbd>W A S D</kbd> Move</span><span><svg><use href="#mouse"/></svg> Drag to look</span><span><kbd>E</kbd> Interact</span></div>
   <div id="cast" aria-label="Switch characters"></div>
-  <div id="perspective"><button id="gesture" hidden title="Show off accessory (X)" aria-label="Show off accessory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.5 12.6 9l6.4 2.5-6.4 2.6L10 21l-2.6-6.9L1 11.5 7.4 9ZM19.5 2v5M17 4.5h5M19 16v5M16.5 18.5h5"/></svg><span>Show off</span><kbd>X</kbd></button><button id="view" title="Switch view (V)"><svg><use href="#camera"/></svg><span>First person</span><kbd>V</kbd></button><button class="round" title="Fullscreen (F)" aria-label="Fullscreen" id="full"><svg><use href="#expand"/></svg></button></div>
+  <div id="perspective">
+    <button id="pointArt" hidden title="Point at artwork (Z)" aria-label="Point at artwork"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5h3v9H3zM6 11l6-6a2 2 0 0 1 3 2l-2 2h7a2 2 0 0 1 0 4h-4l-1 5-2 1H6"/></svg><span>Point</span><kbd>Z</kbd></button>
+    <button id="gesture" hidden title="Show off accessory (X)" aria-label="Show off accessory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.5 12.6 9l6.4 2.5-6.4 2.6L10 21l-2.6-6.9L1 11.5 7.4 9ZM19.5 2v5M17 4.5h5M19 16v5M16.5 18.5h5"/></svg><span>Show off</span><kbd>X</kbd></button><button id="view" title="Switch view (V)"><svg><use href="#camera"/></svg><span>First person</span><kbd>V</kbd></button><button class="round" title="Fullscreen (F)" aria-label="Fullscreen" id="full"><svg><use href="#expand"/></svg></button>
+    <button id="fitView" type="button" title="Reset camera and page zoom" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4l5 5M4 9h5V4m11 0-5 5m5 0h-5V4M4 20l5-5m-5 0h5v5m11 0-5-5m5 0h-5v5"/></svg>Fit view
+    </button>
+  </div>
   <div id="pad"><span><svg><use href="#move"/></svg></span></div>
   <button id="interact" hidden></button>
 </div>

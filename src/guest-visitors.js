@@ -13,6 +13,9 @@ const routes=[
   {side:-1,inner:false,offset:.13,period:19.8,pick:16}
 ];
 const compact=/MICROPHONE|CARD|CASH|GOLD INGOT|ICE CREAM|TEAPOT|HAMBURGER|BASKETBALL/;
+const frames=routes.map(({inner,side})=>inner?
+  [{x:0,y:2.45,z:-6.1},{x:0,y:2.45,z:6.1}]:
+  [{x:side*4.31,y:2.45,z:-4.31},{x:side*6.1,y:2.45,z:0}]);
 
 export function salonReaders(bears,exclude=[]){
   const used=new Set(exclude.map(i=>bears[i]?.number));
@@ -36,13 +39,12 @@ export function salonPose(i,elapsed){
   const x=side*(inner?1.69-.60*u-.15*sin(PI*u):3.43+.19*u+.10*sin(PI*u));
   const z=inner?-3.8+4.04*u:-2.90+2.63*u;
   const travel=atan2(side*(inner?-.60-.15*PI*cos(PI*u):.19+.10*PI*cos(PI*u)),inner?4.04:2.63)+(back?PI:0);
-  const first=inner?atan2(-x,-6.1-z):atan2(side*4.3-x,-4.3-z);
-  const last=inner?atan2(-x,6.1-z):atan2(side*6.1-x,-z);
-  const looking=(progress<.5)===back?last:first;
+  const target=frames[i][(progress<.5)===back?1:0];
+  const looking=atan2(target.x-x,target.z-z);
   const stride=clamp(Math.min((t-.27)/.14,(1-t)/.11));
   const weight=stride*stride*(3-2*stride);
   const yaw=looking+atan2(sin(travel-looking),cos(travel-looking))*weight;
-  return {x,z,yaw,attention:1-weight};
+  return {x,z,yaw,attention:1-weight,target};
 }
 
 function shadeMap(){
@@ -75,7 +77,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[]}){
   function step(time,dt,index){
     elapsed+=dt;
     for(const [i,{actor,shadow}] of people.entries()){
-      const {x,z,yaw,attention}=salonPose(i,elapsed);
+      const {x,z,yaw,attention,target}=salonPose(i,elapsed);
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const p=actor.root.position;
       const speed=dt>0?hypot(x-p.x,z-p.z)/dt:0;
@@ -87,6 +89,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[]}){
       const visible=hypot(dx,dz)>1.07&&!(index>=0&&forward>0&&Math.abs(across)<1.77);
       actor.root.visible=shadow.visible=visible;
       actor.update(elapsed,speed/.86,false,false,false,{
+        target,phase:attention===1&&speed<.001?'view':'walk',
         tilt:attention*(.53+.12*sin(elapsed*1.5+i)),
         lookX:attention*.16*cos(elapsed*.91+i),lookY:.54*attention
       });

@@ -2,6 +2,7 @@
 // Cloth, timber, blossom sprays, the rugs and both easels use drawn textures.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {visibleSalons} from './arcade-sightlines.js';
 import {salons} from './arcade-plan.js';
 
 const {PI,sin,cos}=Math,turn=2*PI,half=PI/2;
@@ -39,6 +40,27 @@ function weave(wood){
       }
     }else for(let j=0;j<256;j+=2){
       line(c,'#3f1b171d',1,0,j,w,j);line(c,'#60413015',1,j,0,j,w);
+    }
+  });
+}
+
+// Embroidered cushion faces echo the rosettes in the salon ceiling.
+function brocade(){
+  return paint(256,(c,w)=>{
+    c.fillStyle='#fff7ec';c.fillRect(0,0,w,w);
+    for(let y=0;y<w;y+=3)line(c,'#51233228',1,0,y,w,y);
+    c.translate(w/2,w/2);
+    for(let i=0;i<4;i++){
+      c.rotate(half);
+      line(c,'#69351f',7,-96,-88,-64,-88,-58,-81,58,-81,64,-88,96,-88);
+      line(c,'#ffdf95',3,-96,-88,-64,-88,-58,-81,58,-81,64,-88,96,-88);
+      for(const j of [-1,1])line(c,'#9a541b',5,40*j,-58,59*j,-58,59*j,-39);
+    }
+    for(let i=0;i<8;i++){
+      c.rotate(turn/8);c.beginPath();c.moveTo(0,-13);
+      c.quadraticCurveTo(-24,-33,0,-62);c.quadraticCurveTo(24,-33,0,-13);
+      c.fillStyle='#c68649';c.fill();c.lineWidth=5;c.strokeStyle='#723e2a';c.stroke();
+      line(c,'#ffec9b',4,0,-16,0,-48);
     }
   });
 }
@@ -105,6 +127,7 @@ function workshop(){
   const phong=opts=>new T.MeshPhongMaterial(opts);
   const wood=phong({map:weave(true),specular:0x392314,shininess:31});
   const cloth=phong({map:weave(false),specular:0x15120d,shininess:7});
+  const silk=phong({map:brocade(),specular:0x562f17,shininess:22});
   const enamel=phong({specular:0x654a35,shininess:55});
   const basic=new T.MeshBasicMaterial();
   const leaf=phong({side:T.DoubleSide,specular:0x232616});
@@ -120,7 +143,7 @@ function workshop(){
   blade.setAttribute('position',new T.Float32BufferAttribute([
     0,0,0,-.5,.36,.03,0,.43,.31,.5,.36,.03,-.32,.75,-.1,0,1,-.36,.32,.75,-.1
   ],3));blade.setIndex([0,2,1,0,3,2,1,2,4,2,5,4,2,6,5,2,3,6]);blade.computeVertexNormals();
-  return {wood,cloth,enamel,basic,leaf,flower,white,paper,grain,box,round,pot,rod,bead,ring,sheet,blade};
+  return {wood,cloth,silk,enamel,basic,leaf,flower,white,paper,grain,box,round,pot,rod,bead,ring,sheet,blade};
 }
 
 function carpet(group,accent,index){
@@ -316,7 +339,7 @@ function island(group,studio,site,seats){
   function pillow(x,y,z,a,c,size=.54){
     const {part}=place(x,z,a);
     part(0,y,0,size,size*.83,size*.40,c,cloth,round,-.28,.14);
-    part(0,y+.005,.109,size*.83,size*.68,.078,blend(c,ivory,.13),cloth,round,-.28,.14);
+    part(0,y+.005,.109,size*.83,size*.68,.078,blend(c,ivory,.13),studio.silk,round,-.28,.14);
     part(0,y+.003,.15,.043,.043,.022,brass,enamel,bead);
   }
   // Each banquette follows a circular arc. A rounded section curves around
@@ -340,9 +363,9 @@ function island(group,studio,site,seats){
     }
     const soft=blend(c,ivory,.28),shade=blend(c,ebony,.34);
     arc([[-.51,.23,ebony],[.49,.23,ebony],[.52,.26,honey],[.52,.293,gold],[.49,.32,oak],[-.51,.32,oak],[-.51,.23,oak]]);
-    arc([[-.5,.31,shade],[.42,.31,shade],[.51,.36,c],[.535,.42,c],[.53,.46,linen],[.513,.49,c],
+    arc([[-.5,.31,shade],[.42,.31,shade],[.51,.36,c],[.535,.42,c],[.533,.445,shade],[.542,.453,linen],[.531,.464,shade],[.513,.49,c],
       [.47,.54,soft],[.35,.57,soft],[-.29,.58,soft],[-.46,.52,c],[-.5,.31,c]]);
-    arc([[-.55,.27,shade],[-.29,.36,shade],[-.28,.59,c],[-.32,.86,c],[-.37,1.034,soft],[-.40,1.057,linen],
+    arc([[-.55,.27,shade],[-.29,.36,shade],[-.28,.59,shade],[-.29,.71,c],[-.32,.86,c],[-.37,1.034,soft],[-.39,1.048,shade],[-.40,1.063,linen],
       [-.46,1.075,c],[-.58,1.052,c],[-.62,.97,c],[-.59,.43,shade],[-.55,.27,shade]]);
     for(let j=0;j<=4;j++){
       const u=from+.11+(span-.22)*j/4;
@@ -620,12 +643,13 @@ export function furnishSalons(scene){
     scene.add(group);
     const step=island(group,studio,site,seats);
     step?.(0);
-    return {group,step};
+    return {group,step,bit:1<<site.i};
   });
   function step(t,camera){
-    for(const {group,step} of gardens){
+    const mask=visibleSalons(camera?.position);
+    for(const {group,step,bit} of gardens){
       const distance=camera?camera.position.distanceToSquared(group.position):0;
-      group.visible=distance<34**2;
+      group.visible=!!(mask&bit)&&distance<34**2;
       if(distance<19**2)step?.(t);
     }
   }

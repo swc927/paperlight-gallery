@@ -63,3 +63,22 @@
 #gCard .gSource img{width:96px;aspect-ratio:1;border:1px solid #e3b65e9e}
 #gCard .gSource strong{display:block;font-size:17px;margin-bottom:4px}
 #gCard .gSource a{display:inline-block;text-underline-offset:3px}
+
+/* The wallet picker and local PNG check share the checkout's narrow card. */
+#gCard .gHelp,#gMatch{font-size:13px;color:#ffe3ad}
+#gOwned{border-block:1px solid #e3b65e60;padding:10px 0}
+#gOwned p{margin-bottom:8px}
+#gOwned button{padding-inline:10px;min-height:42px}
+#gOwned [data-offset]{margin:8px 6px 0 0}
+.gNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#gCard .gDrop{
+  position:relative;justify-items:center;border:1px dashed #dfae66a1;background:#ffdb9909;
+  border-radius:16px;padding:11px 8px;font-size:12px;color:#ffdfab
+}
+#gCard .gDrop span{border-radius:24px;padding:8px 17px;color:#39202a;background:#ffe4ab;font-size:14px}
+#gCard .gDrop.dragging,#gCard .gDrop:hover{background:#edbb5c33;border-color:#fff1bf}
+#gCard .gDrop:focus-within{outline:2px solid #ffda93;outline-offset:2px}
+#gCard .gDrop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#gMatch:empty{display:none}
+#gCard,#gCard form,#gCard label,#gCard .gSource>div{min-width:0}
+#gCard .gSource img{max-width:35%;flex:none}
