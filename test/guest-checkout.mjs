@@ -18,10 +18,13 @@ const data='0x'+Buffer.from(reference).toString('hex');
 const value='0x'+(10n**16n).toString(16),chainId='0x1';
 const order={id,number,payer,recipient,value,chainId,data};
 const starts=Date.UTC(2028,0,31,8,5)/1000,expires=Date.UTC(2028,1,29,8,5)/1000;
-async function testCheckout(browser,automatic,discover=false){
-  const touch=automatic||discover;
+async function testCheckout(browser,automatic,discover=false,photo=false){
+  const touch=automatic||discover||photo;
+  const initial=photo?['check','photo']:['check'];
   const calls=[],prompts=[],requests=[],previews=[],errors=[];
   let chain='0xaa36a7',checks=0,entry,wrongOwner=false;
+  let allowPhoto=false,selectedFile=false,checksAtPhoto=0;
+  const ownerChecks=()=>calls.filter(c=>c.method==='eth_call'&&c.params[0].data.startsWith('0x6352211e')).length;
   const context=await browser.newContext({offline:true,serviceWorkers:'block',reducedMotion:'reduce',
     viewport:touch?{width:390,height:844}:{width:1200,height:820},isMobile:touch,hasTouch:touch});
   await context.route('**/*',route=>{
@@ -42,6 +45,8 @@ async function testCheckout(browser,automatic,discover=false){
     ctx.fillStyle='#000';ctx.fillRect(0,0,32,32);
     return [...images,canvas.toDataURL('image/png').split(',')[1]];
   }).then(images=>images.map(s=>Buffer.from(s,'base64')));
+  const size=art[0].readUInt32BE(16);
+  assert.equal(size,art[0].readUInt32BE(20));
   const sha256=createHash('sha256').update(art[0]).digest('hex');
   await page.route(original,route=>{
     const req=route.request();
@@ -55,6 +60,19 @@ async function testCheckout(browser,automatic,discover=false){
       if(url.pathname==='/transfer.php')return route.fulfill({json:{block:1,pending:0,changed:false}});
       if(url.pathname==='/holdings.php')return route.fulfill({json:{}});
       if(url.pathname==='/favicon.ico')return route.fulfill({status:204});
+      if(url.pathname==='/prints.php'){
+        requests.push('photo');
+        assert.ok(photo&&allowPhoto&&!wrongOwner,'Photo requested without the owner and consent');
+        assert.equal(req.method(),'POST');
+        assert.equal(req.headers()['x-gallery'],'photos');
+        assert.equal(url.search,'');
+        const fields=await new Response(req.postDataBuffer(),{headers:req.headers()}).formData();
+        assert.deepEqual([...fields.keys()].sort(),['account','number']);
+        assert.deepEqual(Object.fromEntries(fields),{number,account:payer});
+        checksAtPhoto=ownerChecks();
+        assert.ok(checksAtPhoto>0);
+        return route.fulfill({contentType:'image/png',headers:{'X-Print-Size':String(size)},body:art[0]});
+      }
       assert.equal(url.pathname,'/guest.php');
       const action=url.searchParams.get('action');
       const reply=json=>route.fulfill({json});
@@ -67,7 +85,7 @@ async function testCheckout(browser,automatic,discover=false){
       if(action==='check'){
         assert.equal(req.method(),'GET');
         assert.equal(url.searchParams.get('number'),number);
-        return reply({enabled:true,number,original,recipient,automatic,sha256,size:1600});
+        return reply({enabled:true,number,original,recipient,automatic,sha256,size});
       }
       assert.equal(req.method(),'POST');
       assert.equal(req.headers()['x-gallery'],'VVIP');
@@ -78,6 +96,7 @@ async function testCheckout(browser,automatic,discover=false){
           assert.deepEqual(fields,{number,payer,consent:'yes',sourceHash:sha256});
           return reply(order);
         }
+        assert.ok(selectedFile,'Preparing an exhibition requires a visitor-selected original');
         const {art:file,...rest}=fields;
         assert.deepEqual(rest,{number,payer,consent:'yes'});
         assert.equal(file.type,'image/png');
@@ -146,7 +165,7 @@ async function testCheckout(browser,automatic,discover=false){
   const button=name=>page.getByRole('button',{name,exact:true});
   const open=async()=>page.locator('#gApply').click({timeout:60000});
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('paperlight-vvip-receipt')));
-  const clickConnect=()=>button(discover?'Verify & review':'Connect MetaMask & verify').click();
+  const clickConnect=()=>button(discover||photo?'Verify & review':'Connect MetaMask & verify').click();
   const pay=()=>button('Pay 0.01 ETH in MetaMask').click();
   try{
     await page.goto(origin+'/#vvip',{timeout:60000});
@@ -166,28 +185,67 @@ async function testCheckout(browser,automatic,discover=false){
       await input.fill(number);
       await button('Check bear').click();
     }
-    const consent=page.getByLabel(/I own this PhantaBear/);
+    const consent=page.locator('#gCard input[type=checkbox]');
     await consent.waitFor();
-    const ownerChecks=()=>calls.filter(c=>c.method==='eth_call'&&c.params[0].data.startsWith('0x6352211e')).length;
     assert.equal(ownerChecks(),discover?1:0);
     const beforeConsent=calls.length;
-    assert.equal(await page.getByRole('link',{name:/original PNG/i}).getAttribute('href'),original);
-    assert.match(await page.locator('#gCard').innerText(),/1600\s*×\s*1600/);
     if(automatic){
+      assert.equal(await page.getByRole('link',{name:/original PNG/i}).getAttribute('href'),original);
+      assert.match(await page.locator('#gCard').innerText(),/32\s*×\s*32/);
       assert.equal(await page.locator('#gCard input[type=file]').count(),0);
       const preview=page.getByRole('img',{name:'PhantaBear #'+number,exact:true});
       assert.equal(await preview.getAttribute('src'),original);
       await preview.evaluate(img=>img.decode());
       assert.ok(await preview.isVisible());
     }else{
-      assert.equal(await page.locator('#gCard img').count(),0);
-      const file=page.getByLabel(/Original artwork/);
+      const save=page.locator('a#gSave[download]');
+      const fetchPhoto=button('Verify & get original');
+      assert.equal(await page.locator('#gCard img:visible').count(),0);
+      assert.ok(!await save.isVisible());
+      assert.ok(!await consent.isChecked());
+      if(await fetchPhoto.isEnabled())await fetchPhoto.click();
+      assert.equal(calls.length,beforeConsent);
+      assert.deepEqual(requests,['check']);
+      assert.deepEqual(previews,[]);
+      if(photo){
+        await consent.check();
+        wrongOwner=true;
+        await fetchPhoto.click();
+        await page.getByText(/does not own PhantaBear/).waitFor();
+        assert.deepEqual(requests,['check']);
+        assert.deepEqual(prompts,[]);
+        assert.ok(!await save.isVisible());
+        const rejected=ownerChecks();
+        wrongOwner=false;allowPhoto=true;
+        await fetchPhoto.click();
+        await save.waitFor();
+        allowPhoto=false;
+        assert.ok(checksAtPhoto>rejected,'Owner checked before requesting the PNG');
+        assert.ok(ownerChecks()>checksAtPhoto,'Ownership rechecked after fetching the PNG');
+        assert.match(await save.getAttribute('href'),/^blob:/);
+        const preview=page.locator('#gCard img:visible').first();
+        await preview.evaluate(img=>img.decode());
+        assert.equal(await preview.evaluate(img=>img.naturalWidth),size);
+        const [download]=await Promise.all([page.waitForEvent('download'),save.click()]);
+        assert.deepEqual(await readFile(await download.path()),art[0]);
+        assert.deepEqual(requests,initial);
+        assert.deepEqual(prompts,[]);
+      }else{
+        await page.locator('#gLocal').click();
+      }
+      const file=page.locator('.gDrop input[type=file]');
+      await file.waitFor({state:'attached'});
+      assert.equal(await file.evaluate(el=>el.files.length),0);
       await clickConnect();
       assert.ok(await file.evaluate(el=>el.validity.valueMissing));
+      assert.deepEqual(requests,initial);
+      assert.deepEqual(prompts,[]);
       const other={name:'another.png',mimeType:'image/png',buffer:art[2]};
       await file.setInputFiles(other);
       await page.getByText(/No match. Choose/).waitFor();
-      assert.ok(!await page.locator('#gCard img').count());
+      if(!photo)assert.ok(!await page.locator('#gCard img').count());
+      assert.deepEqual(requests,initial);
+      selectedFile=true;
       if(discover){
         await page.locator('.gDrop').evaluate((box,files)=>{
           const transfer=new DataTransfer();
@@ -201,38 +259,45 @@ async function testCheckout(browser,automatic,discover=false){
         await file.setInputFiles([other,{name:'visitor.png',mimeType:'image/png',buffer:art[0]}]);
       }
       await page.getByText(/Matched #258/).waitFor();
-      assert.match(await page.locator('#gCard img').getAttribute('src'),/^blob:/);
+      assert.match(await page.locator('#gCard img').first().getAttribute('src'),/^blob:/);
     }
-    await clickConnect();
-    assert.ok(await consent.evaluate(el=>el.validity.valueMissing));
-    assert.equal(calls.length,beforeConsent);
-    assert.deepEqual(requests,['check']);
+    if(photo){
+      assert.ok(await consent.isChecked(),'Permission carries over only from the owner’s explicit consent');
+    }else{
+      await clickConnect();
+      assert.ok(await consent.evaluate(el=>el.validity.valueMissing));
+      assert.equal(calls.length,beforeConsent);
+    }
+    assert.deepEqual(requests,initial);
     assert.ok(await page.locator('#gCard').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'mobile artwork step width');
 
+    const beforePrepare=ownerChecks();
     await consent.check();
     if(discover){
       wrongOwner=true;
       await clickConnect();
       await page.getByText(/does not own PhantaBear/).waitFor();
-      assert.deepEqual(requests,['check']);
+      assert.deepEqual(requests,initial);
       assert.deepEqual(prompts,[]);
       wrongOwner=false;
     }
     await clickConnect();
     await page.getByText(reference,{exact:true}).waitFor();
     for(const text of [payer,recipient,'0.01 ETH'])await page.getByText(text,{exact:true}).waitFor();
-    assert.deepEqual(requests,['check','prepare']);
+    assert.deepEqual(requests,[...initial,'prepare']);
     assert.deepEqual(calls.filter(c=>c.method==='wallet_switchEthereumChain'),
       [{method:'wallet_switchEthereumChain',params:[{chainId}]}]);
     assert.deepEqual(prompts,[]);
 
-    assert.equal(ownerChecks(),discover?3:1);
-    assert.equal(calls.filter(c=>c.method==='eth_requestAccounts').length,1);
+    assert.equal(ownerChecks()-beforePrepare,discover?2:1);
+    // A rejected typed-number lookup needs a fresh connection. Inventory
+    // selections have already established the owner's account.
+    assert.equal(calls.filter(c=>c.method==='eth_requestAccounts').length,photo&&!discover?2:1);
     const transfer=[{from:payer,to:recipient,chainId,value,data}];
     await pay();
     await page.getByText('Request cancelled in MetaMask.').waitFor();
     assert.deepEqual(prompts,[transfer]);
-    assert.deepEqual(requests,['check','prepare','preflight','cancel']);
+    assert.deepEqual(requests,[...initial,'prepare','preflight','cancel']);
     assert.equal(await saved(),null);
     await pay();
     await page.getByText(/Waiting for Ethereum finality/).waitFor();
@@ -255,12 +320,12 @@ async function testCheckout(browser,automatic,discover=false){
     await button('Close panel').click();
     await page.locator('#gHint').filter({hasText:'1 on view'}).waitFor();
     assert.equal(calls.length,walletCount,'Recovery must never prompt the wallet.');
-    assert.deepEqual(requests,['check','prepare','preflight','cancel','preflight','verify','verify']);
+    assert.deepEqual(requests,[...initial,'prepare','preflight','cancel','preflight','verify','verify']);
     assert.deepEqual(previews,automatic?[{method:'GET',type:'image',referer:undefined}]:[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS offline VVIP',automatic?'archive reuse':discover?'wallet discovery and drop':'manual number and multiple PNGs','with consent, cancellation, simulated payment and recovery.');
+    console.log('PASS offline VVIP',automatic?'archive reuse':photo?(discover?'verified wallet download and separate upload':'verified typed number download and separate upload'):discover?'wallet discovery and drop':'manual number and multiple PNGs','with consent, cancellation, simulated payment and recovery.');
   }catch(e){
-    console.error('Checkout diagnostics', {automatic,requests,errors,methods:calls.map(c=>c.method)});
+    console.error('Checkout diagnostics', {automatic,discover,photo,requests,errors,methods:calls.map(c=>c.method)});
     throw e;
   }finally{
     await context.close();
@@ -272,6 +337,8 @@ try{
   await testCheckout(browser,false);
   await testCheckout(browser,true);
   await testCheckout(browser,false,true);
+  await testCheckout(browser,false,true,true);
+  await testCheckout(browser,false,false,true);
 }finally{
   await browser.close();
 }

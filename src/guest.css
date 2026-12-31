@@ -82,3 +82,8 @@
 #gMatch:empty{display:none}
 #gCard,#gCard form,#gCard label,#gCard .gSource>div{min-width:0}
 #gCard .gSource img{max-width:35%;flex:none}
+#gCard #gSave{
+  padding:11px 14px;min-height:44px;border-radius:12px;text-decoration:none;
+  background:#ffe4ad;color:#351720;font-size:14px;font-weight:900
+}
+#gCard #gSave:hover,#gCard #gSave:focus-visible{background:#fff4d9}

@@ -1,3 +1,4 @@
+import {ownerPhoto,watchOwner} from './guest-photo.js';
 import {matchingOriginal} from './guest-original.js';
 import {connectWallet,ownedBears,phantaContract,validateOrder,verifyOwner,sendPayment,walletPageSize} from './guest-wallet.js';
 import {openSeaItem} from './opensea.js';
@@ -49,7 +50,7 @@ const fee='<p class="gFee"><strong>0.01 ETH</strong> + gas · Ethereum Mainnet<b
 const rights='I own this PhantaBear and have permission to display its artwork publicly here for one month.';
 
 export function checkout({card,show,refresh}){
-  let timer,version=0,locked=false,preview;
+  let timer,version=0,locked=false,preview,releasePhoto;
   const get=s=>card.querySelector(s);
   const current=v=>v===version;
   function releasePreview(){
@@ -57,6 +58,7 @@ export function checkout({card,show,refresh}){
   }
   function clear(){
     releasePreview();clearTimeout(timer);version++;
+    releasePhoto?.();releasePhoto=null;
   }
   function render(step,title,markup){
     clear();
@@ -155,32 +157,86 @@ export function checkout({card,show,refresh}){
       if(!current(v))return;
       if(info.enabled!==true)throw Error('Reservations are paused. You can still check a previous transfer.');
       const prefix='https://raw2.seadn.io/ethereum/'+phantaContract+'/';
-      if(info.number!==n||typeof info.original!=='string'||!info.original.startsWith(prefix)||
+      if(info.number!==n||!Number.isSafeInteger(info.size)||info.size<1||info.size>5656||
+          typeof info.original!=='string'||!info.original.startsWith(prefix)||
           !/^[a-f0-9]{32}\.png$/i.test(info.original.slice(prefix.length))||
           typeof info.sha256!=='string'||!/^[a-f0-9]{64}$/.test(info.sha256))
         throw Error('The original print could not be verified.');
-      artwork(info,wallet);
+      if(info.automatic===true)artwork(info,wallet);
+      else requestPhoto(info,wallet);
     });
   }
 
-  function artwork(info,connected){
+  function changedWallet(){
+    choose();
+    note('The wallet changed. Choose your bear again to verify ownership.');
+  }
+
+  function requestPhoto(info,connected){
+    const v=render('02   /   03     ·     Ownership','PhantaBear #'+info.number,
+      '<p class="gFee"><strong>OpenSea · '+info.size+' × '+info.size+' px</strong><br>Verify ownership to get the original PNG. Save it and select it once for your first exhibition.</p>'+
+      '<form><label class="gRights"><input type="checkbox" required>'+rights+'</label>'+
+      '<button type="submit" class="gGold">Verify &amp; get original</button></form>'+
+      '<p class="gHelp">Read-only check on Ethereum Mainnet. You’ll review the fee before paying.</p>'+
+      '<button id="gLocal">I have the original PNG</button><button id="gRestart">Change bear</button>');
+    const consent=get('input[type=checkbox]'),local=get('#gLocal');
+    get('#gRestart').onclick=start;
+    local.onclick=()=>artwork(info,connected,null,consent.checked);
+    submit(async()=>{
+      if(!consent.checked)return;
+      const controller=new AbortController();
+      let off,timeout;
+      function stop(){controller.abort();clearTimeout(timeout);off?.()}
+      releasePhoto=stop;
+      consent.disabled=true;local.disabled=true;
+      try{
+        note('Checking the owner’s account in MetaMask…');
+        const wallet=connected||await connectWallet();
+        if(!current(v))return;
+        off=watchOwner(wallet.provider,changedWallet);
+        timeout=setTimeout(()=>controller.abort(),48000);
+        note('Verifying ownership and retrieving the original from OpenSea…');
+        const url=await ownerPhoto(wallet,info,controller.signal);
+        if(!current(v)){URL.revokeObjectURL(url);return}
+        artwork(info,wallet,url,consent.checked);
+      }finally{
+        if(current(v)){
+          stop();releasePhoto=null;
+          consent.disabled=false;local.disabled=false;
+        }
+      }
+    });
+  }
+
+  function artwork(info,connected,download=null,consented=false){
     const {number,size,sha256}=info;
     const known=info.automatic===true;
-    const resolution=Number.isSafeInteger(size)&&size>0&&size<=5656?size+' × '+size+' px':'PNG';
+    const resolution=size+' × '+size+' px';
     const field=known?'':'<label class="gDrop">Original artwork<span>Choose or drop PNGs</span>'+
       '<input type="file" required multiple accept=".png,image/png"></label><p id="gMatch" role="status"></p>';
-    const help=known?'Verified archive match. Your exhibition can reuse this artwork.':
-      'Select one or more original PNGs, up to 8 MiB each. Only the exact match leaves your device after you confirm. No ZIP needed.';
-    const v=render('02   /   03     ·     Ownership','PhantaBear #'+number,
-      '<div class="gSource">'+(known?'<img alt="PhantaBear #'+number+'">':'')+
-      '<div><strong>'+resolution+'</strong><a id="gOriginal"'+external+'>OpenSea original PNG ↗</a></div></div>'+
+    const help=known?'Verified archive match. Your exhibition can reuse this artwork.':download?
+      'Save the original above, then choose it from Downloads or Files. Only your selected PNG can be exhibited.':
+      'Select one or more original PNGs, up to 8 MiB each. Only the matching file will be uploaded.';
+    const v=render('02   /   03     ·     '+(download?'Original verified':'Ownership'),'PhantaBear #'+number,
+      '<div class="gSource">'+(known||download?'<img alt="PhantaBear #'+number+'">':'')+
+      '<div><strong>'+resolution+'</strong>'+(download?'<a id="gSave">Save original PNG ↓</a>':
+        '<a id="gOriginal"'+external+'>OpenSea original PNG ↗</a>')+'</div></div>'+
       '<p>'+help+'</p><form>'+field+
       '<label class="gRights"><input type="checkbox" required>'+rights+'</label>'+
-      '<p>'+(connected?'Ownership checked in MetaMask. We’ll verify again before payment.':
-        'Connect the owner’s account in MetaMask. If asked, approve switching to Ethereum Mainnet.')+' You’ll review the payment next.</p>'+
+      (download?'':'<p>'+(connected?'Ownership checked in MetaMask. We’ll verify again before payment.':
+        'Connect the owner’s account in MetaMask. If asked, approve switching to Ethereum Mainnet.')+' You’ll review the payment next.</p>')+
       '<button type="submit" class="gGold">'+(connected?'Verify &amp; review':'Connect MetaMask &amp; verify')+'</button></form>'+
       '<button id="gRestart">Change bear</button>');
-    get('#gOriginal').href=info.original;
+    const grant=get('input[type=checkbox]');
+    grant.checked=consented;
+    if(download){
+      const off=watchOwner(connected.provider,changedWallet);
+      releasePhoto=()=>{off?.();URL.revokeObjectURL(download)};
+      grant.onchange=()=>{if(!grant.checked)requestPhoto(info,connected)};
+      get('.gSource img').src=download;
+      const save=get('#gSave');
+      save.href=download;save.download='PhantaBear-'+number.padStart(4,'0')+'.png';
+    }else get('#gOriginal').href=info.original;
     let art=null,matching=false,selection=0;
     const picker=get('input[type=file]');
     if(known){
@@ -195,7 +251,7 @@ export function checkout({card,show,refresh}){
         const valid=()=>current(v)&&run===selection;
         matching=true;art=null;picker.required=true;note('');
         drop.querySelector('span').textContent='Choose or drop PNGs';
-        releasePreview();get('.gSource img')?.remove();
+        releasePreview();if(!download)get('.gSource img')?.remove();
         try{
           const match=await matchingOriginal(files,sha256,valid,(i,n)=>{
             status.textContent='Checking on this device · '+i+' / '+n;
@@ -208,6 +264,7 @@ export function checkout({card,show,refresh}){
           art=match;picker.required=false;
           drop.querySelector('span').textContent='Change PNG';
           status.textContent='Matched #'+number+' · Ready to verify';
+          if(download)return;
           const image=document.createElement('img');
           image.alt='PhantaBear #'+number;
           preview=URL.createObjectURL(match);
