@@ -54,3 +54,15 @@ test('All supported collections reserve six distinct players before assigning sp
     }
   }
 });
+
+test('The Tea Room has a walking teapot until the player chooses that bear',()=>{
+  const cast=[0,1,2,3,4,5],tea=77,select=makeAudience(93,93,tea);
+  const halls=select(cast,[],true),theatre=select(cast,[],false);
+  const {salons}=planSalons(93);
+  const room=salons.find(s=>s.name==='Tea Room');
+  const start=salons.slice(0,room.i).reduce((n,s)=>n+s.readers,0);
+  assert.equal(halls[start+1],tea);
+  assert.equal(new Set([...cast,...halls,...theatre]).size,93);
+  cast[0]=tea;
+  for(const large of [true,false])assert.ok(!select(cast,[],large).includes(tea));
+});

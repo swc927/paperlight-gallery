@@ -1,5 +1,8 @@
 import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three';
 import {makeBear} from './bear-rig.js';
+import {handheld,durations} from './social-actions.js';
+import {createSocialFX} from './social-fx.js';
+import {visitorMode} from './visitor-invites.js';
 
 const {PI,sin,cos,atan2,hypot}=Math;
 const clamp=t=>Math.min(1,Math.max(0,t));
@@ -8,7 +11,7 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 // either end of the salon. The outer pair walk from diagonal to side frames.
 const routes=[
   {side:-1,inner:true,offset:.39,period:23.2,pick:28},
-  {side:1,inner:true,offset:.03,period:26.8,pick:15},
+  {side:1,inner:true,offset:.45,period:26.8,pick:15},
   {side:1,inner:false,offset:.74,period:16.7,pick:39},
   {side:-1,inner:false,offset:.13,period:19.8,pick:16}
 ];
@@ -58,7 +61,37 @@ function shadeMap(){
   return texture;
 }
 
-export function createGuestVisitors({scene,camera,bears=[],exclude=[]}){
+// Only pair visitors already near one another and in view. Changing their
+// route clocks lets them stop for a trick without cutting across the ropes.
+function encounter(people,camera,first,turn){
+  const {y:a,x:pitch}=camera.rotation,span=Math.tan(camera.fov*PI/360);
+  function inView({actor}){
+    if(!actor.root.visible)return false;
+    const dx=actor.root.position.x-camera.position.x,dz=actor.root.position.z-camera.position.z;
+    const forward=-dx*sin(a)-dz*cos(a),dy=1-camera.position.y;
+    const depth=forward*cos(pitch)+dy*sin(pitch),up=dy*cos(pitch)-forward*sin(pitch);
+    return forward>1.5&&Math.abs(up)<span*depth*.9&&
+      Math.abs(dx*cos(a)-dz*sin(a))<span*depth*camera.aspect*.9;
+  }
+  for(let n=0;n<people.length;n++){
+    const i=(first+n)%people.length,source=people[i];
+    if(!inView(source))continue;
+    let target,best=3.45;
+    for(const other of people){
+      if(other===source||!inView(other))continue;
+      const d=source.actor.root.position.distanceTo(other.actor.root.position);
+      if(d<best){best=d;target=other}
+    }
+    if(!target)continue;
+    // Keep skating on the gallery floor. There is no run-up in this salon.
+    const tool=handheld(source.spec);
+    const kind=tool&&tool!=='skate'&&turn%5!==4?tool:turn%2?'necklace':'bag';
+    return {source,target,next:i+1,action:{source:source.actor.root,target:target.actor.root,
+      kind,age:-.8,duration:durations[kind],variant:turn%(kind==='radio'?3:4)}};
+  }
+}
+
+export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visitorMode()}){
   const map=shadeMap(),ground=new PlaneGeometry(1.33,.96);
   const shade=new MeshBasicMaterial({map,transparent:true,depthWrite:false});
   const people=salonReaders(bears,exclude).map((spec,i)=>{
@@ -70,32 +103,70 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[]}){
     shadow.rotation.x=-PI/2;
     const pose=salonPose(i,0);
     actor.root.position.set(pose.x,0,pose.z);
+    actor.root.rotation.y=pose.yaw;
     scene.add(actor.root,shadow);
-    return {actor,shadow};
+    return {actor,shadow,spec,clock:0,rate:1};
   });
-  let elapsed=0;
+  let elapsed=0,play,fx,ready=1.8,first=1,turn=0;
+  let eyeX,eyeZ,yaw,pitch,aspect;
+  function mingle(dt,index){
+    const {position,rotation}=camera;
+    // A return to the entrance eases towards zero for many frames.
+    const moving=aspect!==camera.aspect||Math.abs(eyeX-position.x)+Math.abs(eyeZ-position.z)+
+      Math.abs(yaw-rotation.y)+Math.abs(pitch-rotation.x)>.0001;
+    eyeX=position.x;eyeZ=position.z;yaw=rotation.y;pitch=rotation.x;aspect=camera.aspect;
+    if(index>=0||moving){
+      play=null;ready=Math.max(ready,elapsed+1.8);
+    }else if(play){
+      play.action.age+=dt;
+      if(play.action.age>=play.action.duration){
+        play=null;ready=elapsed+6+(turn%4);
+      }
+    }else if(elapsed>=ready){
+      play=encounter(people,camera,first,turn);
+      if(play){first=play.next;turn++}
+      else ready=elapsed+.5;
+    }
+  }
   function step(time,dt,index){
     elapsed+=dt;
-    for(const [i,{actor,shadow}] of people.entries()){
-      const {x,z,yaw,attention,target}=salonPose(i,elapsed);
+    fx?.reset();
+    if(mode!=='quiet'&&people.length>=2)mingle(dt,index);
+    for(const [i,person] of people.entries()){
+      const {actor,shadow}=person;
+      const partner=play?.source===person?play.target:play?.target===person?play.source:null;
+      person.rate+=Math.max(-4*dt,Math.min(4*dt,(partner?0:1)-person.rate));
+      person.clock+=dt*person.rate;
+      const {x,z,yaw,attention,target}=salonPose(i,person.clock);
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const p=actor.root.position;
       const speed=dt>0?hypot(x-p.x,z-p.z)/dt:0;
       p.set(x,0,z);
-      actor.root.rotation.y=yaw;
+      const other=partner?.actor.root.position;
+      const diff=(other?atan2(other.x-x,other.z-z):yaw)-actor.root.rotation.y;
+      actor.root.rotation.y+=Math.max(-4.6*dt,Math.min(4.6*dt,atan2(sin(diff),cos(diff))));
       shadow.position.set(x,.009,z);
       // Keep the visitor out of a close-up and clear of the camera near plane.
       const a=camera.rotation.y,forward=-dx*sin(a)-dz*cos(a),across=dx*cos(a)-dz*sin(a);
       const visible=hypot(dx,dz)>1.07&&!(index>=0&&forward>0&&Math.abs(across)<1.77);
       actor.root.visible=shadow.visible=visible;
-      actor.update(elapsed,speed/.86,false,false,false,{
+      const respond=person===play?.target&&play.action.age>play.action.duration*.64;
+      actor.root.userData.pose=respond&&['mic','cards','radio'].includes(play.action.kind)?'cheer':'';
+      actor.update(elapsed,speed/.86,false,false,false,partner?{
+        phase:'social',mood:respond?'laugh':'smile',lookX:0,lookY:.03,tilt:.04*sin(elapsed*3+i)
+      }:{
         target,phase:attention===1&&speed<.001?'view':'walk',
         tilt:attention*(.53+.12*sin(elapsed*1.5+i)),
         lookX:attention*.16*cos(elapsed*.91+i),lookY:.54*attention
       });
     }
+    if(play&&play.action.age>=0){
+      fx??=createSocialFX(scene);
+      fx.step([play.action]);
+    }
   }
   function dispose(){
+    fx?.clear();play=null;
     for(const {actor,shadow} of people){actor.dispose();shadow.removeFromParent()}
     people.length=0;ground.dispose();shade.dispose();map.dispose();
   }

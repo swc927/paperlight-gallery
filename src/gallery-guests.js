@@ -26,9 +26,18 @@ export function guestSelection(count,size,cast,friends,previous){
 // Reserve both buildings together, including the room that is currently hidden.
 // Online, the host roster replaces the local cast. Start from a common
 // assignment on every peer so arriving in a different order cannot change it.
-export function makeAudience(count,displays=count){
+export function makeAudience(count,displays=count,teapot=-1){
   const split=salonReadersFor(displays,count).reduce((a,b)=>a+b),size=split+theatreReaders;
   const seed=guestSelection(count,size,[],[],[]);
+  // Place the actual teapot on a walking route in the Tea Room. Swap two
+  // assignments before reserving the player's wardrobe, never clone a bear.
+  const tea=salons.find(s=>s.name==='Tea Room');
+  if(tea&&teapot>=0&&teapot<count){
+    const index=salonReadersFor(displays,count).slice(0,tea.i).reduce((a,b)=>a+b,0)+1;
+    const old=seed.indexOf(teapot);
+    if(old>=0)seed[old]=seed[index];
+    seed[index]=teapot;
+  }
   let solo=seed;
   return (cast,friends,salons)=>{
     // Players beyond the six local roles can fill the last theatre places.
@@ -87,8 +96,8 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
       a.root.position.copy(g.seated?seat:g.root.position);
       a.root.rotation.y=g.seated?Math.PI:g.root.rotation.y;
     }
-    if(g.seated)a.root.userData.pose='sitCoffee';
-    else if(large&&visitor&&i%3===1){
+    a.root.userData.pose=g.seated?'sitCoffee':g.encounter?.pose||'';
+    if(!g.seated&&!g.encounter&&large&&visitor&&i%3===1){
       const here=a.root.position,dx=visitor.x-here.x,dz=visitor.z-here.z;
       const near=dx*dx+dz*dz<5.7&&visitor.y<1&&!pointing;
       if(near&&!g.near&&time>(g.until??-12)+7)g.until=time+1.7;
@@ -109,9 +118,9 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     if(!fresh&&rate&&rate===g.rate&&tick===g.tick)return;
     g.rate=rate;g.tick=tick;
     const routed=!g.seated&&!pointing;
-    a.update(time,walking&&routed?g.speed:0,false,false,false,routed?g.visit:undefined);
+    a.update(time,walking&&routed&&!g.encounter?.skate?g.speed:0,false,false,false,routed?g.visit:undefined);
   }
-  function step(time,walking,show,camera,low=false,visitor){
+  function step(time,walking,show,camera,low=false,visitor,playing=false){
     const here=large?bayFor(camera):-1;
     let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
     for(let i=0;i<guests.length;i++){
@@ -120,7 +129,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
       const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
       const far=large&&d2>27*27;
       const home=!large||!far&&here===bayFor(p);
-      if(!show||far||d2<.79*.79||(!home&&!arcadeSight(camera,p))){
+      if(!show||far||d2<.79*.79||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
         if(g.rig){
           g.rig.root.visible=g.rig.shadow.visible=false;
           if(far&&(!low||releases++<2))release(g);

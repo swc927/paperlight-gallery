@@ -110,6 +110,8 @@ function move(group,actors,time,dt,initial){
     const p=s.p=actors[s.id].root.position,{goal,before}=s;
     before.x=p.x;before.z=p.z;
     aim(s,group,time);
+    const dest=actors[s.id].encounter;
+    if(dest?.x!=null){goal.x=dest.x;goal.z=dest.z}
     // Cap the return to a route after stepping around a player.
     const k=initial?1:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
@@ -131,7 +133,7 @@ function move(group,actors,time,dt,initial){
     const moved=distance(p,before);
     actor.speed=dt&&moved>1e-6?Math.min(2.4,moved/dt):0;
     const travel=actor.speed?facing(before,p):s.heading,look=facing(p,stop.point);
-    const yaw=look+(1-attention)*delta(look,travel);
+    const yaw=actor.encounter?.look?facing(p,actor.encounter.look):look+(1-attention)*delta(look,travel);
     rotation.y=initial?yaw:rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt);
     visit.frame=stop.frame;
     visit.target=stop.point;
@@ -139,6 +141,7 @@ function move(group,actors,time,dt,initial){
     visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,distance(p,stop.point));
     visit.lookX=attention*(.115*Math.sin(.89*time+2.7*seed)+.05*Math.cos(1.4*time+seed));
     visit.lookY=clamp(.78*visit.tilt+.045*attention*Math.sin(1.2*time+seed),-.2,.34);
+    if(actor.encounter)visit.lookX=visit.lookY=visit.tilt=0;
     actor.visit=visit;
   }
 }

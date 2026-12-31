@@ -174,12 +174,14 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
         // A soft arc on each crossing gives the viewer a changing angle.
         next.x+=Math.sign(next.x)*.15*Math.sin(Math.PI*u)*(k%2?1:-1);
       }
+      const dest=actor.encounter;
+      if(dest?.x!=null){next.x=dest.x;next.z=dest.z}
       if(!initial)avoid(next,p,user,dt,people[k]);
       const distance=gap(p,next);
       actor.speed=dt&&distance>1e-8?Math.min(1.82,distance/dt):0;
       const stop=u<.5?from:to,attention=1-leave+arrive;
       const travel=distance>1e-8&&!initial?angle(p,next):angle(from,to);
-      const heading=turn(angle(next,stop.point),travel,1-attention);
+      const heading=dest?.look?angle(next,dest.look):turn(angle(next,stop.point),travel,1-attention);
       const delta=turn(rotation.y,heading,1)-rotation.y;
       rotation.y=initial?heading:rotation.y+clamp(delta,-5*dt,5*dt);
       p.x=next.x;p.y=0;p.z=next.z;
@@ -194,6 +196,7 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
         visit.lookX+=.14*attention*scan;
         visit.tilt+=.048*attention*Math.cos(1.38*time+2*k);
       }
+      if(dest)visit.lookX=visit.lookY=visit.tilt=0;
       actor.visit=visit;
     }
     if(full&&(dt||initial))clearSpace(people,user,friends,dt);

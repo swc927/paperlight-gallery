@@ -97,12 +97,12 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       setTimeout(()=>{if(local===draw)notify(bear.name+'  ·  '+treasureName(v))},1450);
     }
   }
-  function step(dt,time){
+  function step(dt,time,ambient=[]){
     const c=context(),clock=now(),mine=packet(c.me,c.wing);
     if(c.root.userData.swimming)local=null;
     if(offer&&(clock-offer.start>22||!c.visit.active||c.wing!==offer.wing)){offer=null;join.hidden=true}
     if(space&&space!==c.scene){clear();return}
-    if(!fx&&!local&&!c.visit.active)return;
+    if(!fx&&!local&&!c.visit.active&&!ambient.length)return;
     const others=c.visit.active?c.visit.others():[];
     const events=[];
     // Track a sequence once, independent of delivery jitter or clocks on the
@@ -131,9 +131,9 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       if(marker)document.body.dataset.playingProp=marker;
       else delete document.body.dataset.playingProp;
     }
-    if(!events.length&&!fx)return;
+    if(!events.length&&!fx&&!ambient.length)return;
     if(events.length)models(c);
-    const actions=[];
+    const actions=ambient.slice();
     for(const run of events){
       const {kind,variant,target:id}=run.data,age=clock-run.start,duration=durations[kind];
       const source=fxByBear.get(run.me),target=fxByBear.get(id);

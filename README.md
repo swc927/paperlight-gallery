@@ -10,11 +10,24 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit Paperlight 2.2
+## Visit Paperlight 2.3
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
 Choose **Menu → English / 简体中文 / 繁體中文** to change languages. The first visit follows your browser. Your choice is saved locally when storage is available. Try searching for 滑板 or 茶壺 in Bears. Visitors' messages and artwork stay in their original language.
+
+### Meet the bears on a solo visit
+
+Stop in Sakura Court for a few seconds. Watch two bears take turns with their own props. Another bear may wave and invite you to join in. Tap **Yes!** to play or **Listen** to hear a gallery piano track. You can close the offer, ignore it or walk away. Accepting from first person shows your bear in third person.
+
+- Try **Map → Tea Room → Props → Take a seat**. When the teapot bear is in the room, wait for an invitation. The pour follows your cup.
+- The theatre and dry rooftop deck also have visitors. In VVIP, watch for a trick between two bears while the view is still. Studying a print pauses the trick.
+- In **Menu → Gallery visitors**, choose **Lively** for games and invitations, **Watch only** for games between bears, or **Quiet** for ordinary browsing. The first visit uses Quiet if your device requests reduced motion. The game saves your preference on this browser when storage is available.
+- Automatic invitations pause during Friends visits. Use **Props** to play together.
+
+**简体中文** 在樱花庭院停一会儿，看看小熊表演魔术。收到邀请后点 **好呀！**，也可以直接走开。打开 **菜单 → 画廊访客**，选择 **热闹**、**只看互动** 或 **安静**。
+
+**繁體中文** 在櫻花庭院停一會兒，看看小熊表演魔術。收到邀請後點 **好呀！**，也可以直接走開。打開 **選單 → 畫廊訪客**，選擇 **熱鬧**、**只看互動** 或 **安靜**。
 
 ### Play with props
 

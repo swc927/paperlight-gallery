@@ -335,7 +335,7 @@ export function createSocialFX(scene){
   function reset(){restore();instances.reset()}
   function step(actions){
     reset();
-    for(const {source,target,kind,age,duration,variant=0} of actions){
+    for(const {source,target,kind,age,duration,variant=0,ambient} of actions){
       if(!(age>=0&&age<duration)||!Number.isFinite(duration))continue;
       const r=socialRig(source),b=socialRig(target);
       if(!r||source.userData.swimming)continue;
@@ -357,6 +357,14 @@ export function createSocialFX(scene){
         case 'necklace':display(r,b,age,w);break;
         case 'gold':case 'money':confetti(r,b,kind,age,u,w);break;
         case 'radio':case 'mic':case 'spin':case 'toast':flourish(r,b,kind,age,w);break;
+      }
+      if(ambient&&b&&kind!=='skate'){
+        const cheer=pulse(u,.71,.82,.92,1);
+        hold(b.head).rotation.x+=.145*cheer*sin(age*11);
+        if(!['ice','burger','ball','tea'].includes(kind)){
+          reach(b,-.5,.28+.17*sin(age*14),.26,cheer*.86);
+          affection(b,age,cheer);
+        }
       }
     }
     instances.finish();
