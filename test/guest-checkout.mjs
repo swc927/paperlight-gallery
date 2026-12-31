@@ -163,7 +163,17 @@ async function testCheckout(browser,automatic,discover=false,photo=false){
   });
 
   const button=name=>page.getByRole('button',{name,exact:true});
-  const open=async()=>page.locator('#gApply').click({timeout:60000});
+  async function open(){
+    // The default bear has a gold-lettered bag only. Pick an eligible avatar
+    // for both the first visit and the saved-receipt recovery after reload.
+    const before=calls.length;
+    await page.locator('#wealthGate').waitFor({timeout:60000});
+    assert.equal(await page.locator('#gApply,#wealthGate [data-wealth="0"]').count(),0);
+    await page.locator('#wealthGate [data-wealth="23"]').click();
+    await page.locator('#gApply').waitFor();
+    assert.equal(calls.length,before,'Choosing a character must not prompt the wallet');
+    await page.locator('#gApply').click();
+  }
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('paperlight-vvip-receipt')));
   const clickConnect=()=>button(discover||photo?'Verify & review':'Connect MetaMask & verify').click();
   const pay=()=>button('Pay 0.01 ETH in MetaMask').click();

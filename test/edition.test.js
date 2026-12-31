@@ -45,7 +45,7 @@ test('An expanded edition keeps the original slots and includes new players, vis
   assert.equal(room.take('again',93),false);
   assert.equal(room.take('again',90),false);
   assert.deepEqual(snapshot(room.list()),room.list());
-  const visitors=cast.map(b=>({...b,traits:{Accessories:'PLAYING CARDS'}}));
+  const visitors=cast.map(b=>({...b,traits:{Accessories:'PLAYING CARDS',Necklace:'MONEY NECKLACE'}}));
   assert.deepEqual(salonReaders(visitors,cast.slice(0,90).map(b=>b.i)).map(b=>b.i),[90,91,92]);
   const after=selectEdition(catalogue,'expanded',{visible:catalogue.slice(3).map(r=>r.number)});
   const retained=companions(after.active.map(r=>r.number),[],after.slots);

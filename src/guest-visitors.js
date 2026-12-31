@@ -2,6 +2,7 @@ import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,PlaneGeometry} from 'thr
 import {makeBear} from './bear-rig.js';
 import {handheld,durations} from './social-actions.js';
 import {createSocialFX} from './social-fx.js';
+import {wealthTrait} from './wealth.js';
 import {visitorMode} from './visitor-invites.js';
 
 const {PI,sin,cos,atan2,hypot}=Math;
@@ -10,10 +11,10 @@ const clamp=t=>Math.min(1,Math.max(0,t));
 // Leave space for the ropes and the settees. The inner visitors can study
 // either end of the salon. The outer pair walk from diagonal to side frames.
 const routes=[
-  {side:-1,inner:true,offset:.39,period:23.2,pick:28},
-  {side:1,inner:true,offset:.45,period:26.8,pick:15},
-  {side:1,inner:false,offset:.74,period:16.7,pick:39},
-  {side:-1,inner:false,offset:.13,period:19.8,pick:16}
+  {side:-1,inner:true,offset:.39,period:23.2,pick:32},
+  {side:1,inner:true,offset:.45,period:26.8,pick:41},
+  {side:1,inner:false,offset:.74,period:16.7,pick:23},
+  {side:-1,inner:false,offset:.13,period:19.8,pick:11}
 ];
 const compact=/MICROPHONE|CARD|CASH|GOLD INGOT|ICE CREAM|TEAPOT|HAMBURGER|BASKETBALL/;
 const frames=routes.map(({inner,side})=>inner?
@@ -24,7 +25,7 @@ export function salonReaders(bears,exclude=[]){
   const used=new Set(exclude.map(i=>bears[i]?.number));
   const result=[];
   for(const {pick} of routes){
-    const choices=bears.filter(b=>b?.traits&&!used.has(b.number));
+    const choices=bears.filter(b=>wealthTrait(b)&&!used.has(b.number));
     if(!choices.length)break;
     const spec=choices.find(b=>b.seed===1+pick*67)??choices.find(b=>compact.test(b.traits.Accessories))??choices[0];
     result.push(spec);used.add(spec.number);
@@ -91,7 +92,7 @@ function encounter(people,camera,first,turn){
   }
 }
 
-export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visitorMode()}){
+export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mode=visitorMode()}){
   const map=shadeMap(),ground=new PlaneGeometry(1.33,.96);
   const shade=new MeshBasicMaterial({map,transparent:true,depthWrite:false});
   const people=salonReaders(bears,exclude).map((spec,i)=>{
@@ -109,7 +110,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visit
   });
   let elapsed=0,play,fx,ready=1.8,first=1,turn=0;
   let eyeX,eyeZ,yaw,pitch,aspect;
-  function mingle(dt,index){
+  function mingle(dt,index,roomTime){
     const {position,rotation}=camera;
     // A return to the entrance eases towards zero for many frames.
     const moving=aspect!==camera.aspect||Math.abs(eyeX-position.x)+Math.abs(eyeZ-position.z)+
@@ -117,6 +118,15 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visit
     eyeX=position.x;eyeZ=position.z;yaw=rotation.y;pitch=rotation.x;aspect=camera.aspect;
     if(index>=0||moving){
       play=null;ready=Math.max(ready,elapsed+1.8);
+    }else if(roomTime!=null){
+      // The same pair meets on the central aisle even for late arrivals.
+      const cycle=Math.floor(roomTime/20),age=roomTime%20-1;
+      const source=people[cycle%2],target=people[1-cycle%2];
+      const tool=handheld(source.spec);
+      const kind=tool&&tool!=='skate'&&cycle%3!==2?tool:cycle%2?'necklace':'bag';
+      play=elapsed>=ready&&age<durations[kind]?{source,target,action:{
+        source:source.actor.root,target:target.actor.root,kind,age,duration:durations[kind],
+        variant:cycle%(kind==='radio'?3:4),ambient:true}}:null;
     }else if(play){
       play.action.age+=dt;
       if(play.action.age>=play.action.duration){
@@ -131,12 +141,18 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visit
   function step(time,dt,index){
     elapsed+=dt;
     fx?.reset();
-    if(mode!=='quiet'&&people.length>=2)mingle(dt,index);
+    const roomTime=shared?.time;
+    if(mode!=='quiet'&&people.length>=2)mingle(dt,index,roomTime);
     for(const [i,person] of people.entries()){
       const {actor,shadow}=person;
       const partner=play?.source===person?play.target:play?.target===person?play.source:null;
       person.rate+=Math.max(-4*dt,Math.min(4*dt,(partner?0:1)-person.rate));
-      person.clock+=dt*person.rate;
+      if(roomTime==null)person.clock+=dt*person.rate;
+      else if(i<2){
+        // Dwell for seven seconds, then make a complete return trip.
+        const lap=Math.floor(roomTime/20)+Math.max(0,roomTime%20-7)/13;
+        person.clock=routes[i].period*(lap+.5-routes[i].offset);
+      }else person.clock=roomTime;
       const {x,z,yaw,attention,target}=salonPose(i,person.clock);
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const p=actor.root.position;
@@ -160,9 +176,11 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],mode=visit
         lookX:attention*.16*cos(elapsed*.91+i),lookY:.54*attention
       });
     }
-    if(play&&play.action.age>=0){
+    const active=play&&play.action.age>=0?[play.action]:[];
+    if(index<0)shared?.layers(scene,null,-3,active);
+    if(active.length){
       fx??=createSocialFX(scene);
-      fx.step([play.action]);
+      fx.step(active);
     }
   }
   function dispose(){

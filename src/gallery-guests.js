@@ -75,6 +75,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     const ids=audience(cast,friends,large);
     if(ids.length!==size)throw Error('Visitor routes and roster disagree');
     for(const [i,id] of ids.entries())if(roster[i]!==id)release(guests[i]);
+    for(const [i,id] of ids.entries())guests[i].bear=id;
     roster=ids;
   }
   function spawn(id){

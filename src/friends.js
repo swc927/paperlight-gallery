@@ -13,7 +13,7 @@ const fromLink=()=>location.hash.startsWith('#room=')?readCode(location.hash):''
 const shareURL=code=>(location.protocol==='file:'?'https://swc927.github.io/paperlight-gallery/':
   location.origin+location.pathname)+(volume.current>1?'?volume='+volume.current:'')+'#room='+code;
 
-export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,update,finish,meet,album,print,viewPrint}){
+export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,update,finish,meet,album,print,viewPrint,stage}){
   let link=null,rows=[],self='',notice='',signature='',pending=-1,claimTimer;
   const initial=fromLink();
   const chat=roomChat({bears,print,viewPrint,canOpen,send:value=>link?.say(value)});
@@ -109,7 +109,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
     if(link)return;
     notice='';
     const start=current();
-    link=linkRoom({joinCode,preferred:start.bear,start,changed,stopped,receive:chat.receive,notice:showNotice,
+    link=linkRoom({stage,joinCode,preferred:start.bear,start,changed,stopped,receive:chat.receive,notice:showNotice,
       denied:()=>{clearClaim();showNotice('That bear is unavailable. Choose another one.')}});
     open();
   }
@@ -159,7 +159,7 @@ export function makeVisit({openPanel,exit,notify,bears,canOpen,face,current,upda
   }
   status();
   if(initial)open();
-  return {open,choose,mine,others,taken,get active(){return !!self},get rows(){return rows},
+  return {open,choose,mine,others,taken,signal:data=>link?.signal(data),get active(){return !!self},get rows(){return rows},
     get connecting(){return !!link&&!self},cancel(){if(link&&!self)link.stop()},
     holding:id=>link?.holding(id),move(p){link?.applyPose(p)}};
 }

@@ -8,7 +8,7 @@ const ready=p=>live(p.g)===p.root&&p.root.visible&&!p.root.userData.swimming;
 const wait=8;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 
-export function visitorPlay({bears,invites,tune}){
+export function visitorPlay({bears,invites,tune,shared=false}){
   const ids=new Map(bears.map((b,i)=>[b.number,i]));
   const actions=[],recent=new Map();
   let pair,friend,space,clock=0,round=0,choice=0,next=.45,hello=4,idle=0;
@@ -18,7 +18,7 @@ export function visitorPlay({bears,invites,tune}){
   }
   function bye(delay=22){
     if(friend)invites.hide();
-    release(friend);friend=null;hello=clock+delay;
+    release(friend);friend=null;hello=clock+(shared?Math.min(delay,3):delay);
   }
   function clear(){
     if(!space)return;
@@ -169,6 +169,7 @@ export function visitorPlay({bears,invites,tune}){
     }
   }
   return {actions,step,clear,accept,decline:()=>bye(32),greet:()=>{hello=clock+1.15},
+    cancelVisit:()=>bye(2),get visiting(){return !!friend},
     get companion(){return friend&&friend.phase!=='approach'&&friend.people[0].root.position}
   };
 }

@@ -37,7 +37,12 @@ try{
             if(overlap)problems.push('overlap '+key(node)+' / '+key(peer));
           }
         });
-        for(const panel of document.querySelectorAll('.panel,.gCurtain,#gCard,.bearCards,.shelves,#overlay')){
+        for(const button of document.querySelectorAll('#wealthGate [data-wealth]:not([hidden])')){
+          const r=button.getBoundingClientRect(),img=button.querySelector('img').getBoundingClientRect();
+          if(r.width<44||r.height<44||img.top<r.top-.5||button.scrollHeight>button.clientHeight+2)
+            problems.push('collapsed VVIP portrait '+button.dataset.wealth);
+        }
+        for(const panel of document.querySelectorAll('.panel,.gCurtain,#gCard,.bearCards,.shelves,#overlay,#wealthChoices')){
           if(panel.scrollWidth>panel.clientWidth+1)problems.push('overflow '+key(panel));
         }
         return problems;
@@ -133,7 +138,14 @@ try{
   await tap('[data-cmd=door]');
   await page.getByRole('button',{name:/Enter VVIP/}).waitFor();
   await page.touchscreen.tap(195,422);
+  await page.locator('#wealthGate').waitFor();
+  assert.equal(await page.locator('#gExit,#gApply').count(),0);
+  assert.equal(await page.locator('#wealthGate [data-wealth="0"]').count(),0);
+  await check('VVIP character admission','#wealthGate .x');
+  await size(390,844);
+  await tap('#wealthGate [data-wealth="23"]');
   await page.locator('#gExit').waitFor();
+  assert.equal(await page.locator('#wealthGate').count(),0);
   assert.equal(await page.locator('#gCard form').count(),0);
   await tap('#gExit');
   await page.keyboard.down('w');
@@ -163,6 +175,8 @@ try{
   await tap('button.x');
   await tap('button.x');
   await tap('#vvip');
+  await page.locator('#gExit').waitFor();
+  assert.equal(await page.locator('#wealthGate').count(),0);
   await check('VVIP','.gTools button,#gStick');
   await size(844,390,{left:44,right:44,bottom:21});
   if(cdp)await pinch();

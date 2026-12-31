@@ -4,6 +4,7 @@ import * as T from 'three';
 import {t} from './language.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {bayPanorama,wrapBay,randomSequence,paint,halo,shade} from './roof-bay.js';
+import {precipitation,terraceMaterial} from './roof-weather.js';
 import {infinityWater} from './roof-water.js';
 
 const {PI,sin,cos,abs}=Math,half=PI/2,tau=2*PI;
@@ -111,10 +112,10 @@ function deckFinish(mobile){
   });
 }
 
-function deck(scene,mobile,pool){
+function deck(scene,mobile,pool,mirror){
   const surface=deckFinish(mobile);
   surface.anisotropy=mobile?2:4;
-  const base=new T.MeshBasicMaterial({map:surface});
+  const base=terraceMaterial(surface,mirror);
   function panel(x,z,w,h){
     const g=new T.PlaneGeometry(w,h);
     const uv=g.getAttribute('uv');
@@ -123,6 +124,7 @@ function deck(scene,mobile,pool){
       uv.setXY(i,a,b);
     }
     const floor=new T.Mesh(g,base);
+    floor.userData.skipWater=true;
     floor.position.set(x,0,z);floor.rotation.x=-half;scene.add(floor);
   }
   panel(0,8.5,30,13);panel(0,-11,30,2);
@@ -140,6 +142,7 @@ function deck(scene,mobile,pool){
       pool.box(brass,0,.008,z+side*.105,18.21,.018,.042);
     }
   }
+  return base;
 }
 
 // Two warm and cool key lights also illuminate live characters. Identical
@@ -493,7 +496,9 @@ export function createRooftop({mobile=false}={}){
   wrapBay(scene,city);
   const water=infinityWater(scene,city,mobile);
   const kit=fittings(scene,mobile);
-  deck(scene,mobile,kit);edge(kit);
+  const floor=deck(scene,mobile,kit,water.uniforms);
+  const sky=precipitation(scene,mobile,water.uniforms);
+  edge(kit);
   const breeze=palmsAndLanterns(kit,scene,mobile);
   // Furniture and elevator share the same material and instance batches.
   terraceSuites(kit);poolBar(scene,kit);glassLift(scene,kit);
@@ -504,10 +509,30 @@ export function createRooftop({mobile=false}={}){
   const rim=new T.DirectionalLight(0x5edcff,1.9);
   rim.position.set(4,3,-6);
   scene.add(moon,sun,rim);
+  let weather='clear',day=false;
+  function setWeather(next,nextDay){
+    if(!['rain','snow','clear'].includes(next))next='clear';
+    if(next===weather&&day===!!nextDay)return;
+    weather=next;day=!!nextDay;
+    const clear=weather==='clear';
+    bayPanorama(mobile,day,weather,city);
+    scene.background.set(day?(clear?0x246cbd:0x446786):clear?0x030a21:0x0d142d);
+    water.weather(weather==='rain',day);
+    sky.field.visible=!clear;
+    floor.uniforms.snow.value=weather==='snow'?1:0;
+    moon.color.set(day?0xddefff:0xc3dcff);
+    moon.groundColor.set(day?0xffd7af:0x947aab);
+    moon.intensity=day?2.31:1.63;
+    sun.color.set(day?0xffedca:0xffd4a7);
+    sun.intensity=(day?2.44:1.72)*(clear?1:.71);
+    rim.color.set(day?0xabe8ff:0x5edcff);
+    rim.intensity=day?1.4:1.9;
+  }
   const built=[...scene.children];
   const swimmers=[];
   function step(t,dt,camera,low=false){
     breeze.value=t*1.17;
+    sky.step(low);
     swimmers.length=0;
     for(const root of scene.children){
       const s=root.userData.swim;
@@ -527,5 +552,5 @@ export function createRooftop({mobile=false}={}){
     }
     water.dispose();for(const x of seen)x.dispose();
   }
-  return {scene,step,constrain,spawn:{...spawn},yaw:0,lift:{...lift},photo:{...photo},dispose};
+  return {scene,step,setWeather,constrain,spawn:{...spawn},yaw:0,lift:{...lift},photo:{...photo},dispose};
 }

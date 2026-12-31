@@ -10,20 +10,26 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit Paperlight 2.3
+## Visit Paperlight 2.4
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
 Choose **Menu → English / 简体中文 / 繁體中文** to change languages. The first visit follows your browser. Your choice is saved locally when storage is available. Try searching for 滑板 or 茶壺 in Bears. Visitors' messages and artwork stay in their original language.
 
-### Meet the bears on a solo visit
+### Meet the bears alone or with friends
 
 Stop in Sakura Court for a few seconds. Watch two bears take turns with their own props. Another bear may wave and invite you to join in. Tap **Yes!** to play or **Listen** to hear a gallery piano track. You can close the offer, ignore it or walk away. Accepting from first person shows your bear in third person.
 
 - Try **Map → Tea Room → Props → Take a seat**. When the teapot bear is in the room, wait for an invitation. The pour follows your cup.
 - The theatre and dry rooftop deck also have visitors. In VVIP, watch for a trick between two bears while the view is still. Studying a print pauses the trick.
 - In **Menu → Gallery visitors**, choose **Lively** for games and invitations, **Watch only** for games between bears, or **Quiet** for ordinary browsing. The first visit uses Quiet if your device requests reduced motion. The game saves your preference on this browser when storage is available.
-- Automatic invitations pause during Friends visits. Use **Props** to play together.
+- In **Friends**, stand together in one salon. Your group sees the same nearby visitors and tricks. Only the invited player gets the prompt. Anyone nearby can watch an accepted trick. Use **Props** for your own actions. Wait for a round of hide and seek to end before looking for invitations.
+- Tap a visible part of another bear to see it show off a prop, bag, necklace, hat, glasses, coat or shoes. Friends in the same area see your tap. This is a short animation. It leaves the other player's controls and wardrobe alone.
+- Choose **Menu → Rooftop sky** and combine **Clear**, **Rain** or **Snow** with **Day** or **Night**. Go to **Map → Infinity pool** to see the sky. Rain adds puddles, ripple rings and moving reflections on the deck. Every friend can set the room sky. Leaving restores your solo setting.
+
+**简体中文** 和好友一起到同一展厅看小熊表演。只有受邀者会看到邀请。轻点其他熊的道具、眼镜或衣服，看它展示穿搭。打开 **菜单 → 天台天气** 选择晴天、下雨、下雪、白天或夜晚，再到无边泳池看风景。
+
+**繁體中文** 和好友一起到同一展廳看小熊表演。只有受邀者會看到邀請。輕點其他熊的道具、眼鏡或衣服，看牠展示穿搭。打開 **選單 → 天台天氣** 選擇晴天、下雨、下雪、白天或夜晚，再到無邊泳池看風景。
 
 **简体中文** 在樱花庭院停一会儿，看看小熊表演魔术。收到邀请后点 **好呀！**，也可以直接走开。打开 **菜单 → 画廊访客**，选择 **热闹**、**只看互动** 或 **安静**。
 
@@ -63,7 +69,11 @@ The gallery can request a print’s active OpenSea listing and cumulative reacti
 
 ## VVIP Collectors’ Salon
 
-Follow the red carpet in Sakura Court or select **Map → VVIP entrance**. Walk between the two doormen, tap the doors or press **E**. You can also [visit the entrance](https://phantabear.com/#entrance), select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. Up to four different bears from the approved collection walk between the displays and pause to study them. Select a frame, or use the arrows to move between frames. There are six lightboxes per room. A room selector appears as the exhibition grows. Select **Gallery** to return. The salon is a first-person viewing space. Friends can stay connected in the main gallery while you browse.
+Admission is free for a bear with a gold ingot, cash, a money gun, a money or gold necklace, or a gold chain cap. If your current bear lacks one of those traits, pick an available portrait at the door. The check uses your in-game bear. No wallet is needed to enter. Paid exhibition space is separate.
+
+**入场 / 入場** 携带金元宝、现金、撒钱枪、金钱项链、金项链或金链帽的小熊可免费入场。也可以在门口换熊。／ 攜帶金元寶、現金、撒錢槍、金錢項鍊、金項鍊或金鍊帽的小熊可免費入場。也可以在門口換熊。
+
+Follow the red carpet in Sakura Court or select **Map → VVIP entrance**. Walk between the two doormen, tap the doors or press **E**. You can also [visit the entrance](https://phantabear.com/#entrance), select **VVIP** beside **Friends** or [enter the salon](https://phantabear.com/#vvip). Drag to look around. Walk with WASD, the arrow keys or the touch joystick. Up to four different bears from the approved collection walk between the displays and pause to study them. Select a frame, or use the arrows to move between frames. There are six lightboxes per room. A room selector appears as the exhibition grows. Select **Gallery** to return. The salon is a first-person viewing space. Friends stay connected while you browse. Visitors in the salon share a performance clock and tap reactions. Other players’ avatars stay outside this first-person viewer.
 
 1. Choose **Exhibit your bear → Find my bears in MetaMask** or enter a number and tap **Check bear**. A previously supplied original that matches the current print loads automatically. Each exhibition requires the owner’s permission.
 2. For a first exhibition, confirm permission and select **Verify & get original**. Use the MetaMask extension or MetaMask mobile browser with the account that directly owns the bear. The gallery checks Ethereum Mainnet, retrieves the full-size OpenSea PNG and verifies its dimensions and fingerprint. Tap **Save original PNG**, then choose the saved file from Downloads or Files. If you already have the PNG, tap **I have the original PNG** instead. You may select or drop several PNGs up to 8 MiB each. Only the matching file is uploaded. **Verify & review** checks ownership again before payment. A photo lookup alone never creates a reservation or requests payment.

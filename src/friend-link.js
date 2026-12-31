@@ -31,7 +31,7 @@ function send(c,msg){
   if(!c?.open||c.dataChannel?.bufferedAmount>65536)return false;
   try{c.send(msg);return true}catch{return false}
 }
-export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receive,notice}){
+export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receive,notice,stage}){
   const code=joinCode||randomCode(),hostId='pl-v3-'+editionKey+'-'+code;
   const visitorId='pl-visitor-v'+randomCode().toLowerCase().slice(1);
   const guests=new Map(),pending=new Set(),reserved=new Set();
@@ -64,6 +64,27 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
     for(const [id,g] of guests)if(g.ready)send(g.conn,{type:'state',id,list,chat:true});
     dirty=false;lastSend=Date.now();
   }
+  let leader,lastStage=0;
+  function signal(data){
+    if(!connected||closed||!stage)return false;
+    if(!hosting)return send(upstream,{type:'request',data});
+    leader?.request('host',data,room.list());
+    return !!leader;
+  }
+  function sendStage(now){
+    // Only send the occupied salon, even when the gallery grows. The
+    // ordinary state heartbeat is independent of this disposable stream.
+    if(!stage||now-lastStage<145)return;
+    const rows=room.list().filter(r=>!reserved.has(r.id));
+    leader??=stage.create();
+    leader.advance(rows,lastStage?Math.min(.33,(now-lastStage)/1000):.16);
+    lastStage=now;
+    for(const row of rows){
+      const data=leader.packet(row);
+      if(row.id==='host')stage.receive(data,row);
+      else send(guests.get(row.id)?.conn,{type:'stage',data});
+    }
+  }
   function tick(){
     if(closed||!connected)return;
     const now=Date.now();
@@ -74,6 +95,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       // actors interpolate between samples. Chat is sent immediately.
       const interval=guests.size>6?100:0;
       if(now-lastSend>delay||dirty&&now-lastSend>=interval)publish();
+      sendStage(now);
     }else{
       if(now-lastHeard>15000)return recover();
       if(poseNow&&(dirty||now-lastSend>delay)&&send(upstream,{type:'move',pose:poseNow})){
@@ -124,7 +146,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
     // Use the channel's signalling ID to match returning seats. Ignore
     // names and identity fields supplied in the join payload.
     const id=/^pl-visitor-v[a-z0-9]{15}$/.test(conn.peer)?conn.peer.slice(-16):'p'+(++sequence);
-    const g={conn,ready:false,allowChat:chatLimit(),last:Date.now(),count:0,window:Date.now()};
+    const g={conn,ready:false,allowChat:chatLimit(),allowSky:chatLimit(),last:Date.now(),count:0,window:Date.now()};
     pending.add(g);
     g.drop=()=>{
       if(!pending.delete(g)){
@@ -158,6 +180,12 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
           if(!room.add(id,msg.bear,{...host,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
         }
         pending.delete(g);guests.set(id,g);g.ready=true;g.last=now;publish();return;
+      }
+      if(msg.type==='request'){
+        // Show-offs have a per-bear cooldown. Answers require a matching
+        // live offer and seat. Neither spends the weather or chat budget.
+        if(leader&&(msg.data?.op!=='sky'||g.allowSky()))leader.request(id,msg.data,room.list());
+        return;
       }
       if(msg.type==='say'){
         const payload=chatPayload(msg);
@@ -258,6 +286,9 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
         if(payload)receive?.({sender:msg.sender,bear:msg.bear,...payload});
         return;
       }
+      if(msg.type==='stage'&&connected&&stage){
+        stage.receive(msg.data,roster.find(r=>r.id===self));return;
+      }
       if(msg.type!=='state')return;
       chatEnabled=msg.chat===true;
       const rows=snapshot(msg.list);
@@ -315,5 +346,5 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       connected=true;clearTimeout(timeout);publish();
     });
   }).catch(()=>stop('The room service is unavailable. Check your connection and try again.'));
-  return {code,get hosting(){return hosting},stop,choose,applyPose,say,holding:id=>reserved.has(id)};
+  return {code,signal,get hosting(){return hosting},stop,choose,applyPose,say,holding:id=>reserved.has(id)};
 }

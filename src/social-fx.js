@@ -1,6 +1,7 @@
 // Local choreography for validated social actions. All attachment points
 // come from the live rigs, never a coordinate or a material sent by a peer.
 import * as T from 'three';
+import {tools} from './social-actions.js';
 import {socialRig} from './collection-rig.js';
 import {propInstances} from './social-props.js';
 
@@ -332,14 +333,122 @@ export function createSocialFX(scene){
       }
     }
   }
+  // A tap is a short flourish, never an instruction to move another player,
+  // apply a stain to a bystander or start music on someone else's device.
+  function show(r,part,choice,age,u,w){
+    const head=hold(r.head),body=hold(r.body),a=tau*u;
+    const sweep=sin(a)*w,nod=sin(a*2)*w,side=choice%2?1:-1;
+    head.rotation.z+=.13*sweep;
+    head.rotation.x+=.095*nod;
+    mouth(r.u.jaw,(.17+.12*sin(11*age))*w);
+    if(r.root.userData.swimming){
+      // The carrying arm is stowed under water. Splash with the free paw
+      // and leave the swim stroke and the player's direction untouched.
+      reach(r,-.31,.32+.25*sin(12*age),.23,w);
+      for(let i=0;i<11;i++){
+        const f=(age*1.36+i/11)%1;
+        const p=world(r.paws[0],-.35*f,.37*4*f*(1-f)-.15*f,.24*sin(4.2*i)*f);
+        add('drop',p,0x9deaff,.029*w*sin(PI*f),1,1.37,1);
+      }
+      if(part!=='hat'&&part!=='glasses')return;
+    }
+    if(part==='bag')return find(r,choice,age,u,w);
+    if(part==='necklace')return display(r,null,age,w);
+    if(part==='hat'||part==='glasses'){
+      const hat=part==='hat';
+      head.rotation.x+=(hat?.32:.16)*pulse(u,.1,.3,.36,.53);
+      head.rotation.y+=side*.36*sweep;
+      if(!r.root.userData.swimming)reach(r,-.18,.4,.28,pulse(u,.03,.18,.56,.83));
+      // Two glints sweep across the star lenses, or travel round the brim.
+      for(const sign of [-1,1]){
+        const k=(1+cos(a*2+sign*.93))*.5;
+        const p=hat?world(head,.46*sin(a*sign),.31+.18*k,.51*cos(a*sign)):
+          world(head,sign*(.15+.22*k),-.046+.173*k,.506-.118*k);
+        add('glint',p,sign>0?cream:0xd3ffff,(.045+.12*k)*w,.68,1.23,1,0,yaw(r.head),a*.43);
+      }
+      if(hat)sparks(world(head,0,.62,0),age,w,.36);
+      return;
+    }
+    if(part==='coat'){
+      body.rotation.y+=side*.92*sweep;
+      head.rotation.y-=side*.54*sweep;
+      reach(r,-.65,.1+.21*sin(a*2),.28,w);
+      hold(r.arms[1]).rotation.z-=.22*w;
+      // Trace the contrast seam around the jacket hem.
+      for(let i=0;i<11;i++){
+        const b=a*2-i*.23;
+        const p=world(body,.375*sin(b),-.255+.054*cos(b),.315*cos(b));
+        add('glint',p,i%2?cream:gold,.096*(1-i/11)*w,.75,1,1,0,b,age);
+      }
+      return;
+    }
+    if(part==='shoes'){
+      body.rotation.z+=.14*sweep;
+      for(let i=0;i<2;i++){
+        const k=Math.max(0,(i?1:-1)*sin(a*2))*w;
+        const foot=hold(r.shoes[i]),leg=hold(r.legs[i]);
+        foot.position.y+=.091*k;foot.position.z+=.166*k;foot.rotation.x-=.32*k;
+        leg.position.y+=.046*k;leg.position.z+=.083*k;leg.rotation.x-=.49*k;
+        sparks(world(foot,0,.05,.19),age,k,.21);
+      }
+      return;
+    }
+    if(part!=='prop')return;
+    const tool=tools[r.type];
+    const grip=hold(r.grip),arm=hold(r.arms[1]);
+    arm.rotation.y-=.44*w;
+    arm.rotation.z+=.19*w+.11*nod;
+    grip.rotation.z-=.19*w+.11*nod;
+    head.rotation.y+=.28*w;
+    switch(tool){
+      case 'cards':return cards(r,null,age,u,w);
+      case 'burger':case 'ice':return food(r,null,tool,age,u);
+      case 'radio':case 'mic':case 'toast':case 'spin':return flourish(r,null,tool,age,w);
+      case 'gold':case 'money':return confetti(r,null,tool,age,u,w);
+      case 'ball':{
+        // Accelerate the ball about its centre on the actual fingertip.
+        hold(r.held).rotation.y+=tau*4*smoothstep(u,.06,.94);
+        for(let i=0;i<10;i++){
+          const b=a*3-i*.4;
+          const p=world(r.held,.28*sin(b),.10*cos(b*2),.28*cos(b));
+          add('glint',p,i%2?cream:gold,.065*w*(1-i/10),1,1,1,0,b,b);
+        }
+        break;
+      }
+      case 'skate':
+        // Tilt the underside into view while the wheels spin in their trucks.
+        grip.rotation.x+=.79*sweep;
+        for(const wheel of r.held.children[0].children){
+          if(!wheel.isGroup)continue;
+          hold(wheel).quaternion.setFromAxisAngle(axle,5*a);
+          sparks(world(wheel),age,w,.087);
+        }
+        break;
+      case 'paint':
+        grip.rotation.x+=.38*nod;
+        grip.rotation.z+=.49*sin(a*2)*w;
+        for(let i=0;i<20;i++){
+          const f=(age*.86+i/20)%1;
+          const p=world(grip,-.023-.54*f,.46+.59*sin(PI*f),.08+.23*f);
+          add('drop',p,inks[(choice+(i>>2))%4],.038*w*sin(PI*f),1,.89,1.1);
+        }
+        break;
+      case 'tea':
+        grip.rotation.y+=1.1*w;
+        grip.rotation.z+=.28*nod;
+        sparks(world(grip,-.21,.56,.024),age,w,.21);
+        break;
+    }
+  }
   function reset(){restore();instances.reset()}
   function step(actions){
     reset();
-    for(const {source,target,kind,age,duration,variant=0,ambient} of actions){
+    for(const {source,target,kind,age,duration,variant=0,ambient,part} of actions){
       if(!(age>=0&&age<duration)||!Number.isFinite(duration))continue;
       const r=socialRig(source),b=socialRig(target);
-      if(!r||source.userData.swimming)continue;
+      if(!r||source.userData.swimming&&kind!=='show')continue;
       const u=age/duration,w=pulse(u,0,.14,.84,1),choice=variant&3;
+      if(kind==='show'){show(r,part,choice,age,u,w);continue}
       if(kind!=='skate'&&kind!=='necklace'&&kind!=='bag'){
         hold(r.arms[1]).rotation.y-=.56*w;
         r.arms[1].rotation.z+=.15*w;

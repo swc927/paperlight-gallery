@@ -16,6 +16,10 @@ import {bearChats,bearTalk} from './bear-story.js';
 import {makeBear} from './bear-rig.js';
 import {addGuestButton,openGuest} from './guest.js';
 import {makeVisit} from './friends.js';
+import {roomLife} from './room-life.js';
+import {deckPlayers} from './shared-stage.js';
+import {wealthGate,wealthTrait} from './wealth.js';
+import {pickShowOff} from './show-off.js';
 import {visitorPlay} from './visitor-play.js';
 import {visitorInvites} from './visitor-invites.js';
 import {makeProps} from './social-play.js';
@@ -111,7 +115,7 @@ const sound=voices($('voice'),notify);
 const music=galleryMusic(notify);
 const reaction=printVoice(music.duck);
 let visitors,patrons,visit,remote,meetView,gesture=0;
-let props,life,invites,propSwitch=false,companionFrame=0,companionSide=0;
+let props,life,invites,shared,deckCrowd,gate,gateRequest,propSwitch=false,companionFrame=0,companionSide=0;
 const skating=()=>props?.packet(members[player],wing)?.kind==='skate';
 const sharedSeat=()=>wing===ARCADE&&studyView?.seat;
 function rest(){
@@ -275,10 +279,17 @@ function changeCompany(indices){
 }
 // A shared visit controls the active bear only. Photo shoots and staged
 // conversations never move a visitor on another person's screen.
+function canWelcome(){
+  return invites?.mode==='lively'&&bearMode&&inTribute()&&!mode&&!document.hidden&&!guestSalon&&
+    !emerge&&!autowalk&&!ride&&!upper&&guide<0&&!hunting&&!walkShow&&!studioSession&&!emote&&
+    !actors[player].root.userData.swimming&&(!studyView||studyView.relax)&&!games.state(visit)&&
+    !document.body.classList.contains('classic')&&!!$('chatPanel')?.hidden;
+}
+const areaNow=()=>wing===ARCADE?bayFor(actors[player].root.position):wing===ROOF?-2:wing===SALON?-1:-4;
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
   const seat=sharedSeat(),p=seat?.eye||saved?.p||a.root.position;
-  return {bear:members[player],wing,gesture,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
+  return {bear:members[player],wing,gesture,view:Math.round(yaw*100)/100,welcomes:!!canWelcome(),privateSalon:!!guestSalon,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
     ...games.packet(visit),action:props?.packet(members[player],wing)??null,x:p.x,z:p.z,
     yaw:seat?seat.yaw+pi:saved?.r??a.root.rotation.y,speed:mode||seat?0:a.speed};
 }
@@ -317,6 +328,11 @@ function visitUpdate({first:arrived,switched,me}){
     }
   }
   patrons?.reserve(members,visit.rows);
+  if($('wealthGate')){
+    if(switched&&gateRequest?.i===me.bear&&wealthTrait(bears[me.bear])){
+      const {exhibit}=gateRequest;gateRequest=null;exit();enterGuest(exhibit);
+    }else gate?.refresh();
+  }
   partyFaces();
   if(mode==='bears')album.refresh();
   if(pose?.preview)previewStatus();
@@ -376,12 +392,15 @@ function syncWalk(dt){
   visit.move(walkState());
   const privateView=pose||observer||cinema||mode==='photo'||mode==='duet';
   if(!privateView)actors.forEach((a,i)=>{if(i!==player)a.root.visible=false});
-  remote.step({frames:room.frames,guests:visit.others(),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
+  remote.step({frames:room.frames,guests:visit.others().filter(r=>!r.privateSalon),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
     shadow:actors[player].shadow,host:'host'});
 }
 function soloAgain(){
   pauseVisitors();
   propSwitch=false;props?.clear();
+  shared?.reset();
+  for(const g of patrons?.guests??[])if(g.encounter?.shared)delete g.encounter;
+  deckCrowd?.dispose();deckCrowd=null;
   remote.clear();meetView=null;games.end();
   if(pose?.preview)previewStatus();
   if(mode==='bears'||mode==='duet'||observer)exit();
@@ -437,8 +456,17 @@ function throughDoor(){
 function enterGuest(exhibit=null){
   pauseVisitors();
   if(__PAGES__&&!mode&&!emerge){
-    const exclude=[...(bearMode?members:[]),...(visit?.rows??[]).map(r=>r.bear)];
-    guestSalon=openGuest({openPanel,exit,bears,exclude,exhibit:typeof exhibit==='string'?exhibit:null});
+    if(!bearMode||!wealthTrait(bears[members[player]])){
+      gateRequest=null;
+      gate=wealthGate({openPanel,close:closeButton,bears,face:printImage,taken:i=>visit?.taken(i),choose:i=>{
+        if(visit?.active){gateRequest={i,exhibit};visit.choose(i);return}
+        playBear(i);
+        if(bearMode&&wealthTrait(bears[members[player]]))enterGuest(exhibit);
+      }});
+      return;
+    }
+    const exclude=visit?.active?visit.rows.map(r=>r.bear):members;
+    guestSalon=openGuest({openPanel,exit,bears,exclude,shared,exhibit:typeof exhibit==='string'?exhibit:null});
   }
 }
 function openPanel(type,html){
@@ -452,6 +480,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  gate=gateRequest=null;
   if(studioSession)releaseSession();
   if(guestSalon){guestSalon.dispose();guestSalon=null}
   reaction.stop();
@@ -498,7 +527,7 @@ function moveTo(next,number){
   pauseVisitors();
   props?.clear();
   if(wing===ROOF){
-    swimClub?.leave();inPool=false;drift.set(0,0,0);
+    deckCrowd?.dispose();deckCrowd=null;swimClub?.leave();inPool=false;drift.set(0,0,0);
     delete document.body.dataset.pool;
     for(const a of actors){dryActor(a.root);a.root.userData.localSwimmer=false;a.root.userData.pose=''}
   }
@@ -1123,8 +1152,10 @@ function stepFriends(dt) {
     });return;
   }
   if(inTribute()){
-    const nearby=visit?.active?visit.others().filter(g=>g.wing===wing):[];
-    return visitors.step(dt,galleryCast(),gallerySeat(),nearby);
+    const key=areaNow(),controlled=visit?.active&&shared.controls(key);
+    if(controlled&&key===-1)return;
+    const nearby=visit?.active?visit.others().filter(g=>g.wing===wing&&!g.privateSalon):[];
+    return visitors.step(dt,galleryCast(),gallerySeat(),nearby,controlled?key:-1);
   }
   social+=dt;
   if(social>=36){round++;schedule()}
@@ -1191,7 +1222,7 @@ function look(dt=0){
   }else if(studyView?.relax&&mode!=='photo'){
     const eye=studyView.seat.eye,angle=studyView.yaw+pi;
     // On a narrow screen, ease the camera back to include the serving bear.
-    const guest=life?.companion||visit?.others().find(r=>r.wing===wing&&r.action?.target===members[player]&&separation(eye,r)<4);
+    const guest=shared?.companion||life?.companion||visit?.others().find(r=>r.wing===wing&&r.action?.target===members[player]&&separation(eye,r)<4);
     const focus=studyView.focus??=eye.clone();
     const blend=1-Math.exp(-dt*6);
     focus.x+=((guest?(eye.x+guest.x)/2:eye.x)-focus.x)*blend;
@@ -1240,7 +1271,7 @@ function look(dt=0){
     const center=meetView?p.clone().lerp(meetView.mid,meetView.weight):p;
     // Ease toward a two-shot while a bear invites us. Never change yaw,
     // zoom preference or the walking anchor. Respect walls and user input.
-    const guest=life?.companion;
+    const guest=shared?.companion||life?.companion;
     const blend=1-Math.exp(-dt*5);
     companionFrame+=((guest&&!first?1:0)-companionFrame)*blend;
     const side=guest?((guest.x-p.x)*dir.z-(guest.z-p.z)*dir.x)*.5:0;
@@ -1363,6 +1394,17 @@ function pick(x,y,hover=false){
   ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera);
   if(wing===ARCADE&&hunting&&treasures?.finds[bay]?.visible&&ray.intersectObject(treasures.finds[bay],true).length){
     if(!hover)command('found');return true;
+  }
+  if(!hover&&shared&&bearMode&&inTribute()&&!games.state(visit)){
+    const hit=pickShowOff(ray,scene,actors[player].root,22);
+    if(hit&&(wing!==ARCADE||arcadeSight(camera.position,hit.point))){
+      const frames=room.frames.map(f=>f.mesh);
+      if(wing===SALON)frames.push(room.wall);
+      const wall=ray.intersectObjects(frames,false)[0];
+      if(!wall||hit.distance<wall.distance){
+        shared.show(hit.root,hit.kind);return true;
+      }
+    }
   }
   if(__PAGES__&&wing===ARCADE&&bay===0&&ray.ray.direction.z>.05){
     const t=(threshold.z-camera.position.z)/ray.ray.direction.z;
@@ -1601,14 +1643,22 @@ async function enterRoof(){
   if(!deck){
     openPanel('building','<section class="panel"><h2>Going up to the pool…</h2></section>');
     await frame();
-    deck=createRooftop({mobile});
+    deck=createRooftop({mobile});shared?.applySky();
     swimClub=poolCompany(deck.scene,bears,studio);
     catwalk=runway(deck.scene);
     deck.room={frames:[],seats:[],setCasters(){},setReflections(){},
       step(t,dt){
         const online=visit?.active;
+        if(online){
+          deckCrowd??=galleryGuests(scene,studio,bears,actors[player].shadow,3,
+            ()=>deckPlayers(bears.length,visit.rows),false);
+          deckCrowd.reserve(members,visit.rows);
+          shared.animate(deckCrowd.guests,dt,-2);
+          deckCrowd.step(t,true,!pose&&!walkShow&&
+            deckCrowd.guests[0].root.position.z>2.9,camera.position,low);
+        }
         swimClub.step(t,dt,camera,low,members,online?visit.rows:[],actors[player].root.position,
-          !!(studioSession?.group&&!online)||!!walkShow||!!pose);
+          !!(studioSession?.group&&!online)||!!walkShow||!!pose,online?shared.time:null);
         deck.step(t,dt,camera,low);
       }};
     exit();
@@ -1792,7 +1842,8 @@ async function command(cmd,button){
   if(cmd==='stopSkate'){drift.set(0,0,0);return props.stop()}
   if(cmd==='rest')return rest();
   if(cmd==='menu'){
-    menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live,invites?.settings()));
+    menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live,invites?.settings(),shared?.menu()));
+    shared?.bind();
     return invites?.bindSettings();
   }
   if(cmd==='passport')return menu(passport(closeButton));
@@ -1952,7 +2003,7 @@ function updateSwimmers(dt){
 }
 function clubTick(dt){
   if(elapsed>until)emote='';
-  kitLighting.setBearLight(wing===ARCADE?light:wing===ROOF?3:4,elapsed);
+  kitLighting.setBearLight(wing===ARCADE?light:wing===ROOF?(shared?.day?0:3):4,elapsed);
   if(aimDrag){
     if(mode||ride||walkShow||studyView||guide>=0)aimDrag=null;
     else{
@@ -2004,7 +2055,7 @@ function clubTick(dt){
 
 function pauseVisitors(){
   if(!life)return;
-  life.clear();companionSide=companionFrame=0;
+  shared?.stopOffer();life.clear();companionSide=companionFrame=0;
   const data=document.body.dataset;
   if(data.visitorPair)delete data.visitorPair;
   if(data.visitorPlay)delete data.visitorPlay;
@@ -2012,7 +2063,17 @@ function pauseVisitors(){
 function stepVisitors(dt){
   if(!life)return;
   const me=actors[player];
-  if(invites.mode==='quiet'||!bearMode||!inTribute()||visit.active||document.hidden||ride||upper||
+  if(visit.active){
+    life.clear();
+    shared.prompt(visit.mine(),canWelcome()&&me.speed<.1&&!props.packet(members[player],wing));
+    const guest=shared.companion;
+    if(guest&&!first&&!studyView&&me.speed<.04&&!autowalk&&document.body.dataset.visitorPlayer===bears[members[player]].number){
+      const p=me.root.position;
+      me.root.rotation.y=turn(me.root.rotation.y,Math.atan2(guest.x-p.x,guest.z-p.z),Math.min(1,dt*6));
+    }
+    return;
+  }
+  if(invites.mode==='quiet'||!bearMode||!inTribute()||document.hidden||ride||upper||
     guide>=0||hunting||walkShow||studioSession||emerge||cinema||pose||observer||me.root.userData.swimming||
     studyView&&!studyView.relax||props.packet(members[player],wing))return pauseVisitors();
   const center=wing===ARCADE?salons[bayFor(me.root.position)]:null;
@@ -2053,7 +2114,10 @@ function tick(stamp){
       if(bay!==wing){wing=bay;locationLabel()}
     }
     stepVisitors(dt);
-    if(!emerge&&(!visit?.active||patrons))stepFriends(dt);
+    if(!emerge&&(!visit?.active||patrons)){
+      stepFriends(dt);
+      if(visit?.active&&patrons)shared.animate(patrons.guests,dt,areaNow());
+    }
   }
   range+=(targetDistance-range)*(1-Math.exp(-dt*9));
   if(mode==='duet'&&sound.over&&!document.hidden){
@@ -2062,7 +2126,7 @@ function tick(stamp){
   if(fullHouse){updateSwimmers(dt);clubTick(dt)}
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
-  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,actors[player].root.position,!!life?.actions.length||!!life?.companion);
+  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair);
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
@@ -2070,7 +2134,7 @@ function tick(stamp){
     const saved=studyView.anchor??={p:new V(),yaw:0};
     saved.p.copy(rig.position);saved.yaw=rig.rotation.y;
     rig.position.copy(seated.eye);rig.position.y=.19;
-    const guest=life?.companion,base=seated.yaw+pi;
+    const guest=shared?.companion||life?.companion,base=seated.yaw+pi;
     const facing=guest?Math.atan2(guest.x-seated.eye.x,guest.z-seated.eye.z):base;
     rig.rotation.y=studyView.facing=turn(studyView.facing??base,facing,Math.min(1,dt*4));
   }
@@ -2095,7 +2159,11 @@ function tick(stamp){
   if(pose?.preview)pose.preview.update(elapsed,0,false,false,true);
   if(pose)look();
   room.step(elapsed,dt);
-  props?.step(dt,elapsed,life?.actions);
+  if(props){
+    const layers=life.actions.slice();
+    if(!mode&&!studioSession&&!walkShow&&!pose)shared.layers(scene,rig,areaNow(),layers,!games.state(visit));
+    props.step(dt,elapsed,layers);
+  }
   draw();
   if(seated){rig.position.copy(studyView.anchor.p);rig.rotation.y=studyView.anchor.yaw}
   requestAnimationFrame(tick);
@@ -2144,7 +2212,7 @@ async function init(){
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
-    visit=makeVisit({openPanel,exit,notify,bears,print:currentPrint,viewPrint:i=>inspect(i,true,false),canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
+    visit=makeVisit({openPanel,exit,notify,bears,stage:{create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>inspect(i,true,false),canOpen:()=>!emerge,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){
@@ -2152,9 +2220,10 @@ async function init(){
     if(fullHouse){
       props=makeProps({bears,hud,menu,close:closeButton,exit,face:printImage,context:propContext,
         stage:stageProp,change:equipProp,notify,music});
-      invites=visitorInvites({hud,bears,face:printImage,accept:()=>{if(first)changeView();life.accept()},
-        decline:()=>life.decline(),changed:pauseVisitors});
+      invites=visitorInvites({hud,bears,face:printImage,accept:()=>{if(first)changeView();if(visit.active)shared.answer(true);else life.accept()},
+        decline:()=>visit.active?shared.answer(false):life.decline(),changed:pauseVisitors});
       life=visitorPlay({bears,invites,tune:v=>music.tune(v)});
+      shared=roomLife({bears,visit,invites,tune:v=>music.tune(v),weather:(kind,day)=>deck?.setWeather(kind,day)});
       mountClub(hud,command);document.body.classList.add('clubReady');
       window.addEventListener('hashchange',()=>deepLink(location.hash));
       await deepLink(entry);

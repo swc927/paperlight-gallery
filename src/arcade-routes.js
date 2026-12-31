@@ -152,12 +152,13 @@ export function makeArcadeRoutes(frames=placements,cast=frames.length){
   const groups=salons.map(room=>tour(room,frames,perRoom,counts[room.i]));
   const readers=groups.flatMap(group=>group.people);
   let previousPlayer,time=0;
-  function update(dt,actors,player,initial,friends=[]){
+  function update(dt,actors,player,initial,friends=[],controlled=-1){
     const user=actors[player].root.position;
     for(const g of groups)g.nearby.length=0;
     groups[bayFor(user)].nearby.push(user);
     for(const f of friends)groups[bayFor(f)].nearby.push(f);
-    for(const g of groups)move(g,actors,time,dt,initial);
+    // Leave the current room to the host while it is streaming positions.
+    for(const g of groups)if(g!==groups[controlled])move(g,actors,time,dt,initial);
   }
   return {
     count:readers.length,
@@ -171,10 +172,10 @@ export function makeArcadeRoutes(frames=placements,cast=frames.length){
       actors[player].visit=null;
       update(0,actors,player,initial);
     },
-    step(dt,actors,player,friends){
+    step(dt,actors,player,friends,controlled){
       if(!dt)return;
       time+=dt;
-      update(dt,actors,player,false,friends);
+      update(dt,actors,player,false,friends,controlled);
     }
   };
 }

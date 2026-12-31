@@ -82,3 +82,6 @@ body[data-pool] #interact:before{content:'≈';font:700 22px/1 Nunito;color:#a5f
 
 #skyHint button[data-sky=splash]{color:#e8ffff;border-color:#acfff6;background:#103c50dd}
 @media(min-width:901px) and (pointer:fine){body[data-pool=swim]:not(.classic) #interact{bottom:calc(var(--bottom) + 124px)}}
+#climate .skyOptions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:6px 0}
+#climate button{min-height:42px;justify-content:center}
+#climate p{font-size:13px;margin:7px 0}

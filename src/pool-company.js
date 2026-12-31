@@ -55,7 +55,7 @@ export function poolCompany(scene,bears,studio){
   function leave(){
     seats.forEach((_,i)=>release(i));key='';ring.visible=false;
   }
-  function step(t,dt,camera,low,cast,guests,me,group){
+  function step(t,dt,camera,low,cast,guests,me,group,sharedTime=null){
     const reserved=guests.length?guests.map(g=>g.bear):cast;
     const next=reserved.join(',');
     if(next!==key){
@@ -63,7 +63,7 @@ export function poolCompany(scene,bears,studio){
       available.forEach((n,i)=>{if(ids[i]!==n)release(i)});
       ids=available;key=next;
     }
-    clock+=dt;
+    clock=sharedTime??clock+dt;
     const avoid=[me,...guests.map(g=>g)];
     const eye=camera.position;
     let spawned=0;

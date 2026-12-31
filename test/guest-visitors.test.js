@@ -5,7 +5,7 @@ import {companions} from '../src/companions.js';
 import {createGuestVisitors,salonPose,salonReaders} from '../src/guest-visitors.js';
 
 test('VVIP visitors use different approved bears, skipping the cast and connected players',()=>{
-  const bears=Array.from({length:90},(_,i)=>({number:String(i+1),seed:1+67*i,traits:{Accessories:'TEAPOT'}}));
+  const bears=Array.from({length:90},(_,i)=>({number:String(i+1),seed:1+67*i,traits:{Accessories:'CASH'}}));
   const reserved=[0,1,2,3,4,5,28,15,16];
   const readers=salonReaders(bears,reserved);
   assert.equal(new Set(readers.map(b=>b.number)).size,4);
@@ -36,10 +36,10 @@ test('All four salon visitors walk, pause at two frames and stay clear of one an
 });
 
 function salon(mode='watch',count=4,aspect=1.6){
-  const slots=[28,15,39,16].slice(0,count);
+  const slots=[32,41,23,11].slice(0,count);
   const traits=['MICROPHONE','JOKER CARD','HAMBURGER','PLAYING CARDS'].map(Accessories=>({
     Skin:'MAGENTA',Head:'BROWN BEANIE',Clothes:'SPLICE ZEBRA PATTERN HOODIE',Bag:'GIG BAG',
-    Glasses:'GOLD GLASSES',Accessories,Necklace:'STAR NECKLACE'
+    Glasses:'GOLD GLASSES',Accessories,Necklace:'MONEY NECKLACE'
   }));
   const bears=companions(slots.map(String),traits,slots);
   const scene=new Scene(),camera=new PerspectiveCamera(aspect<1?71:60,aspect,.045,35);

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {poolWakes} from './pool-wakes.js';
+import {rainGLSL} from './roof-weather.js';
 import {bayRadius} from './roof-bay.js';
 
 function rippleField(){
@@ -29,7 +30,7 @@ export function infinityWater(scene,city,mobile){
   const shader={
     name:'Infinity water',
     uniforms:{...Reflector.ReflectorShader.uniforms,town:{value:null},waves:{value:null},
-      wake:{value:null},time:{value:0},detail:{value:1}},
+      wake:{value:null},time:{value:0},detail:{value:1},raining:{value:0},daylight:{value:0},lattice:{value:40}},
     vertexShader:`
       uniform mat4 textureMatrix;
       uniform sampler2D wake;
@@ -60,7 +61,8 @@ export function infinityWater(scene,city,mobile){
     fragmentShader:`
       uniform sampler2D town,waves,wake,tDiffuse;
       varying vec4 image;
-      uniform float time,detail;
+      uniform float time,detail,raining,daylight;
+      ${rainGLSL}
       varying vec3 place;
       varying vec3 horizon;
       varying float slope;
@@ -72,6 +74,11 @@ export function infinityWater(scene,city,mobile){
         vec4 motion=texture2D(wake,(p+vec2(9.,10.))/vec2(18.,12.));
         vec2 push=motion.xy-vec2(128./255.);
         vec2 ripple=n.xy-.5+(m.xy-.5)*.7+push*1.9;
+        vec3 impact=vec3(0.);
+        if(raining>.5){
+          impact=wetRing(p,time);
+          ripple+=impact.xy*.72;
+        }
         float coast=min(9.-abs(p.x),6.-abs(p.y+4.));
         vec2 proj=vec2(.5+atan(horizon.x,-horizon.z)/6.2831853,.34375+horizon.y*.009645);
         vec2 lens=proj+ripple*vec2(.008,.045);
@@ -90,7 +97,9 @@ export function infinityWater(scene,city,mobile){
         colour+=vec3(.03,.48,.4)*edge+vec3(.16,.55,.42)*lamp*lamp*edge;
         colour=mix(colour,sky*vec3(.87,1.14,1.23),.26+.50*wash);
         colour+=vec3(.006,.049,.10)+vec3(.002,.19,.22)*edge;
-        colour+=sky*min(2.,sparkle*4.)*(.8+.58*ripple.x)*wash;
+        colour+=sky*min(2.,sparkle*4.)*(.8+.58*ripple.x)*wash*(1.-daylight*.9);
+        colour+=vec3(.0,.09,.12)*daylight;
+        colour+=impact.z*vec3(.18,.35,.42);
         colour+=vec3(.6,1.,1.)*smoothstep(.77,1.1,ripple.y)*(.58+.52*edge);
         // Distort the mirrored silhouettes with the same local slopes as the
         // skyline, preserving contact at the body and softening distant edges.
@@ -147,7 +156,7 @@ export function infinityWater(scene,city,mobile){
     const background=world.background,alpha=renderer.getClearAlpha();
     renderer.getClearColor(clear);
     for(const o of world.children){
-      if(o.visible&&(o.material?.map===city||o.isPoints||o.userData.splash)){
+      if(o.visible&&(o.material?.map===city||o.isPoints||o.userData.splash||o.userData.skipWater)){
         o.visible=false;skip.push(o);
       }
     }
@@ -160,10 +169,20 @@ export function infinityWater(scene,city,mobile){
       skip.length=0;
     }
   };
+  // The deck samples this pass in rain. Render it first even when the pool
+  // itself is offscreen so a view back towards the lift stays reflective.
+  pool.renderOrder=-4;
   pool.rotation.x=-Math.PI/2;
   pool.position.set(0,-.026,-4);
   scene.add(pool);
   return {
+    uniforms,
+    weather(rain,day){
+      uniforms.raining.value=rain?1:0;
+      uniforms.daylight.value=day?1:0;
+      pool.frustumCulled=!rain;
+      painted=-Infinity;
+    },
     step(t,reduced,camera,swimmers=[]){
       low=reduced;
       uniforms.time.value=t;uniforms.detail.value=mobile||low?0:1;

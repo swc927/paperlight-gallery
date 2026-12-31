@@ -72,6 +72,9 @@ try{
   await tap('[data-sky=close]');
   console.log('PASS passport, lighting, pose and camera downloads');
   await page.evaluate(id=>location.hash='exhibition-'+id,id);
+  await page.locator('#wealthGate').waitFor();
+  assert.equal(await page.locator('#gRemaining').count(),0);
+  await tap('#wealthGate [data-wealth="23"]');
   await page.locator('#gRemaining').waitFor();
   const start=await page.locator('#gRemaining').textContent();
   await page.waitForFunction(s=>document.querySelector('#gRemaining').textContent!==s,start);
@@ -79,6 +82,7 @@ try{
   await png('#gCert');
   expired=true;
   await page.reload({timeout:60000});
+  await tap('#wealthGate [data-wealth="23"]');
   await page.getByText('Exhibition ended',{exact:true}).waitFor();
   assert.equal(await page.locator('#gCert').count(),0);
   assert.deepEqual(errors,[]);

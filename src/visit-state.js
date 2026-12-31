@@ -23,6 +23,9 @@ export function pose(value){
   if(Object.hasOwn(value,'gesture')&&Number.isInteger(g)&&g>=0&&g<=255)state.gesture=g;
   if('y' in value)state.y=wing===7&&Number.isFinite(value.y)?clamp(value.y,0,3.34):0;
   if('pose' in value)state.pose=['wave','highfive','glasses','coffee','camera','cheer','sit','sitCoffee','runway'].includes(value.pose)?value.pose:'';
+  if('welcomes' in value)state.welcomes=value.welcomes===true;
+  if('privateSalon' in value)state.privateSalon=value.privateSalon===true;
+  if('view' in value)state.view=Number.isFinite(value.view)?value.view%turn:0;
   if('action' in value)state.action=propPose(value.action);
   if('round' in value){
     const r=value.round;

@@ -1,5 +1,6 @@
 // The VVIP salon uses an independent renderer. Its only external resources
 // are the art URLs of confirmed entries on the currently selected page.
+import {pickShowOff} from './show-off.js';
 import {createGuestVisitors} from './guest-visitors.js';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -54,7 +55,7 @@ function monogram(){
   return new T.ExtrudeGeometry(letters,{depth:.05,bevelThickness:.013,bevelSize:.012,bevelSegments:2});
 }
 
-export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[]}){
+export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[],shared}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.045,35);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textureSet=new Set();
@@ -370,7 +371,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
   const keys=new Set(),stick=new T.Vector2(),ray=new T.Raycaster(),pointer=new T.Vector2();
   const home={x:0,z:4.91,yaw:0,pitch:.127};
   const eye={...home};
-  const patrons=createGuestVisitors({scene,camera,bears,exclude});
+  let patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
   const loader=new T.TextureLoader();
   function setEntries(entries){
     if(disposed)return;
@@ -457,6 +458,10 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     drag=null;canvas.style.cursor='grab';
     if(!tap||inactive())return;
     const i=pick(e);
+    const hit=index<0&&shared&&pickShowOff(ray,scene,null);
+    if(hit&&(!Number.isInteger(i)||hit.distance<(ray.intersectObjects(hits,false)[0]?.distance??Infinity))){
+      shared.show(hit.root,hit.kind);return;
+    }
     if(i==null)return;
     index=i;target=null;
     if(slots[i].entry)onInspect(slots[i].entry);else onApply();
@@ -507,6 +512,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
       gleamTime.value=time;
       motes.rotation.y=time*.029;motes.position.y=.107*Math.sin(time*.49);
       halo.opacity=.75+.085*Math.sin(time*.96);glazing.uniforms.time.value=time;
+    }
+    const party=shared?.roster;
+    if(party&&(party.length!==exclude.length||party.some((row,i)=>row.bear!==exclude[i]))){
+      // Recast just the audience when a friend claims or releases a bear.
+      exclude=party.map(row=>row.bear);
+      patrons.dispose();
+      patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
     }
     patrons.step(time,dt,index);
     renderer.render(scene,camera);
