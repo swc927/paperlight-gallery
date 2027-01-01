@@ -8,6 +8,8 @@ Previous source `517a291`, approved public index `aa8d77e`. Follow the 2.6.0 fas
 2. `src/main.js` feeds those waypoints to ordinary player movement and Friends updates. Keep directions, camera easing and interrupt behaviour together. Viewing or enlarging a print suspends progress. Opening another activity or manual movement ends it. No synthetic views, purchases, room invitations or automatic VVIP admission.
 3. Run `npm test` for route coverage and stalls. Serve dist/pages locally, set PLAYER_URL and run `node test/auto-tour.mjs` and `node test/auto-tour.mjs --webkit`. Check the short landscape layout, camera clearance, pause, resume and takeover by joystick. Repeat from Lotus Garden to test the last-to-first leg and with two players to confirm that movement stays independent.
 
+Source `4aa6da5` shipped as `df3608d` on `gh-pages`. The 8,477,556-byte clean build matched phantabear.com, www and the Pages mirror. All 264 unit tests passed. Accelerated browser runs reached all 93 frames across nine salons in about 10–11 simulated minutes. Two local clients using simulated transport agreed at the first two stops. Chromium and WebKit passed 32 layout checks each. Live checks covered the English and Simplified Chinese phone controls in emulation and the desktop mirror. Physical phone performance remains unmeasured.
+
 ## 2.7.4 · OpenSea offers
 
 Start from source `4141247` and approved Pages player `fee9ec1` for the 2.6.0 fast build procedure. Publish the index only. Restore the previous index for rollback. The 93 works, media files, booking service, payment settings and wallet operations are unchanged.
