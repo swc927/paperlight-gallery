@@ -9,6 +9,14 @@ Prior source `c68a617`, prior public release `0be7259`. Roll back the index only
 3. `src/bear-life.js` flashes a small camera sprite as a bear raises its camera. `src/main.js` draws shutter feedback only after generating the saved PNG. Both honor reduced motion. No system camera access is required.
 4. Run `npm test` then serve the fast player locally and set PLAYER_URL. Run `node test/print-fit.mjs`, `node test/shutter.mjs`, `node test/mobile.mjs` and `node test/jay.mjs` with Chromium and again with `--webkit`. The isolated print fixture includes a queued guest and checks audio, mute, replay, dismissal and booking safety. Run `node test/guest-checkout.mjs` against the offline fixture only. Verify the actual VVIP print and regular artwork from a fresh live session without sending any transaction.
 
+### Release checks on 1 January 2027
+
+Source `346c1a7` and rotation fix `8b87143` were published on `gh-pages` as `81952d7` and `a5a4e8b`. The final 8,450,250-byte player matched phantabear.com, www and the Pages mirror byte for byte. The existing 93 artworks, voice clip and six frame prices were preserved.
+
+All 249 unit tests passed. Local Chromium and WebKit checked all 93 prints across nine viewport sizes in English and Simplified Chinese. Both engines also checked regular, curator and queued guest examples in Traditional Chinese. Tapping outside a booking left it open. No payment was sent.
+
+Live Chromium and WebKit passed the VVIP and gallery voice, replay, mute, dismissal, camera flash, PNG download and reduced motion checks. All 16 sleeves and six photos fit at 568 × 320 and 390 × 844. Touch tests used browser emulation. Both Hostinger addresses passed the response header and read-only VVIP checks.
+
 ## 2.7.0 · Shared patrols and Jay Collection
 
 Previous source `4fe80db` and public player `c9183e2`. Keep the existing 93-print collection as the fast build input. See the 2.6.0 publication procedure. The release includes six additional WebP files under `jay-exhibit/` on gh-pages. Keep that directory available through a rollback. Restore the prior index from the public commit if necessary.
