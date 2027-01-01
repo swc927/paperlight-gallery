@@ -11,6 +11,33 @@ const samples={};
 const sat=x=>Math.min(1,Math.max(0,x));
 const smooth=x=>(x=sat(x),x*x*(3-2*x));
 
+// One shared, depth-tested glint at the flash window. A billboard stays
+// legible from the side without adding a real light or brightening the room.
+let flashMaterial;
+function cameraFlash(camera){
+  if(!flashMaterial){
+    const n=64,data=new Uint8Array(n*n*4);
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const x=(2*i+1)/n-1,y=(2*j+1)/n-1,r=Math.hypot(x,y);
+      const rays=Math.exp(-50*Math.min(Math.abs(x),Math.abs(y)))+
+        .57*Math.exp(-46*Math.abs(Math.abs(x)-Math.abs(y)));
+      const alpha=sat(1.5*Math.exp(-90*r*r)+.52*Math.exp(-6*r*r)+rays*sat(1-r));
+      data.set([230,245,255,Math.round(alpha*255)],4*(j*n+i));
+    }
+    const map=new T.DataTexture(data,n,n);
+    map.minFilter=map.magFilter=T.LinearFilter;
+    map.needsUpdate=true;
+    flashMaterial=new T.SpriteMaterial({map,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false});
+    flashMaterial.userData.keep=map.userData.keep=true;
+  }
+  const light=new T.Sprite(flashMaterial);
+  light.name='Gallery camera flash';
+  light.position.set(.004,.118,.073);
+  light.raycast=()=>{};
+  camera.add(light);
+  return light;
+}
+
 function prop(type){
   if(samples[type])return samples[type].clone();
   const pieces=[];
@@ -80,6 +107,9 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
   const angle=new T.Quaternion(),aim=new T.Vector3();
   const arm=arms[0],hand=paws[0],extras={};
   let kind='',amount=0,liftedAt=0;
+  let light,motion,pending=false,fireAt=-Infinity;
+  // Photo studio can request another exposure while holding a pose.
+  root.userData.shutter=()=>{if(root.userData.pose==='camera')pending=true};
   // Match the held object's base to the hand at the tip of the moving sleeve.
   function held(item,dx,dy,dz){
     if(!extras[item]){
@@ -95,6 +125,8 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     return obj;
   }
   return (t,dt,acting,close,speaking,pace,at,watchStart,turn,manual)=>{
+    if(light)light.visible=false;
+    if(root.userData.pose!=='camera')pending=false;
     if(root.userData.swimming&&(!root.userData.pose||root.userData.swim.pace>.2)){
       if(extras.camera)extras.camera.visible=false;
       if(extras.coffee)extras.coffee.visible=false;
@@ -129,7 +161,10 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     if(manual&&!specified){next='';weight=0}
     if(next!==kind&&amount>0)amount=Math.max(0,amount-6*dt);
     else {
-      if(next!==kind)liftedAt=t;
+      if(next!==kind){
+        liftedAt=t;
+        if(next==='camera')fireAt=t+.72;
+      }
       kind=next;
       amount=specified&&kind!=='tea'&&kind!=='coffee'?weight:amount+Math.max(-6*dt,Math.min(6*dt,weight-amount));
     }
@@ -209,6 +244,19 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
       if(at){
         // Frame the actual hanging, even in a smaller or rotated salon.
         camera.lookAt(at.x,at.y,at.z);
+      }
+      if(pending){
+        if(fireAt>t||t-fireAt>.85)fireAt=t;
+        pending=false;
+      }
+      const age=t-fireAt;
+      if(next==='camera'&&age>=0&&age<.28&&amount>.8){
+        motion??=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+        if(!motion?.matches){
+          light??=cameraFlash(camera);
+          light.visible=true;
+          light.scale.setScalar(1.04*(1-smooth((age-.068)/.212)));
+        }
       }
     }else if(kind==='coffee'||kind==='tea'){
       const cup=held(kind,.112,.046,.126);

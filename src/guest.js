@@ -6,6 +6,7 @@ import {WebGLRenderer} from 'three';
 import {createGuestRoom} from './guest-room.js';
 import {api,checkout,dateLabel,endpoint} from './guest-checkout.js';
 import {openSeaItem} from './opensea.js';
+import {printControls} from './print-voice.js';
 import {recordPlay} from './player-stats.js';
 
 const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12"/></svg>';
@@ -29,7 +30,7 @@ const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
   '<div class="gCurtain" hidden><article role="dialog" aria-modal="true" aria-label="VVIP exhibition">'+
   '<button id="gClose" aria-label="Close panel">×</button><div id="gCard"></div></article></div></section>';
 
-export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,face,music,exhibit=null}){
+export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,face,music,reaction,exhibit=null}){
   openPanel('vvip',markup);
   const root=document.querySelector('.gSalon'),get=s=>root.querySelector(s),canvas=get('canvas');
   const card=get('#gCard'),curtain=get('.gCurtain'),hint=get('#gHint'),select=get('select');
@@ -46,7 +47,9 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     flow.start(slot);
     recordPlay('interest');
   }
-  function show(html){
+  function show(html,art=false){
+    reaction.stop();
+    curtain.classList.toggle('gViewing',art);
     document.querySelector('#chatPanel:not([hidden]) #chatHide')?.click();
     room.setPaused(true);get('.gTools').inert=true;
     card.innerHTML=html;curtain.hidden=false;curtain.scrollTop=0;
@@ -55,6 +58,7 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   function back(){
     if(flow.locked)return;
     if(curtain.hidden){exit();return}
+    reaction.stop();curtain.classList.remove('gViewing');
     artId=null;flow.clear();card.replaceChildren();curtain.hidden=true;
     room.setPaused(false);get('.gTools').inert=false;get('#gApply').focus({preventScroll:true});
   }
@@ -63,22 +67,24 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     artId=entry.id;
     const rank=entry.rarity||rankOf(entry.number);
     const title=entry.house?w('Curator’s selection','馆藏精选','館藏精選'):w('Guest exhibition','嘉宾展览','嘉賓展覽');
-    show('<small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small><h2>PhantaBear #'+entry.number+'</h2>'+
-      '<img alt="PhantaBear #'+entry.number+'">'+
+    const link='<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>';
+    show('<img alt="PhantaBear #'+entry.number+'"><div class="gStory">'+
+      '<div class="gHeading"><small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small><h2>PhantaBear #'+entry.number+'</h2></div>'+
       (rank?'<p class="gRank" data-no-translate>'+w('OpenSea rarity','OpenSea 稀有度')+' <b>#'+rank+' / 10,000</b> · Top '+(rank/100).toFixed(2)+'%</p>':'')+
-      (entry.house?'':'<p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p>')+
-      '<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>'+
+      (entry.house?'':'<div class="gDates"><p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p></div>')+
+      printControls(link)+
       '<section id="gAvailability">'+slotSummary(quotes,entry.slot)+'</section>'+
       '<button id="gBook" data-no-translate>'+w('Exhibit here','在此展出')+' · '+slotPrice(entry.slot)+' / '+w('month','月')+'</button>'+
-      '<button id="gShare">Share exhibition</button>'+
-      (entry.house?'':'<button id="gCert" disabled>Exhibition certificate</button>'));
+      '<div class="gShareRow"><button id="gShare">Share exhibition</button>'+
+      (entry.house?'':'<button id="gCert" disabled>Exhibition certificate</button>')+'</div></div>',true);
     const pic=get('#gCard img');
     pic.onload=()=>get('#gCert')&&(get('#gCert').disabled=false);
     pic.crossOrigin='anonymous';pic.src=entry.image;
-    get('#gBook').onclick=()=>{artId=null;exhibitHere(entry.slot)};
+    get('#gBook').onclick=()=>{reaction.stop();artId=null;exhibitHere(entry.slot)};
     get('#gShare').onclick=e=>shareLink(entry.house?'bear-'+entry.number:'exhibition-'+entry.id,e.currentTarget);
     if(!entry.house)get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
-    engagement(card,entry.number,true);
+    engagement(get('.gStory'),entry.number,true);
+    reaction.show(true);
     remaining();
     recordPlay('art');
   }
@@ -148,6 +154,15 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   get('#gExit').onclick=back;
   get('#gApply').onclick=()=>exhibitHere(room.index);
   get('#gClose').onclick=back;
+  // Only dismiss the art view. Dragging from the picture or a booking
+  // control onto the backdrop must never cancel a booking.
+  let backdrop=false;
+  curtain.onpointerdown=e=>{backdrop=e.target===curtain};
+  curtain.onpointercancel=()=>{backdrop=false};
+  curtain.onclick=e=>{
+    if(e.target===curtain&&artId&&(backdrop||!e.detail))back();
+    backdrop=false;
+  };
 
   const pad=get('#gStick'),knob=pad.firstElementChild;
   pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)};

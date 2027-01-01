@@ -1,5 +1,10 @@
 // One shared, interruptible effect. Only opening a print or pressing replay plays it.
 export const phrase='哎哟，不错哦';
+export const printControls=link=>`<div id="printCue">
+  <button data-cmd="printPlay" title="Replay print voice" aria-label="Replay print voice">
+    <span aria-hidden="true" class="wave"><i></i><i></i><i></i><i></i><i></i></span><span lang="zh-Hans">${phrase}</span></button>
+  <button data-cmd="printMute"><svg aria-hidden="true"><use href="#speak"/></svg></button>
+  ${link}<small role="status"></small></div>`;
 export function printVoice(duck){
   const audio=new Audio();
   audio.id='printAudio';audio.preload='auto';

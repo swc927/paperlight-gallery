@@ -77,6 +77,51 @@ test('Companions aim their camera at the selected art and release all borrowed p
   actor.dispose();
 });
 
+test('A snapshot flashes once at the camera, then a saved photo can fire it again',()=>{
+  const actor=makeBear(spec),scene=new Scene(),root=actor.root;
+  scene.add(root);
+  root.userData.pose='camera';
+  const flash=()=>root.getObjectByName('Gallery camera flash');
+  actor.update(0);actor.update(.5);
+  assert.ok(!flash()?.visible);
+  actor.update(.74);
+  const light=flash(),peak=light.scale.x;
+  assert.equal(light.parent.name,'Gallery camera');
+  assert.ok(light.visible&&peak>.5&&light.material.depthTest&&!light.material.depthWrite);
+  actor.update(.91);
+  assert.ok(light.visible&&light.scale.x<peak);
+  actor.update(1.1);assert.ok(!light.visible);
+  actor.update(5.64);assert.ok(!light.visible);
+  root.userData.shutter();actor.update(5.65);assert.ok(light.visible);
+  root.userData.shutter();actor.update(5.95);assert.ok(!light.visible);
+  root.userData.pose='wave';actor.update(6.12);
+  assert.ok(!light.visible);
+  actor.dispose();
+});
+
+test('Art viewers use the same shutter at low frame rates and respect reduced motion',()=>{
+  const original=globalThis.matchMedia;
+  try{
+    for(const matches of [false,true]){
+      globalThis.matchMedia=()=>({matches});
+      const actor=makeBear({...spec,seed:4}),scene=new Scene();
+      scene.add(actor.root);
+      const view={phase:'view',target:new Vector3(.28,2.53,4)};
+      actor.update(0);
+      let flashes=0;
+      for(let i=1;i<=38;i++){
+        actor.update(i/12,0,false,false,false,view);
+        if(actor.root.getObjectByName('Gallery camera flash')?.visible)flashes++;
+      }
+      assert.ok(matches?flashes===0:flashes>=2&&flashes<=4);
+      actor.dispose();
+    }
+  }finally{
+    if(original)globalThis.matchMedia=original;
+    else delete globalThis.matchMedia;
+  }
+});
+
 test('Star lenses and the ushers share one light clock across all five environments',()=>{
   const actor=makeBear(spec),guard=makeDoorman(1),stars=[];
   let shades;

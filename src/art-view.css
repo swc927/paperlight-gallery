@@ -1,0 +1,136 @@
+/* Art gets the available square. The label and controls keep their own rows. */
+#overlay.printView>.collector,.gViewing article{
+  --spaceArt:clamp(12px,2.35vmin,24px);
+  --rowArt:clamp(8px,1.4vmin,16px);
+  width:min(100%,1100px);max-height:100%;padding:var(--spaceArt)
+}
+.printView .collector,.gViewing #gCard{
+  display:grid;grid-template-columns:minmax(0,1.28fr) minmax(336px,1fr);
+  gap:var(--spaceArt);align-items:center
+}
+.printView .printField,.gViewing #gCard>img{
+  width:min(100%,78dvh);height:auto;max-height:none;min-height:0;
+  justify-self:center;aspect-ratio:1;object-fit:contain;margin:0
+}
+.gViewing #gCard>img{border:2px solid #e3b97e;border-radius:14px}
+.printField{container-type:size;display:grid;place-items:center;min-width:0}
+#overlay.printView .printField .plaqueImage{
+  position:relative;aspect-ratio:1;width:min(100cqw,100cqh);height:auto;min-height:0
+}
+.printView .printField .plaqueImage img{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+.gViewing #gClose{z-index:2}
+body:has(.gViewing,#overlay.printView:not([hidden])) #toast{visibility:hidden}
+.printView .labelText,.gViewing .gStory{
+  display:grid;gap:var(--rowArt);padding:0;min-width:0;container-type:inline-size
+}
+.gViewing .gHeading small{display:block;margin:0 31px 4px 0;letter-spacing:.12em;line-height:1.35}
+.gViewing #gCard h2,.printView .labelText h2{font-size:clamp(28px,3.7vw,45px);line-height:1.06;margin:0}
+.printView .labelText .caps{line-height:1.3;letter-spacing:.12em}
+.printView .labelText dl,.printView .collector #printCue+dl,.printView .pager,
+:is(.gViewing,.printView) .editionActions{margin:0}
+:is(.gViewing,.printView) .editionActions small{margin:0;letter-spacing:0;line-height:1.2;text-transform:none;color:#edd5b8}
+:is(.gViewing,.printView) .editionActions{gap:5px}
+:is(.gViewing,.printView) .editionActions button{padding:3px 6px;min-width:0}
+.gViewing #gCard #printCue a{margin-left:auto;font-size:13px;font-weight:900;padding:0 12px;min-height:38px;white-space:nowrap}
+.gViewing #printCue button{display:inline-flex;align-items:center;justify-content:center;box-shadow:none}
+.gViewing .gShareRow{display:flex;gap:6px}
+.gViewing .gShareRow button{flex:1;padding:3px;white-space:normal}
+.gViewing #gCard .bookingLine{padding:.48em 0;line-height:1.3}
+.gViewing .gDates{font-size:13px;color:#f5d1ad}
+.gViewing #gRemaining{font-variant-numeric:tabular-nums}
+@media(max-height:720px),(max-width:800px){
+  .printView .labelText dl{gap:4px 9px}
+  .printView .labelText dl>div{padding-top:3px}
+  .printView .labelText dd{margin:0;font-size:12px}
+  .printView .labelText dt{font-size:11px}
+  .printView .labelText button{padding-block:2px;min-height:35px}
+  .printView .pager,.printView .printActions{gap:6px}
+  .gViewing #gCard{line-height:1.25}
+  .gViewing #gCard button{font-size:13px;min-height:36px}
+  .gViewing #gCard .gRank{font-size:13px}
+  #overlay.printView>.collector,.gViewing article{--rowArt:7px}
+}
+@media(max-width:710px) and (orientation:portrait),(max-width:525px){
+  #overlay.printView>.collector,.gViewing article{
+    --spaceArt:11px;max-width:490px;height:100%;max-height:920px
+  }
+  .gViewing article{max-height:min(920px,calc(100vw + 384px))}
+  .printView .collector,.gViewing #gCard{
+    height:100%;grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto;
+    gap:10px;justify-items:stretch
+  }
+  .printView .collector .printField,.gViewing #gCard>img{
+    height:100%;max-height:calc(100vw - 48px);width:auto;max-width:100%;align-self:center
+  }
+
+  .printView .collector .printField{width:100%;aspect-ratio:auto}
+  .gViewing .gStory,.printView .labelText{width:100%}
+  .gViewing .gHeading,.printView .labelText h2,.printView .labelText .caps{text-align:center;padding:0}
+  .gViewing .gHeading small{margin-right:0}
+  .gViewing #gClose,.printView .collector .x{
+    top:7px;right:7px;background:#211622ee;border:1px solid #e1ba83;color:#ffdfab
+  }
+  .gViewing #gCard #printCue a{padding-inline:7px;font-size:12px}
+  .gViewing .gDates,.gViewing .gRank{text-align:center}
+  .printView .labelText .editionActions>div{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.3fr 2fr}
+  .printView .editionActions button{padding:0 1px;font-size:11px}
+}
+@media(max-height:680px),(max-width:360px){
+  #overlay.printView>.collector,.gViewing article{--rowArt:5px;--spaceArt:9px}
+  .printView .labelText h2,.gViewing #gCard h2{font-size:24px}
+  .printView .labelText dl>div{padding-top:1px}
+  .printView .labelText dl{line-height:1.17;gap:3px 8px}
+  .printView .labelText dd{font-size:11px}
+  :is(.printView,.gViewing) #printCue{gap:4px}
+  :is(.printView,.gViewing) #printCue button[data-cmd=printPlay]{font-size:12px;padding:0 4px}
+  :is(.printView,.gViewing) #printCue .wave{display:none}
+  :is(.printView,.gViewing) .editionActions button{padding:1px 2px;font-size:11px;min-height:31px}
+  .gViewing #gCard .bookingLine,.gViewing .gDates{font-size:12px}
+  .gViewing .gShareRow button{font-size:12px}
+}
+@media(max-height:510px) and (min-width:526px){
+  #overlay.printView>.collector,.gViewing article{--spaceArt:9px;--rowArt:5px;max-width:min(100%,calc(100dvh + 470px))}
+  .printView .collector,.gViewing #gCard{grid-template-columns:minmax(0,1fr) minmax(290px,1.3fr)}
+  .printView .collector{grid-template-rows:auto auto auto minmax(0,1fr) auto auto;height:100%;row-gap:clamp(3px,1dvh,9px)}
+  .printView .labelText{display:contents}
+  .printView .labelText>*{grid-column:2}
+  .printView .labelText .caps{grid-row:1}
+  .printView .labelText h2{grid-row:2}
+  .printView #printCue{grid-row:3;gap:4px}
+  .printView #printCue .openSeaLink,.gViewing #gCard #printCue a{font-size:12px;padding-inline:7px;min-height:34px}
+  .printView .labelText dl{grid-row:4}
+  .printView .labelText .printActions{grid-column:2;grid-row:5/7}
+  .printView .labelText .pager,.printView .labelText .editionActions{grid-column:1;justify-content:center}
+  .printView .labelText .pager{grid-row:5}
+  .printView .labelText .editionActions{grid-row:6}
+  .printView .editionActions>div{flex-wrap:nowrap;gap:2px}
+  .printView .labelText .editionActions button{padding:0;font-size:10px;line-height:1}
+  .printView .labelText .pager button{padding:0 5px}
+  .printView .collector .printField{grid-column:1;grid-row:1/5;width:100%;height:100%}
+
+  .gViewing .gStory{font-size:12px}
+  .gViewing #gCard button{min-height:31px;font-size:12px}
+  .gViewing #gCard .bookingLine{padding:3px 0}
+  .gViewing #gCard .gRank{font-size:12px}
+  .gViewing .gHeading small{letter-spacing:.04em}
+}
+@media(max-height:362px) and (min-width:526px),(max-height:620px) and (max-width:380px){
+  .printView .labelText dl{grid-template-columns:1fr;gap:0}
+  .printView .labelText dl>div{display:grid;grid-template-columns:28% 1fr;padding:0;gap:4px}
+  .printView .labelText :is(dt,dd){font-size:10px;line-height:1.16}
+}
+@media(max-height:362px) and (min-width:526px){
+  .gViewing #gCard{grid-template-rows:repeat(7,auto);row-gap:3px}
+  .gViewing .gStory{display:contents}
+  .gViewing #gCard>img{grid-column:1;grid-row:1/7;max-height:calc(100dvh - 108px)}
+  .gViewing #gCard .gStory>*{grid-column:2}
+  .gViewing #gCard .editionActions{grid-column:1;grid-row:7}
+  .gViewing .gShareRow{grid-row:7}
+  .gViewing #gCard .gHeading small{font-size:9px}
+}
+#shutterGlow{
+  position:fixed;inset:0;z-index:30;pointer-events:none;
+  background:radial-gradient(ellipse,#fff8e738 20%,#fff9e6c2);
+  animation:cameraShutter .28s ease-out both
+}
+@keyframes cameraShutter{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}

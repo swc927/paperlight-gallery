@@ -10,6 +10,14 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## Visit PhantaBear 2.7.1
+
+Tap a PhantaBear in the gallery or VVIP salon to hear “哎哟，不错哦”. Replay the line with its waveform button or use the speaker to mute it in both rooms. Tap the dim area outside a print to return to the room. The booking form stays open if you tap outside it.
+
+For a snapshot, choose **Camera → Selfie here** and tap **Pose** until the bear raises its camera. Saving the photo flashes the screen after the PNG is captured. The reduced motion setting turns off both flashes.
+
+**看画与拍照** · 点击画廊或贵宾厅的作品就能听到「哎哟，不错哦」。点击扬声器可静音，点击画框外的暗处即可返回。小熊拍照时，相机会闪一下。
+
 ## Visit PhantaBear 2.7.0
 
 Reload the gallery on each device before joining a room. From **Friends**, create or join a room. Watch the same bouncer cross Sakura Court, tap a visible handset at the VVIP door, or follow a visitor's trick from different sides. The host shares the cast's paths, poses and action times. Your own movement responds immediately, so another player's steps can arrive a little later.

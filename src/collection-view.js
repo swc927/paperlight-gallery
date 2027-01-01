@@ -6,7 +6,7 @@ import {works} from './exhibition.js';
 import {batch,printPage,matches} from './print-plan.js';
 import {makeWall} from './print-wall.js';
 import {hangArcade} from './arcade-prints.js';
-import {phrase} from './print-voice.js';
+import {printControls} from './print-voice.js';
 import {openSeaItem} from './opensea.js';
 
 const payload=__PAGES__?JSON.parse(document.getElementById('prints').textContent):localPrints;
@@ -34,11 +34,6 @@ function marketplace(item){
     aria-label="View on OpenSea, PhantaBear #${item.number} (opens in a new tab)" title="Check availability on OpenSea in a new tab">
     View on OpenSea<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M7 6h11v11"/></svg></a>`;
 }
-const printCue=item=>series==='PhantaBear'?`<div id="printCue">
-  <button data-cmd="printPlay" title="Replay print voice" aria-label="Replay print voice">
-    <span aria-hidden="true" class="wave"><i></i><i></i><i></i><i></i><i></i></span><span lang="zh-Hans">${phrase}</span></button>
-  <button data-cmd="printMute"><svg aria-hidden="true"><use href="#speak"/></svg></button>
-  ${marketplace(item)}<small role="status"></small></div>`:'';
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const name=escape(series),owner=escape(__PAGES__?'PhantaBear':label);
 export const printCount=items.length;
@@ -129,7 +124,7 @@ export function showPrint(i,open,close,fromWall=false){
   const item=displayed[i],title=escape(item.title);
   if(item.photo){
     open('printView',`<section class="panel collector arrivalDetail">${close}
-      <button class="plaqueImage" data-cmd="magnify" title="Enlarge number plate"><img alt="Number plate for ${title}" src="${item.image}"></button>
+      <div class="printField"><button class="plaqueImage" data-cmd="magnify" title="Enlarge number plate"><img alt="Number plate for ${title}" src="${item.image}"></button></div>
       <div class="labelText"><div class="caps">New arrival · Lightbox ${i+1}</div>
       <h2>${title}</h2><p>Open the photo gallery to see the original artwork.</p>
       <div class="printActions"><a class="openSeaLink arrivalPhoto" href="${item.photo}" target="_blank" rel="noopener noreferrer">View photo ↗</a>${marketplace(item)}
@@ -141,9 +136,9 @@ export function showPrint(i,open,close,fromWall=false){
   }
   const details=Object.entries(item.traits).map(([k,v])=>`<div><dt>${escape(k)}</dt><dd>${escape(v)}</dd></div>`).join('');
   open('printView',`<section class="panel collector">${close}
-    <button class="plaqueImage" data-cmd="magnify" title="Enlarge"><img alt="${title}" src="${item.image}"></button>
+    <div class="printField"><button class="plaqueImage" data-cmd="magnify" title="Enlarge"><img alt="${title}" src="${item.image}"></button></div>
     <div class="labelText"><div class="caps">${owner} &nbsp; · &nbsp; ${order.indexOf(i)+1} of ${order.length}</div>
-    <h2>${title}</h2>${printCue(item)}<dl>${details}</dl>
+    <h2>${title}</h2>${series==='PhantaBear'?printControls(marketplace(item)):''}<dl>${details}</dl>
     <div class="printActions">${printNumbers.length?'<button class="primary" data-cmd="previewBear">3D preview</button><button data-cmd="buddy">Play companion</button>':''}<button data-cmd="locate">See in room</button>
     ${fitsSalons(printNumbers.length)&&!bar.querySelector('[data-trip=theatre]')?'<button data-cmd="findBox">Find lightbox</button>':'<button data-cmd="magnify">Enlarge</button>'}</div>
     <div class="pager"><button data-cmd="older" aria-label="Previous print">${chevron}</button>

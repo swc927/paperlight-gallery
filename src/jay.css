@@ -57,3 +57,21 @@
  .jaySpread{gap:22px}
 }
 #jayArchive .jayHall{color:#ffe7b9;border:1px solid #f4c98e75;border-radius:26px;padding:12px 22px;margin:0 0 12px;font-size:15px}
+/* Show one complete sleeve or photograph, leaving the catalogue scrollable. */
+#jayDetail{display:flex;flex-direction:column;min-height:0;height:100%;padding-block:min(var(--pad),2dvh)}
+#jayArchive [data-jback]{align-self:flex-start}
+.jaySpread{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);padding-block:min(2dvh,18px)}
+.jayArt{height:100%;display:grid;place-items:center;min-height:0;container-type:size}
+.jayArt img,.jayArt canvas{height:100%;width:100%;max-height:none;object-fit:contain}
+.jayArt canvas{width:min(100cqw,100cqh);height:auto}
+@media(max-width:700px) and (orientation:portrait){
+ .jaySpread{grid-template-rows:minmax(0,1fr) auto;gap:12px}
+ .jayLabel p{font-size:15px;margin:6px 0}
+ .jayArrows{margin-top:10px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .jaySpread{grid-template-columns:1fr 1.15fr;gap:14px}
+ .jayLabel h2{font-size:clamp(21px,6dvh,32px)}
+ .jayLabel p{margin:4px 0;font-size:14px}
+ .jayArrows{margin-top:7px}
+}

@@ -539,7 +539,7 @@ function enterGuest(exhibit=null){
     }
     const exclude=visit?.active?visit.rows.map(r=>r.bear):members;
     props?.clear();
-    guestSalon=openGuest({openPanel,exit,bears,exclude,shared,visit,me:members[player],face:printImage,music,exhibit:typeof exhibit==='string'?exhibit:null});
+    guestSalon=openGuest({openPanel,exit,bears,exclude,shared,visit,me:members[player],face:printImage,music,reaction,exhibit:typeof exhibit==='string'?exhibit:null});
     recordPlay('salon');
   }
 }
@@ -1078,7 +1078,7 @@ function save(){
   look();draw();
   out.href=world.toDataURL('image/png');
   out.download='PhantaBear — '+(pose?badgeName(pose.id):'All six of us')+'.png';
-  out.click();notify(pose?'Portrait captured':'Group photo captured');
+  out.click();shutterFeedback();notify(pose?'Portrait captured':'Group photo captured');
 }
 function updateView(){
   $('view').querySelector('span').textContent=first?'Third person':'First person';
@@ -1111,7 +1111,7 @@ overlay.addEventListener('click',e=>{
   if(e.target.closest('a[href]'))return;
   const cmd=e.target.closest('[data-cmd]')?.dataset.cmd;
   if(mode==='building')return;
-  if(mode==='printZoom')return inspect(currentPrint(),false,false);
+  if(mode==='printZoom')return e.target===overlay?exit():inspect(currentPrint(),false,false);
   if(mode==='zoom'){returnToArt();return}
   if(cmd==='close'&&pose?.preview)return backToPrint();
   if(cmd==='close'||(e.target===overlay&&mode!=='photo'))return exit();
@@ -1960,10 +1960,21 @@ function shootView(p,aspect){
   actors.forEach((a,i)=>a.root.visible=!!group||i===player);
   return clamp(51+Math.max(0,1-aspect)*30+(m?.group&&m.wide?9:0),46,88);
 }
+// Draw the shutter over the screen only after the PNG is complete.
+function shutterFeedback(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches||document.getElementById('shutterGlow'))return;
+  const glow=document.createElement('div');
+  glow.id='shutterGlow';glow.setAttribute('aria-hidden','true');
+  document.body.append(glow);
+  setTimeout(()=>glow.remove(),440);
+}
 function snapPhoto(){
   draw();
   const link=document.createElement('a');
   link.href=world.toDataURL('image/png');link.download='PhantaBear-'+(bearAt(player)?.number||'Bay')+'-'+Date.now()+'.png';link.click();
+  const models=studioSession?.group&&!visit?.active?actors:[actors[player]];
+  for(const a of models)if(a?.root.visible)a.root.userData.shutter?.();
+  shutterFeedback();
 }
 function advanceRunway(dt){
   const a=actors[player],k=walkShow.t+=dt;
