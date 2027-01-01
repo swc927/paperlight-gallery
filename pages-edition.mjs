@@ -39,3 +39,37 @@ export function pagesTemplate(html){
     .replace('PRIVATE_PRINTS</script>', 'PRIVATE_PRINTS</script>'+checkpoint(6,'Starting the player'))
     .replace('<script type="application/json" id="textures">','<script>/*BOOT*/</script>\n$&');
 }
+
+// Browsers parse HTML line endings as LF before comparing inline CSP hashes.
+export function scriptHash(source){
+  return 'sha256-'+createHash('sha256').update(source.replace(/\r\n?/g,'\n')).digest('base64');
+}
+
+// Run after bundling, so each release authorizes just the player bytes it ships.
+// A meta policy cannot set frame-ancestors. The hosted site also sends it as a
+// response header. On static mirrors, refuse to boot any script in a frame.
+export function protectPlayer(html){
+  const hashes=[];
+  const guarded=html.replace(/<script>([\s\S]*?)<\/script>/g,(_,code)=>{
+    const body='if(window===window.top){\n'+code+'\n}'+
+      (hashes.length?'':"else{document.documentElement.style.display='none'}");
+    hashes.push("'"+scriptHash(body)+"'");
+    return '<script>'+body+'</script>';
+  });
+  const styles=guarded.match(/<style>([\s\S]*?)<\/style>/);
+  const peer=guarded.match(/\.integrity="(sha384-[A-Za-z0-9+/]{64})"/);
+  if(hashes.length!==7||!styles||!peer||!guarded.includes('<meta charset="utf-8">'))
+    throw Error('Review the player scripts, stylesheet and PeerJS integrity before publishing');
+  const policy=[
+    "default-src 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'none'",
+    "script-src "+hashes.join(' ')+" '"+peer[1]+"'", "script-src-attr 'none'",
+    // The renderer and touch controls position elements with style attributes.
+    "style-src 'unsafe-inline'", "style-src-elem '"+scriptHash(styles[1])+"'",
+    "font-src data:", "media-src data: blob:",
+    "img-src 'self' data: blob: https://phantabear.com https://raw2.seadn.io/ethereum/",
+    "connect-src 'self' https://phantabear.com https://0.peerjs.com wss://0.peerjs.com wss://ethereum-rpc.publicnode.com"
+  ].join('; ');
+  return guarded.replace('<meta charset="utf-8">',()=>
+    '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+policy+'">\n'+
+    '<meta name="referrer" content="same-origin">');
+}

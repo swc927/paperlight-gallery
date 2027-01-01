@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {connectWallet, ownedBears, sendPayment, validateOrder, verifyOwner} from '../src/guest-wallet.js';
+import {connectWallet, ownedBears, sendPayment, validateOrder, verifyOwner, verifyRecipient} from '../src/guest-wallet.js';
 
 const payer = '0x'+'ab'.repeat(20);
 const other = '0x'+'cd'.repeat(20);
@@ -210,4 +210,23 @@ test('only a direct current owner can prepare a listing through the connected wa
   await assert.rejects(verifyOwner({provider:mockProvider({
     eth_accounts:()=>[++reads===1?payer:other],eth_call:'0x'+'0'.repeat(24)+payer.slice(2)
   }),payer},'258'),/account changed/);
+});
+
+test('a correctly checksummed address still needs the gallery recipient pin',async()=>{
+  for(const address of [recipient,other,null,'0x'+'2'.repeat(40)])
+    await assert.rejects(verifyRecipient(address),/address could not be verified/);
+});
+
+test('the final local check runs after network and account validation and before the only prompt',async()=>{
+  const provider=mockProvider(), order=listing(), wallet={provider,payer};
+  let checked=0;
+  await assert.rejects(sendPayment(wallet,order,2,()=>{
+    checked++;
+    assert.deepEqual(provider.calls.map(c=>c.method),['eth_accounts','eth_chainId']);
+    throw Error('expired window');
+  }),/expired window/);
+  assert.equal(provider.calls.length,2);
+  assert.equal(await sendPayment(wallet,order,2,()=>{checked++}),hash.toLowerCase());
+  assert.equal(checked,2);
+  assert.equal(provider.calls.filter(c=>c.method==='eth_sendTransaction').length,1);
 });

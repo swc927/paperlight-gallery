@@ -21,6 +21,18 @@ function checksummed(address) {
     address[i+2] === (parseInt(hash[i],16) >= 8 ? char.toUpperCase() : char));
 }
 
+// This pin is independent of the live quote. Rotating the designated
+// recipient requires an explicit release of both client and payment service.
+const payoutPin='5bd43d82c9c77b149b06c49d1f2bc405f9b380b8ebee1f689aa35823e0f206ad';
+export async function verifyRecipient(address) {
+  if (checksummed(address) && globalThis.crypto?.subtle) {
+    const bytes=new TextEncoder().encode('phantabear.com/vvip/mainnet/recipient-v1:'+address.toLowerCase());
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    if (bytesToHex(new Uint8Array(digest))===payoutPin) return;
+  }
+  throw Error('The gallery payment address could not be verified. No payment requested.');
+}
+
 function account(accounts) {
   if (!Array.isArray(accounts) || !isAddress(accounts[0])) {
     throw new Error('Select an account in MetaMask and reconnect.');
@@ -63,7 +75,7 @@ async function discover() {
 }
 
 function uncertain() {
-  return Object.assign(new Error('Check MetaMask Activity for the transaction hash before trying to pay again.'), {
+  return Object.assign(new Error('Check MetaMask Activity for the transaction hash. Do not pay again.'), {
     paymentUncertain: true
   });
 }
@@ -158,7 +170,7 @@ export function validateOrder(wallet,order,number,slot=order?.slot) {
   }
 }
 
-export async function sendPayment(wallet,order,slot=order?.slot) {
+export async function sendPayment(wallet,order,slot=order?.slot,beforePrompt) {
   // Capture only validated primitives before any asynchronous wallet prompts.
   const snapshot = {...order};
   validateOrder(wallet,snapshot,snapshot.number,slot);
@@ -169,6 +181,9 @@ export async function sendPayment(wallet,order,slot=order?.slot) {
   prompted.add(id);
   try {
     await recheck(provider,payer);
+    // Persist the pending intent only after account and chain checks. Nothing
+    // may await between the final local guard and the wallet request.
+    beforePrompt?.();
     const hash = await request(provider,'eth_sendTransaction',[{from:payer,to:recipient,value,data,chainId}]);
     if (typeof hash !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(hash) || /^0x0+$/.test(hash)) {
       throw uncertain();

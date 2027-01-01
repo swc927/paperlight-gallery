@@ -1,6 +1,6 @@
 import {ownerPhoto,watchOwner} from './guest-photo.js';
 import {matchingOriginal} from './guest-original.js';
-import {connectWallet,ownedBears,phantaContract,validateOrder,verifyOwner,sendPayment,walletPageSize} from './guest-wallet.js';
+import {connectWallet,ownedBears,phantaContract,validateOrder,verifyOwner,verifyRecipient,sendPayment,walletPageSize} from './guest-wallet.js';
 import {openSeaItem} from './opensea.js';
 import {words as w} from './social-menu.js';
 import {isSlot,slotPrice,slotValue,dateLabel,validQuote,validFeed,bookingPicker,
@@ -27,26 +27,53 @@ export async function api(action,fields){
     response=await fetch(endpoint+action,options);
     result=await response.json();
   }catch{throw Error('The salon is unreachable. If you paid, keep the hash and use Check payment.')}
+  if(response.status===409&&action==='preflight'){
+    const minutes=Number.isSafeInteger(result?.retryAfter)?Math.max(1,Math.ceil(result.retryAfter/60)):0;
+    throw Error(w('Checkout is busy. No payment requested. Check any earlier transfer first.',
+      '有人正在付款。未发起新付款，请先查询之前的交易。','有人正在付款。未發起新付款，請先查詢之前的交易。')+
+      (minutes?w(' Check back in about '+minutes+' min.',' 请约 '+minutes+' 分钟后再查看。',' 請約 '+minutes+' 分鐘後再查看。'):''));
+  }
   if(!response.ok)throw Error(result.error||'Could not complete the check. Try again later.');
   return result;
 }
 
-// Private browsing can block storage. Keep this tab's hash available even then.
+// Save the order before MetaMask opens. The hash can arrive after a reload,
+// a crash or loss of connectivity. An unresolved prompt never auto-resends.
 let inMemory;
 function receipt(){
   if(inMemory)return inMemory;
   try{
     const r=JSON.parse(localStorage.getItem(storage));
-    if((!r.id||typeof r.id==='string'&&idPattern.test(r.id))&&
-        typeof r.hash==='string'&&hashPattern.test(r.hash)&&!/^0x0+$/.test(r.hash))
-      return {id:r.id||'',hash:r.hash.toLowerCase()};
+    const id=typeof r?.id==='string'&&idPattern.test(r.id)?r.id:'';
+    const nonce=typeof r?.nonce==='string'&&idPattern.test(r.nonce)?r.nonce:undefined;
+    const hash=typeof r?.hash==='string'&&hashPattern.test(r.hash)&&!/^0x0+$/.test(r.hash)?r.hash.toLowerCase():'';
+    if(hash)return {id,hash,nonce};
+    if(id&&nonce&&Number.isSafeInteger(r.until))return {id,nonce,until:r.until};
   }catch{}
 }
 function remember(r){
   try{
-    if(r)localStorage.setItem(storage,JSON.stringify(r));else localStorage.removeItem(storage);
+    if(r){
+      const value=JSON.stringify(r);
+      localStorage.setItem(storage,value);
+      if(localStorage.getItem(storage)!==value)throw Error();
+    }else localStorage.removeItem(storage);
     inMemory=null;
-  }catch{inMemory=r}
+    return true;
+  }catch{inMemory=r;return false}
+}
+function sameAttempt(a,b){
+  return !!a&&!!b&&a.id===b.id&&a.nonce===b.nonce&&a.hash===b.hash;
+}
+// Server arbitration covers devices and both hostnames. Web Locks also
+// excludes overlapping tabs during the prompt, including a manual reset.
+function exclusive(run){
+  if(!navigator.locks?.request)return run();
+  return navigator.locks.request(storage,{ifAvailable:true},lock=>{
+    if(!lock)throw Error(w('Finish the payment in your other tab. Check MetaMask Activity before continuing.',
+      '请先完成另一个标签页的付款并检查 MetaMask 活动。','請先完成另一個分頁的付款並檢查 MetaMask 活動。'));
+    return run();
+  });
 }
 const external=' target="_blank" rel="noopener noreferrer"';
 const savedBooking='paperlight-vvip-turn';
@@ -101,7 +128,7 @@ export function checkout({card,show,refresh}){
       return;
     }
     const saved=receipt();
-    if(saved)return recover(saved,true);
+    if(saved)return recover(saved,!!saved.hash);
     selectFrame(isSlot(selected)?selected:undefined);
   }
 
@@ -123,15 +150,25 @@ export function checkout({card,show,refresh}){
     get('#gResume').onclick=()=>recover(receipt());
     if(!available){get('#gRetry').onclick=()=>selectFrame(selected);return}
     const proceed=get('#gContinue');
+    const busy=feed.enabled&&feed.checkoutBusy===true;
     function pick(slot){
       selected=slot;
       for(const b of card.querySelectorAll('[data-frame]'))b.setAttribute('aria-pressed',String(+b.dataset.frame===slot));
       get('.bookingDetail').innerHTML=selectionText(feed,slot);
+      if(busy){
+        get('.bookingDetail').append(document.createElement('br'),w(
+          'Another payment is in progress. Check again shortly. If you already sent ETH, use Check payment.',
+          '有人正在付款。请稍后再查。如已转账，请查询付款。','有人正在付款。請稍後再查。如已轉帳，請查詢付款。'));
+        proceed.textContent=w('Check availability again','刷新付款状态','更新付款狀態');
+        proceed.disabled=false;
+        return;
+      }
       proceed.disabled=!isSlot(slot)||!feed.enabled;
       proceed.textContent=w('Continue','继续','繼續')+(isSlot(slot)?' · '+slotPrice(slot):'');
     }
     for(const b of card.querySelectorAll('[data-frame]'))b.onclick=()=>pick(+b.dataset.frame);
     proceed.onclick=()=>{
+      if(busy)return selectFrame(selected);
       if(!feed.enabled||!isSlot(selected))return;
       quote=feed.slots[selected];
       choose();
@@ -214,6 +251,8 @@ export function checkout({card,show,refresh}){
           !/^[a-f0-9]{32}\.png$/i.test(info.original.slice(prefix.length))||
           typeof info.sha256!=='string'||!/^[a-f0-9]{64}$/.test(info.sha256))
         throw Error('The original print could not be verified.');
+      await verifyRecipient(info.recipient);
+      if(!current(v))return;
       if(info.automatic===true)artwork(info,wallet);
       else requestPhoto(info,wallet);
     });
@@ -380,15 +419,21 @@ export function checkout({card,show,refresh}){
       '<form><button type="submit" class="gGold" data-no-translate>'+w('Pay '+price+' in MetaMask','在 MetaMask 支付 '+price)+
       '</button></form><button id="gRestart">Back</button>');
     get('#gRestart').onclick=()=>start(slot);
-    submit(async v=>{
+    submit(v=>exclusive(async()=>{
+      if(!current(v))return;
       const pending=receipt();
-      if(pending)return recover(pending,true);
+      if(pending)return recover(pending,!!pending.hash);
       note('Checking the reservation again…');
-      const fresh=await api('preflight',{id});
+      const started=Date.now(),tick=performance.now();
+      const fresh=await api('preflight',{id,protocol:'3'});
+      let marker,hash,heartbeat,live=true;
       try{
         validateOrder(wallet,fresh,number,slot);
         if(fresh.recipient!==recipient||fresh.id!==id||typeof fresh.nonce!=='string'||!idPattern.test(fresh.nonce)||!validQuote(fresh,slot,fresh.now))
           throw Error('Payment details changed. Please start again.');
+        const lease=(fresh.until-fresh.now)*1000;
+        if(!Number.isSafeInteger(fresh.until)||lease<=0||lease>300000)
+          throw Error('The payment window could not be verified. Refresh the gallery.');
         if(fresh.ahead!==order.ahead||fresh.queued!==order.queued||(fresh.ahead&&fresh.nextStart!==order.nextStart)){
           await api('cancel',{id,nonce:fresh.nonce});
           if(current(v)){
@@ -400,29 +445,76 @@ export function checkout({card,show,refresh}){
         }
         if(!current(v)){await api('cancel',{id,nonce:fresh.nonce});return}
         locked=true;get('#gRestart').disabled=true;
-        note('Review the single transfer in MetaMask. Keep this page open.');
-        const hash=await sendPayment(wallet,order,slot);
-        const saved={id,hash};
-        remember(saved);
-        if(current(v))recover(saved,true);
-        else api('verify',saved).catch(()=>{});
+        note(w('Review just one transfer in MetaMask. Keep this page open. Reject any expired prompt.',
+          '仅确认一次转账。请保持此页面开启，拒绝过期请求。','僅確認一次轉帳。請保持此頁面開啟，拒絕過期請求。'));
+        const nonce=fresh.nonce;
+        const hold=async()=>{
+          try{
+            const reply=await api('hold',{id,nonce});
+            if(!live)return;
+            if(!Number.isSafeInteger(reply.until)||!Number.isSafeInteger(reply.now)||reply.until<=reply.now)throw Error();
+          }catch{
+            if(live&&current(v))note(w('Checkout connection lost. Reject any open prompt. Check MetaMask Activity if already approved.',
+              '付款连接已断开，请拒绝未确认的请求。如已确认，请检查 MetaMask 活动。','付款連線已中斷，請拒絕未確認的請求。如已確認，請檢查 MetaMask 活動。'));
+            return;
+          }
+          if(live)heartbeat=setTimeout(hold,60000);
+        };
+        hash=await sendPayment(wallet,order,slot,()=>{
+          if(!current(v)||receipt()||Math.max(Date.now()-started,performance.now()-tick)>=lease-5000)
+            throw Error('Payment window expired or another payment is pending. Check MetaMask Activity first.');
+          // Keep the local marker through the maximum server hold, even after
+          // the tab closes. Never persist account details or an image.
+          marker={id,nonce,until:Date.now()+900000};
+          if(!remember(marker))throw Error('Enable storage for this site to protect against duplicate payments. No payment requested.');
+          heartbeat=setTimeout(hold,60000);
+        });
       }catch(err){
-        if(!err.paymentUncertain)await api('cancel',{id,nonce:fresh.nonce}).catch(()=>{});
-        if(current(v)&&err.paymentUncertain){recover();note(err.message);return}
+        if(!err.paymentUncertain){
+          if(marker&&sameAttempt(receipt(),marker))remember(null);
+          if(idPattern.test(fresh?.nonce))await api('cancel',{id,nonce:fresh.nonce}).catch(()=>{});
+        }
+        if(current(v)&&err.paymentUncertain){recover(marker);note(err.message);return}
         if(current(v))get('#gRestart').disabled=false;
         throw err;
-      }finally{locked=false}
-    });
+      }finally{live=false;clearTimeout(heartbeat);locked=false}
+      // Nothing after a successful wallet submission can release its lease.
+      const saved={id,hash,nonce:fresh.nonce};
+      remember(saved);
+      if(current(v))recover(saved,true);
+      else api('verify',saved).catch(()=>{});
+    }));
   }
 
   function recover(saved,automatic=false){
+    const unknown=saved&&!saved.hash;
     const v=render('VVIP · Transfer receipt','Check payment',
       '<p>'+(automatic?'Checking your saved transfer.':'Paste the transaction hash from MetaMask Activity.')+
         ' Checking never sends funds. If you already sent ETH, do not pay again.</p>'+
       '<form><label>Ethereum transaction hash<input required spellcheck="false" autocomplete="off" placeholder="0x…" maxlength="66"></label>'+
       '<a hidden id="gExplorer"'+external+'>View on Etherscan ↗</a><button type="submit" class="gGold">Check payment</button></form>'+
+      (unknown?'<p data-no-translate>'+w(
+        'An earlier wallet request has no receipt yet. Check MetaMask Activity. If you rejected it, return here after 15 minutes.',
+        '上次付款尚无收据，请检查 MetaMask 活动。如已拒绝，请在 15 分钟后返回此处。',
+        '上次付款尚無收據，請檢查 MetaMask 活動。如已拒絕，請在 15 分鐘後返回此處。')+'</p>'+
+        '<label class="gRights" data-no-translate><input id="gNoTransfer" type="checkbox">'+w(
+          'I checked MetaMask. There is no pending or sent transfer.',
+          '已检查 MetaMask，没有待处理或已发送的交易。','已檢查 MetaMask，沒有待處理或已傳送的交易。')+'</label>'+
+        '<button id="gReset" data-no-translate>'+w('Clear unused request','清除未使用的请求','清除未使用的請求')+'</button>':'')+
       '<button id="gRestart">Back</button>');
     get('#gRestart').onclick=()=>selectFrame(quote?.slot);
+    if(unknown)get('#gReset').onclick=async()=>{
+      try{
+        await exclusive(()=>{
+          if(!current(v)||!sameAttempt(receipt(),saved))return;
+          if(!get('#gNoTransfer').checked||Date.now()<saved.until)
+            return note(w('Check MetaMask and wait until the payment window closes.',
+              '请检查 MetaMask 并等待付款窗口关闭。','請檢查 MetaMask 並等待付款視窗關閉。'));
+          if(!remember(null))return note('The unused request could not be cleared.');
+          selectFrame(quote?.slot);
+        });
+      }catch(err){if(current(v))note(err.message)}
+    };
     const input=get('input'),link=get('#gExplorer');
     let attempts=0;
     input.value=saved?.hash||'';
@@ -431,13 +523,18 @@ export function checkout({card,show,refresh}){
       clearTimeout(timer);
       const hash=input.value.trim().toLowerCase();
       if(!hashPattern.test(hash))throw Error('Enter the full transaction hash from MetaMask.');
-      const id=saved?.hash===hash?saved.id:'';
+      const id=saved?.id||'';
       link.href='https://etherscan.io/tx/'+hash;link.hidden=false;
       note('Checking the Ethereum receipt…');
-      const result=await api('verify',{hash,id});
+      const result=await api('verify',{hash,id,...(saved?.nonce?{nonce:saved.nonce}:{})});
       if(!current(v)||input.value.trim().toLowerCase()!==hash)return;
       const state=result.status;
       if(state==='pending'||state==='confirming'){
+        if(state==='confirming'&&unknown&&sameAttempt(receipt(),saved)){
+          const known={id,hash,nonce:saved.nonce};
+          remember(known);
+          return recover(known,true);
+        }
         note((state==='pending'?'Waiting for the transfer to appear on Ethereum.':'Waiting for Ethereum finality.')+
           ' Checking again automatically. Do not pay again.');
         timer=setTimeout(()=>{if(current(v))get('form').requestSubmit()},Math.min(120000,45000+15000*attempts++));
@@ -448,7 +545,7 @@ export function checkout({card,show,refresh}){
           result.starts<=0||result.starts>=result.expires||result.expires>=253402300800)
           throw Error(w('Keep your transaction hash and try Check payment again.',
             '请保留交易哈希，稍后再次查询付款。','請保留交易雜湊，稍後再次查詢付款。'));
-        if(receipt()?.hash===hash)remember(null);
+        if(sameAttempt(receipt(),saved))remember(null);
         if(state!=='scheduled'&&tracked()?.hash===hash)rememberTurn(null);
         render('PhantaBear #'+result.number,({active:'Now on display',scheduled:'Place reserved',expired:'Exhibition ended'})[state],
           receiptLine(result)+'<p>'+dateLabel(result.starts)+'<br>to '+dateLabel(result.expires)+'</p>'+
@@ -468,7 +565,7 @@ export function checkout({card,show,refresh}){
         }
         refresh(state==='active'?result.number:undefined);return;
       }
-      if(['failed','invalid'].includes(state)&&receipt()?.hash===hash)remember(null);
+      if(state==='failed'&&sameAttempt(receipt(),saved)&&(!saved.hash||hash===saved.hash))remember(null);
       note(state==='failed'?'This transaction failed on Ethereum. No place was activated.':
         'No matching payment found. Check your hash and the transaction details before taking further action.');
     });

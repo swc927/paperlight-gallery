@@ -10,7 +10,7 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit PhantaBear 2.5
+## Visit PhantaBear 2.5.1
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
@@ -87,11 +87,15 @@ Select a frame to inspect its rarity and open its OpenSea page. Six gold lightbo
 
 Each frame has an independent queue. Choose a frame under **Exhibit your bear** to see how many bookings are ahead, the estimated days to wait and the next UTC dates before connecting a wallet. The house portrait takes no place in the queue. A verified guest takes that spot for one month. The next paid guest follows, or the house portrait returns. Viewing a quote does not hold a spot. Final verification determines order, so simultaneous payments may change the start time.
 
+**One payment window across all six frames.** Browsing prices and checking a receipt never claim the window. If someone is paying, use **Check availability again**. When paying, stay on the page. Reject a stale wallet prompt. If you lose the connection, check MetaMask Activity and choose **Already paid? Check payment** before doing anything else. A fresh window requires storage in this browser so that a reload can recover an interrupted request.
+
+Never share wallet recovery words or a private key. Exhibiting requires one ETH transfer with a unique order reference. The gallery never asks for NFT transfer permission or a separate signature. A direct transfer outside the booking flow cannot be blocked or reversed by the gallery.
+
 1. Select a frame and choose **Find my bears in MetaMask** or enter a number and tap **Check bear**. A previously supplied original that matches the current print loads automatically. Each exhibition requires the owner’s permission.
 2. For a first exhibition, confirm permission and select **Verify & get original**. Use the MetaMask extension or MetaMask mobile browser with the account that directly owns the bear. The gallery checks Ethereum Mainnet, retrieves the full-size OpenSea PNG and verifies its dimensions and fingerprint. Tap **Save original PNG**, then choose the saved file from Downloads or Files. If you already have the PNG, tap **I have the original PNG** instead. You may select or drop several PNGs up to 8 MiB each. Only the matching file is uploaded. **Verify & review** checks ownership again before payment. A photo lookup alone never creates a reservation or requests payment.
 3. Review the frame, price, dates, bear, sender, recipient and public reference. **Pay** in MetaMask requests a one-time transfer plus network gas. Verify the details in the wallet. Do not send an ordinary transfer to the recipient. It would lack the unique reservation reference. No NFT approval or transfer is required.
 4. Keep the bear in the same wallet until verification. After final verification, check the receipt for the exact dates and days until your turn. The guest print stays on public display for the booked calendar month, including after a later sale. The end is the same UTC time next month, clamped to the last day for shorter months. There is no automatic renewal.
-5. If interrupted, reopen **Exhibit your bear**. A saved payment is checked automatically. If there is no saved receipt, choose **Already paid? Check payment**. Paste the hash from MetaMask Activity if needed. Do not make a second payment. A rejected or unverified transfer cannot activate a display. The gallery cannot reverse a transfer.
+5. If interrupted, reopen **Exhibit your bear**. A saved payment is checked automatically. If MetaMask gave no receipt, check Activity first. Only clear an unused request after 15 minutes if you have confirmed nothing is pending or sent. If there is no saved receipt, choose **Already paid? Check payment**. Paste the hash from MetaMask Activity if needed. Do not make a second payment. A rejected or unverified transfer cannot activate a display. The gallery cannot reverse a transfer.
 
 Guest prints stay separate from the playable collection. Only phantabear.com and its www alias offer checkout. The [mirror](https://swc927.github.io/paperlight-gallery/#vvip) displays the exhibition and links to the main site. The offline edition contains no checkout. See the [service handover](PROJECT_HANDOVER.md#119-guest-exhibition) for testing and recovery.
 

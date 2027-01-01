@@ -10,6 +10,8 @@ umask(0077);
 define('PAPERLIGHT_SALON',true);
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store, private');
 header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
 function reply(array $data,int $code=200): void {
@@ -44,7 +46,18 @@ try {
         header('Vary: Origin');
     } elseif ($read || $method!=='POST' || $origin!=='https://'.$host ||
         ($_SERVER['HTTP_X_GALLERY'] ?? '')!=='VVIP') reply([],403);
-    $live = is_file(__DIR__.'/guest-live.php') && (require __DIR__.'/guest-live.php')===true;
+    // The host switch cannot authorize an unreviewed payout address.
+    // Receipt recovery remains available while new transfers are disabled.
+    $pinned = hash_equals('5bd43d82c9c77b149b06c49d1f2bc405f9b380b8ebee1f689aa35823e0f206ad',
+        hash('sha256','phantabear.com/vvip/mainnet/recipient-v1:'.strtolower($recipient)));
+    $live = $pinned && is_file(__DIR__.'/guest-live.php') && (require __DIR__.'/guest-live.php')===true;
+    if ($method==='POST') {
+        if (isset($_SERVER['HTTP_SEC_FETCH_SITE']) && $_SERVER['HTTP_SEC_FETCH_SITE']!=='same-origin')
+            reply([],403);
+        $size = $action==='prepare' ? GuestArt::MAX_BYTES + 65536 : 8192;
+        if ((int)($_SERVER['CONTENT_LENGTH']??0)>$size || ($action!=='prepare' && $_FILES))
+            reply(['error'=>'Request too large.'],413);
+    }
     if ($action==='image') {
         $jpg = $salon->image(field($_GET,'id'));
         if (!$jpg) reply([],404);
@@ -66,9 +79,23 @@ try {
     $client = hash('sha256',gmdate('Y-m-d-H').($_SERVER['REMOTE_ADDR'] ?? ''));
     $salon->limit($client,24);
     $salon->limit('all',240);
-    if ($action==='verify') reply($salon->verify(field($_POST,'id'),field($_POST,'hash')));
+    if ($action==='verify') reply($salon->verify(field($_POST,'id'),field($_POST,'hash'),field($_POST,'nonce')));
+    if ($action==='cancel') {
+        $salon->cancel(field($_POST,'id'),field($_POST,'nonce'));
+        reply([]);
+    }
+    if (!$live && $action!=='check')
+        reply(['error'=>'New reservations are paused. You can still check an existing transfer.'],503);
+    if ($action==='hold') reply($salon->hold(field($_POST,'id'),field($_POST,'nonce')));
+    if ($action==='preflight') {
+        if (field($_POST,'protocol')!=='3')
+            reply(['error'=>'Reload the gallery for the latest payment protection. If you paid, choose Check payment.'],428);
+        $salon->limit('prompt-'.$client,6);
+        reply($salon->reserve(field($_POST,'id')));
+    }
     $archive = is_file(__DIR__.'/guest-sources.php') ? require __DIR__.'/guest-sources.php' : [];
     if ($action==='check') {
+        if (!$pinned) reply(['error'=>'Payments are paused. You can still check a previous transfer.'],503);
         $number = field($_GET,'number');
         $salon->check($number);
         $info = originalInfo($number);
@@ -76,7 +103,7 @@ try {
             'size'=>$info['size'],'sha256'=>$info['sha256'],
             'automatic'=>GuestArt::supplied($archive,$salon,$number,$info['sha256'])]);
     }
-    if (!$live) reply(['error'=>'New reservations are paused. You can still check an existing transfer.'],503);
+
     if ($action==='prepare') {
         $slot = Chain::selection(field($_POST,'slot'),field($_POST,'value'));
         $number = field($_POST,'number');
@@ -100,12 +127,11 @@ try {
         }
         reply($salon->prepare($number,$payer,$print,$slot,$digest,$rank));
     }
-    if ($action==='cancel') {
-        $salon->cancel(field($_POST,'id'),field($_POST,'nonce'));
-        reply([]);
-    }
-    if ($action==='preflight') reply($salon->reserve(field($_POST,'id')));
     reply([],404);
+} catch (CheckoutBusy $e) {
+    $retry = min(60,max(1,$e->retryAfter));
+    header('Retry-After: '.$retry);
+    reply(['error'=>$e->getMessage(),'retryAfter'=>$retry],409);
 } catch (InvalidArgumentException $e) {
     reply(['error'=>$e->getMessage()],422);
 } catch (Throwable $e) {

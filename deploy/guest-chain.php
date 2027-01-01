@@ -58,6 +58,7 @@ final class Chain
             CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
             CURLOPT_POSTFIELDS => json_encode($batch, JSON_THROW_ON_ERROR),
             CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXFILESIZE => self::LIMIT,
             CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$raw): int {
                 if (strlen($raw) + strlen($chunk) > self::LIMIT) return 0;
@@ -67,7 +68,7 @@ final class Chain
         ]);
         self::expect(curl_exec($ch) === true && curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200);
         $rows = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-        self::expect(is_array($rows) && count($rows) === count($batch));
+        self::expect(is_array($rows) && array_is_list($rows) && count($rows) === count($batch));
         $results = [];
         foreach ($rows as $row) {
             $id = $row['id'] ?? null;
@@ -111,7 +112,8 @@ final class Chain
     {
         $height = hexdec(self::quantity($header['number'] ?? null));
         $age = time() - hexdec(self::quantity($header['timestamp'] ?? null));
-        self::expect($height > 0 && $age >= -60 && $age <= $maxAge);
+        self::expect($height > 0 && $age >= -60 && $age <= $maxAge &&
+            self::hex($header['hash'] ?? null, 32) !== '0x' . str_repeat('0', 64));
         return $height;
     }
 
@@ -139,22 +141,31 @@ final class Chain
 
     public function owner(string $number, string $tag = 'latest'): string
     {
-        [$word] = $this->read([self::ownerCall($number, $tag)]);
-        return self::decodeOwner($word);
+        // A lagging endpoint must not admit a former owner to checkout.
+        $calls = [self::ownerCall($number, $tag)];
+        $maxAge = match ($tag) { 'latest' => 180, 'safe', 'finalized' => 3600, default => null };
+        if ($maxAge !== null) $calls[] = ['eth_getBlockByNumber', [$tag, false]];
+        $result = $this->read($calls);
+        if ($maxAge !== null) self::height($result[1], $maxAge);
+        return self::decodeOwner($result[0]);
     }
 
     public function plainRecipient(string $address): bool
     {
         $address = self::hex($address, 20);
         if ($address === '0x' . str_repeat('0', 40)) return false;
-        [$code] = $this->read([['eth_getCode', [$address, 'latest']]]);
-        return self::hex($code) === '0x';
+        // Never send the gallery's payment reference to executable code,
+        // including a delegation being added or removed during checkout.
+        [$latest, $final] = $this->read([
+            ['eth_getCode', [$address, 'latest']], ['eth_getCode', [$address, 'finalized']],
+        ]);
+        return self::hex($latest) === '0x' && self::hex($final) === '0x';
     }
 
     /** Recovery lookup only. Always verify the entire stored order separately before activation. */
     public function reference(string $hash): ?string
     {
-        if (!preg_match('/^0x[0-9a-fA-F]{64}$/D', $hash)) {
+        if (!preg_match('/^0x[0-9a-fA-F]{64}$/D', $hash) || $hash === '0x' . str_repeat('0', 64)) {
             throw new InvalidArgumentException('Invalid transaction hash.');
         }
         $hash = strtolower($hash);
@@ -174,6 +185,25 @@ final class Chain
         return $matches[1];
     }
 
+    /** Require canonical inclusion before releasing a payment hold. */
+    private static function inclusion($canonical, array $final, string $tag, string $blockHash,
+        string $index, string $hash): void
+    {
+        self::expect(self::quantity($canonical['number'] ?? null) === $tag &&
+            self::hex($canonical['hash'] ?? null, 32) === $blockHash);
+        $txs = $canonical['transactions'] ?? null;
+        self::expect(is_array($txs) && array_is_list($txs) &&
+            self::hex($txs[hexdec($index)] ?? null, 32) === $hash);
+        // Both reads must describe the same block when it is the finalized tip.
+        $distance = hexdec($final['number']) - hexdec($tag);
+        $when = hexdec(self::quantity($canonical['timestamp'] ?? null));
+        $tip = hexdec($final['timestamp']);
+        $same = strtolower($final['hash']) === $blockHash;
+        self::expect($when > 0 && ($distance === 0 ? ($same && $when === $tip) :
+            ($distance > 0 && !$same && $when < $tip)));
+        if ($distance === 1) self::expect(self::hex($final['parentHash'] ?? null, 32) === $blockHash);
+    }
+
     /** The caller supplies an immutable, server-created order and persists one use per hash. */
     public function verify(array $order, string $hash): array
     {
@@ -187,8 +217,10 @@ final class Chain
         self::expect($legacy || (is_int($order['slot'] ?? null) && $order['slot'] >= 0 && $order['slot'] <= 5 &&
             ($order['value'] ?? null) === self::frameValue($order['slot'])));
         $expected = $legacy ? self::frameValue(2) : $order['value'];
-        self::expect(is_int($after) && $after > 0 && strlen($ref) > 2 && strlen($ref) <= 514 &&
+        self::expect(is_int($after) && $after > 0 && $hash !== '0x' . str_repeat('0', 64) &&
             is_string($order['number'] ?? null) && preg_match('/^' . self::NUMBER . '$/D', $order['number']) &&
+            is_string($order['id'] ?? null) && preg_match('/^[a-f0-9]{32}$/D', $order['id']) &&
+            $ref === '0x' . bin2hex('PhantaBear #' . $order['number'] . ' VVIP ' . $order['id']) &&
             $payer !== $recipient &&
             !in_array('0x' . str_repeat('0', 40), [$payer, $recipient], true));
 
@@ -204,21 +236,25 @@ final class Chain
             return ['status' => 'invalid'];
         }
         if ($tx['blockNumber'] === null) {
-            self::expect($receipt === null);
-            return ['status' => 'pending'];
+            self::expect($receipt === null && ($tx['blockHash'] ?? null) === null &&
+                ($tx['transactionIndex'] ?? null) === null);
+            // This particular wallet transfer was seen with matching terms.
+            // The store can extend its hold, but no payment is final yet.
+            return ['status' => 'pending', 'observed' => true];
         }
 
         $tag = self::quantity($tx['blockNumber']);
         $block = hexdec($tag);
         $blockHash = self::hex($tx['blockHash'] ?? null, 32);
-        $slot = self::quantity($tx['transactionIndex'] ?? null);
+        self::expect($blockHash !== '0x' . str_repeat('0', 64));
+        $index = self::quantity($tx['transactionIndex'] ?? null);
         if ($block <= $after) return ['status' => 'invalid', 'block' => $block];
         if ($receipt === null) return ['status' => 'confirming', 'block' => $block];
         self::expect(is_array($receipt) && self::hex($receipt['transactionHash'] ?? null, 32) === $hash &&
             self::hex($receipt['to'] ?? null, 20) === $recipient &&
             self::hex($receipt['from'] ?? null, 20) === $payer &&
             self::quantity($receipt['blockNumber'] ?? null) === $tag &&
-            self::quantity($receipt['transactionIndex'] ?? null) === $slot &&
+            self::quantity($receipt['transactionIndex'] ?? null) === $index &&
             self::hex($receipt['blockHash'] ?? null, 32) === $blockHash &&
             in_array($receipt['status'] ?? null, ['0x0', '0x1'], true));
 
@@ -228,9 +264,7 @@ final class Chain
         [$canonical, $owner] = $this->read([
             ['eth_getBlockByNumber', [$tag, false]], self::ownerCall($order['number'], $tag),
         ]);
-        self::expect(self::quantity($canonical['number'] ?? null) === $tag &&
-            self::hex($canonical['hash'] ?? null, 32) === $blockHash &&
-            self::hex($canonical['transactions'][hexdec($slot)] ?? null, 32) === $hash);
+        self::inclusion($canonical, $final, $tag, $blockHash, $index, $hash);
         $status = $receipt['status'] === '0x0' ? 'failed' :
             (self::decodeOwner($owner) === $payer ? 'verified' : 'invalid');
         return ['status' => $status, 'block' => $block];

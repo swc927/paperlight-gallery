@@ -4,12 +4,19 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import {scriptHash} from '../pages-edition.mjs';
 
-const html=await readFile(new URL('../dist/pages/index.html',import.meta.url));
-assert.ok(html.includes('gApply'),'Rebuild the Pages edition with --pages to include the VVIP room.');
 const origin='https://phantabear.com';
 const number='258',id='b'.repeat(32),nonce='c'.repeat(32),hash='0x'+'de'.repeat(32);
 const payer='0x'+'ab'.repeat(20),recipient='0x'+'2'.repeat(40);
+// The real build has no test override. Change only the expected pin and its
+// script hash inside the network-isolated browser's synthetic document.
+const source=await readFile(new URL('../dist/pages/index.html',import.meta.url),'utf8');
+const pin='5bd43d82c9c77b149b06c49d1f2bc405f9b380b8ebee1f689aa35823e0f206ad';
+const synthetic=createHash('sha256').update('phantabear.com/vvip/mainnet/recipient-v1:'+recipient).digest('hex');
+const bundle=[...source.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(m=>m[1].includes(pin))?.[1];
+assert.ok(bundle&&source.includes(scriptHash(bundle)),'Build the protected Pages edition first.');
+const html=source.replace(pin,synthetic).replace(scriptHash(bundle),scriptHash(bundle.replace(pin,synthetic)));
 const contract='0x67d9417c9c3c250f61a83c7e8658dac487b56b09';
 const original='https://raw2.seadn.io/ethereum/'+contract+'/'+id+'.png';
 const word=n=>n.toString(16).padStart(64,'0');
@@ -23,7 +30,8 @@ function frames(now){
   return fees.map((_,slot)=>({slot,value:wei(slot),ahead:0,queued:0,nextStart:now,days:0}));
 }
 const starts=Date.UTC(2028,0,31,8,5)/1000,expires=Date.UTC(2028,1,29,8,5)/1000;
-async function testCheckout(browser,automatic,discover=false,photo=false,queued=false){
+async function testCheckout(browser,automatic,discover=false,photo=false,queued=false,guards=false){
+  let guard=guards?'recipient':'',replyLost;
   const touch=automatic||discover||photo;
   const slot=queued?5:automatic?0:discover?(photo?4:1):photo?3:2;
   let service=queued?'old':'ready',attempt=0;
@@ -90,7 +98,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
       if(action==='feed'){
         // No new orders during an old or disabled deployment.
         if(service==='old')return reply({enabled:true,now:starts,entries:[]});
-        return reply({enabled:service==='ready',now:starts,entries:entry?[entry]:[],slots});
+        return reply({enabled:service!=='off',checkoutBusy:service==='busy',now:starts,entries:entry?[entry]:[],slots});
       }
       if(action==='image'){
         assert.equal(url.searchParams.get('id'),entry?.id);
@@ -100,7 +108,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
       if(action==='check'){
         assert.equal(req.method(),'GET');
         assert.equal(url.searchParams.get('number'),number);
-        return reply({enabled:true,number,original,recipient,automatic,sha256,size});
+        return reply({enabled:true,number,original,recipient:guard==='recipient'?'0x'+'3'.repeat(40):recipient,automatic,sha256,size});
       }
       assert.equal(req.method(),'POST');
       assert.equal(req.headers()['x-gallery'],'VVIP');
@@ -121,20 +129,29 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
         return reply(order);
       }
       if(action==='preflight'){
-        assert.deepEqual(fields,{id});
+        assert.deepEqual(fields,{id,protocol:'3'});
+        if(guard==='busy')return route.fulfill({status:409,json:{retryAfter:93}});
+        if(guard==='stale')return reply({...order,nonce,until:starts});
+        if(guard==='legacy')return reply({...order,nonce});
         if(queued){
           // Swapping to the opposite wall at the same price must also fail.
-          if(!attempt++)return reply({...order,nonce,slot:1});
-          return reply({...order,nonce,ahead:2,queued:1,nextStart:expires,days:29});
+          if(!attempt++)return reply({...order,nonce,until:starts+300,slot:1});
+          return reply({...order,nonce,until:starts+300,ahead:2,queued:1,nextStart:expires,days:29});
         }
-        return reply({...order,nonce});
+        return reply({...order,nonce,until:starts+300});
+      }
+      if(action==='hold'){
+        assert.deepEqual(fields,{id,nonce});
+        return reply({now:starts+60,until:starts+360});
       }
       if(action==='cancel'){
         assert.deepEqual(fields,{id,nonce});
         return reply({ok:true});
       }
       assert.equal(action,'verify');
-      assert.deepEqual(fields,{id,hash});
+      assert.deepEqual(fields,queued&&checks===2?{id,hash}:{id,hash,nonce});
+      if(guard==='outage')return route.fulfill({status:503,json:{error:'Verification unavailable'}});
+      if(guard==='invalid')return reply({status:'invalid'});
       if(++checks===1)return reply({status:'confirming'});
       if(queued)return reply({status:'scheduled',number,starts:expires,expires:Date.UTC(2028,2,29,8,5)/1000,
         slot,ahead:checks===2?2:1,days:checks===2?29:14,now:starts});
@@ -167,6 +184,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
     }
     if(method==='eth_sendTransaction'){
       prompts.push(params);
+      if(guards)return new Promise(resolve=>{replyLost=()=>resolve(null)});
       return prompts.length===1?{code:4001}:hash;
     }
     errors.push('Unexpected wallet request '+method);
@@ -211,8 +229,13 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
       assert.ok(await page.locator('#gContinue').isDisabled());
       assert.equal(calls.length,0);
       await page.locator('#gClose').click();
-      service='ready';
+      service='busy';
       await page.locator('#gApply').click();
+      await page.locator('#booking [data-frame="5"]').click();
+      assert.match(await page.locator('.bookingDetail').innerText(),/Another payment is in progress/);
+      assert.equal(calls.length,0);
+      service='ready';
+      await button('Check availability again').click();
     }
     await page.locator('#booking').waitFor();
     assert.equal(await page.locator('#booking [data-frame]').count(),6);
@@ -243,6 +266,13 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
       await button('#'+number).click();
     }else{
       await input.fill(number);
+      await button('Check bear').click();
+    }
+    if(guards){
+      await page.getByText(/payment address could not be verified/).waitFor();
+      assert.deepEqual(calls,[]);
+      assert.deepEqual(requests.splice(0),['check']);
+      guard='';
       await button('Check bear').click();
     }
     const consent=page.locator('#gCard input[type=checkbox]');
@@ -354,6 +384,81 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
     // selections have already established the owner's account.
     assert.equal(calls.filter(c=>c.method==='eth_requestAccounts').length,photo&&!discover?2:1);
     const transfer=[{from:payer,to:recipient,chainId,value,data}];
+    if(guards){
+      const other=await context.newPage();
+      await other.route(origin+'/test',route=>route.fulfill({contentType:'text/html',body:'<p>Second tab</p>'}));
+      await other.goto(origin+'/test');
+      await other.evaluate(()=>new Promise(resolve=>{
+        navigator.locks.request('paperlight-vvip-receipt',()=>new Promise(release=>{
+          window.release=release;resolve();
+        }));
+      }));
+      await pay();
+      await page.getByText(/other tab/).waitFor();
+      assert.deepEqual(requests,[...initial,'prepare']);
+      await other.evaluate(()=>window.release());
+      guard='busy';await pay();
+      await page.getByText(/Checkout is busy.*2 min/).waitFor();
+      for(guard of ['stale','legacy']){
+        await Promise.all([page.waitForResponse(origin+'/guest.php?action=cancel'),pay()]);
+        await page.getByText(/window could not be verified/).waitFor();
+      }
+      guard='';
+      await page.evaluate(()=>{
+        const original=Storage.prototype.setItem;
+        Storage.prototype.setItem=function(k,v){
+          if(k==='paperlight-vvip-receipt')throw Error('No persistent storage');
+          return original.call(this,k,v);
+        };
+        window.restore=()=>{Storage.prototype.setItem=original};
+      });
+      await pay();
+      await page.getByText(/Enable storage/).waitFor();
+      await page.evaluate(()=>window.restore());
+      assert.deepEqual(prompts,[]);
+      assert.equal(await saved(),null);
+      const cancels=requests.filter(x=>x==='cancel').length;
+      assert.equal(cancels,3);
+      // Compress the one-minute hold interval for this wallet mock only.
+      await page.evaluate(()=>{
+        const later=window.setTimeout;
+        window.setTimeout=(f,t,...args)=>later(f,t===60000?250:t,...args);
+      });
+      await page.locator('#gCard form').evaluate(f=>{f.requestSubmit();f.requestSubmit()});
+      await page.waitForFunction(()=>localStorage.getItem('paperlight-vvip-receipt'));
+      const marker=await saved();
+      assert.deepEqual(marker,{id,nonce,until:marker.until});
+      assert.ok(marker.until>Date.now());
+      assert.equal(await other.evaluate(()=>navigator.locks.request('paperlight-vvip-receipt',{ifAvailable:true},l=>!!l)),false);
+      await page.locator('#gClose').click();
+      assert.ok(await page.locator('#gCard').isVisible());
+      await page.waitForTimeout(470);
+      assert.ok(requests.includes('hold'));
+      assert.deepEqual(prompts,[transfer]);
+      replyLost();
+      await page.locator('#gReset').waitFor();
+      assert.equal(requests.filter(x=>x==='cancel').length,cancels);
+      assert.deepEqual(await saved(),marker);
+      await page.reload({timeout:60000});
+      await open();
+      await page.locator('#gNoTransfer').check();
+      await page.locator('#gReset').click();
+      await page.getByText(/wait until the payment window closes/).waitFor();
+      assert.deepEqual(await saved(),marker);
+      await page.locator('#gCard input[placeholder]').fill(hash);
+      guard='outage';await button('Check payment').click();
+      await page.getByText('Verification unavailable').waitFor();
+      guard='invalid';await button('Check payment').click();
+      await page.getByText(/No matching payment/).waitFor();
+      assert.deepEqual(await saved(),marker);
+      guard='';await button('Check payment').click();
+      await page.getByRole('heading',{name:'Now on display'}).waitFor();
+      assert.deepEqual(prompts,[transfer]);
+      assert.equal(await saved(),null);
+      assert.deepEqual(errors,[]);
+      console.log('PASS recipient pin, second tab, busy server, missing or expired lease, storage failure, double click, heartbeat, unknown wallet result, reload, outage and manual recovery.');
+      return;
+    }
     if(queued){
       await pay();
       await page.locator('.gNote').filter({hasText:'payment details do not match'}).waitFor();
@@ -372,7 +477,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
     await pay();
     await page.getByText(/Waiting for Ethereum finality/).waitFor();
     assert.deepEqual(prompts,[transfer,transfer]);
-    assert.deepEqual(await saved(),{id,hash});
+    assert.deepEqual(await saved(),{id,hash,nonce});
     const walletCount=calls.length;
 
     await page.reload({timeout:60000});
@@ -422,6 +527,7 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
 
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||undefined});
 try{
+  await testCheckout(browser,true,false,false,false,true);
   await testCheckout(browser,true,false,false,true);
   await testCheckout(browser,false);
   await testCheckout(browser,true);

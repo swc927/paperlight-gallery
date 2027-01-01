@@ -17,19 +17,22 @@ function fixture(): array
     $recipient = '0x' . str_repeat('cd', 20);
     $hash = '0x' . str_repeat('19', 32);
     $blockHash = '0x' . str_repeat('42', 32);
-    $data = '0x' . bin2hex('PhantaBear #258 VVIP ' . str_repeat('ab', 16));
+    $id = str_repeat('ab', 16);
+    $data = '0x' . bin2hex('PhantaBear #258 VVIP ' . $id);
+    $when = '0x' . dechex(time() - 800);
     $common = ['from' => $payer, 'to' => $recipient, 'blockNumber' => '0x64',
         'blockHash' => $blockHash, 'transactionIndex' => '0x1'];
     return [
-        'order' => compact('payer', 'recipient', 'data') + ['number' => '258', 'afterBlock' => 99],
+        'order' => compact('id', 'payer', 'recipient', 'data') + ['number' => '258', 'afterBlock' => 99],
         'hash' => $hash,
         'tx' => $common + ['hash' => $hash, 'input' => $data, 'value' => '0x' . dechex(10 ** 16), 'chainId' => '0x1'],
         'receipt' => $common + ['transactionHash' => $hash, 'status' => '0x1'],
-        'finalized' => ['number' => '0x64', 'timestamp' => '0x' . dechex(time() - 800)],
-        'latest' => ['number' => '0xa9', 'timestamp' => '0x' . dechex(time() - 8)],
-        '0x64' => ['hash' => $blockHash, 'number' => '0x64', 'transactions' => [null, $hash]],
+        'finalized' => ['hash' => $blockHash, 'number' => '0x64', 'timestamp' => $when],
+        'latest' => ['hash' => '0x'.str_repeat('23',32), 'number' => '0xa9', 'timestamp' => '0x' . dechex(time() - 8)],
+        '0x64' => ['hash' => $blockHash, 'number' => '0x64', 'timestamp' => $when,
+            'transactions' => ['0x' . str_repeat('33', 32), $hash]],
         'word' => '0x' . str_repeat('0', 24) . strtoupper(substr($payer, 2)),
-        'code' => '0x', 'chain' => '0x1',
+        'code' => '0x', 'finalCode' => '0x', 'chain' => '0x1',
     ];
 }
 
@@ -42,8 +45,10 @@ function testChain(array $f): Chain
             switch ($method) {
                 case 'eth_chainId': $reply = $f['chain']; break;
                 case 'eth_getCode':
-                    expectGuestChain($params === [$f['order']['recipient'], 'latest'], 'code address');
-                    $reply = $f['code'];
+                    expectGuestChain($params[0] === $f['order']['recipient'], 'code address');
+                    $reply = match ($params[1]) {
+                        'latest' => $f['code'], 'finalized' => $f['finalCode'],
+                    };
                     break;
                 case 'eth_getBlockByNumber':
                     expectGuestChain($params[1] === false && isset($f[$params[0]]), 'block tag');
@@ -70,13 +75,14 @@ function testChain(array $f): Chain
 }
 
 $checks = 0;
-function outcome(string $label, array $changes, string $expected, ?int $height = null): void
+function outcome(string $label, array $changes, string $expected, ?int $height = null, bool $observed = false): void
 {
     global $checks;
     $f = array_replace_recursive(fixture(), $changes);
     try {
         $result = testChain($f)->verify($f['order'], $f['hash']);
         expectGuestChain($result['status'] === $expected && ($result['block'] ?? null) === $height, $label);
+        expectGuestChain(($result['observed'] ?? false) === $observed, "$label observed transfer");
     } catch (RuntimeException $error) {
         expectGuestChain($expected === 'unavailable' && !$error->getPrevious(), $label);
     }
@@ -104,7 +110,14 @@ outcome('malformed slot', ['order'=>['slot'=>'2','value'=>Chain::frameValue(2)]]
 outcome('matching finalized payment', [], 'verified', 100);
 outcome('unseen', ['tx' => null, 'receipt' => null], 'pending');
 outcome('mempool', ['tx' => ['blockNumber' => null, 'blockHash' => null, 'transactionIndex' => null],
-    'receipt' => null], 'pending');
+    'receipt' => null], 'pending', null, true);
+outcome('mempool yet included', ['tx'=>['blockNumber'=>null], 'receipt'=>null], 'unavailable');
+outcome('mempool with receipt', ['tx'=>['blockNumber'=>null, 'blockHash'=>null,'transactionIndex'=>null]], 'unavailable');
+foreach (['from' => '0x' . str_repeat('11', 20), 'to' => '0x' . str_repeat('22', 20),
+    'value' => '0x1', 'input' => '0x1234', 'chainId' => '0x5'] as $field => $bad) {
+    outcome("mempool mismatch $field", ['tx' => ['blockNumber' => null, $field => $bad],
+        'receipt' => null], 'invalid');
+}
 outcome('indexing', ['receipt' => null], 'confirming', 100);
 outcome('not yet final', ['finalized' => ['number' => '0x63']], 'confirming', 100);
 outcome('reverted', ['receipt' => ['status' => '0x0']], 'failed', 100);
@@ -119,7 +132,11 @@ outcome('overpayment', ['tx' => ['value' => '0x' . dechex(10 ** 16 + 1)]], 'inva
 outcome('contract creation', ['tx' => ['to' => null]], 'invalid');
 outcome('wrong RPC chain', ['chain' => '0xa'], 'unavailable');
 outcome('stale finality', ['finalized' => ['timestamp' => '0x1']], 'unavailable');
+outcome('zero hash', ['hash'=>'0x'.str_repeat('0',64)], 'unavailable');
 outcome('unbound order', ['order' => ['data' => '0x']], 'unavailable');
+outcome('wrong reference id', ['order' => ['id'=>str_repeat('c',32)]], 'unavailable');
+outcome('wrong reference number', ['order' => ['number'=>'259']], 'unavailable');
+outcome('missing reference id', ['order' => ['id'=>null]], 'unavailable');
 outcome('self transfer', ['order' => ['recipient' => fixture()['order']['payer']]], 'unavailable');
 outcome('bad order number', ['order' => ['number' => '1.0']], 'unavailable');
 outcome('bad hash', ['hash' => '0xabc'], 'unavailable');
@@ -127,6 +144,18 @@ outcome('malformed value', ['tx' => ['value' => 10 ** 16]], 'unavailable');
 outcome('null tx despite receipt', ['tx' => null], 'unavailable');
 outcome('malformed owner', ['word' => '0x' . str_repeat('0', 64)], 'unavailable');
 $badHash = '0x' . str_repeat('99', 32);
+$later = ['hash'=>$badHash,'number'=>'0x65','parentHash'=>fixture()['0x64']['hash'],
+    'timestamp'=>'0x'.dechex(time()-700)];
+outcome('finality one block later', ['finalized'=>$later], 'verified', 100);
+outcome('later settlement', ['finalized'=>['number'=>'0x70']+$later], 'verified', 100);
+outcome('different finalized fork', ['finalized'=>['hash'=>$badHash]], 'unavailable');
+outcome('different finalized timestamp', ['finalized'=>['timestamp'=>$later['timestamp']]], 'unavailable');
+outcome('reverted but fork unresolved', ['receipt'=>['status'=>'0x0'],
+    'finalized'=>['parentHash'=>$badHash]+$later], 'unavailable');
+outcome('final header before payment', ['finalized'=>['timestamp'=>'0x'.dechex(time()-1000)]+$later], 'unavailable');
+outcome('same hash reported at two heights', ['finalized'=>['hash'=>fixture()['0x64']['hash']]+$later], 'unavailable');
+outcome('missing canonical timestamp', ['0x64'=>['timestamp'=>null]], 'unavailable');
+outcome('malformed transaction list', ['0x64'=>['transactions'=>['extra'=>$badHash]]], 'unavailable');
 outcome('wrong tx', ['tx' => ['hash' => $badHash]], 'unavailable');
 outcome('orphaned block', ['0x64' => ['hash' => $badHash]], 'unavailable');
 outcome('wrong slot', ['0x64' => ['transactions' => [null, $badHash]]], 'unavailable');
@@ -138,8 +167,20 @@ $f = fixture();
 $c = testChain(['ownerTag' => 'latest'] + $f);
 expectGuestChain($c->head() === 169, 'latest block');
 expectGuestChain($c->owner('258') === $f['order']['payer'], 'owner normalized');
+expectGuestChain(testChain(['ownerTag'=>'finalized']+$f)->owner('258','finalized') === $f['order']['payer'],
+    'owner at a fresh finalized head');
+foreach (['latest','finalized'] as $tag) {
+    $stale = array_replace_recursive($f, ['ownerTag'=>$tag, $tag=>['timestamp'=>'0x1']]);
+    try {
+        testChain($stale)->owner('258',$tag);
+        throw new LogicException('Stale ownership must hold checkout');
+    } catch (RuntimeException $expected) {
+        expectGuestChain(!$expected->getPrevious(), 'header age checked for ownership');
+    }
+}
 expectGuestChain($c->plainRecipient($f['order']['recipient']), 'plain recipient');
 expectGuestChain(!testChain(['code' => '0xef0100'] + $f)->plainRecipient($f['order']['recipient']), 'delegated account');
+expectGuestChain(!testChain(['finalCode'=>'0xef0100']+$f)->plainRecipient($f['order']['recipient']), 'delegation removal not final');
 expectGuestChain(!$c->plainRecipient('0x' . str_repeat('0', 40)), 'zero recipient');
 $id = str_repeat('ab', 16);
 expectGuestChain($c->reference($f['hash']) === $id, 'restore mined order reference');

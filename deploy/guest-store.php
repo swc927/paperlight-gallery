@@ -17,7 +17,18 @@ function monthEnd(int $start): int {
         min((int)$utc->format('j'), (int)$next->format('t')))->getTimestamp();
 }
 
+final class CheckoutBusy extends InvalidArgumentException {
+    public function __construct(public int $retryAfter) {
+        parent::__construct('Another checkout is in progress. Please wait and check availability again. If you sent ETH, use Check payment.');
+    }
+}
+
 final class Salon {
+    private const PROMPT_SECONDS = 300;
+    private const MAX_PROMPT_SECONDS = 900;
+    private const UNSEEN_SECONDS = 900;
+    private const OBSERVED_SECONDS = 3600;
+    private const RETRY_SECONDS = 604800;
     private PDO $db;
     private object $chain;
     private string $recipient;
@@ -48,6 +59,11 @@ final class Salon {
             CREATE TABLE IF NOT EXISTS originals (id TEXT PRIMARY KEY, digest TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS submissions (hash TEXT, id TEXT, since INTEGER, retry INTEGER, PRIMARY KEY(hash,id));
             CREATE TABLE IF NOT EXISTS prompts (id TEXT PRIMARY KEY, nonce TEXT, until INTEGER);
+            CREATE TABLE IF NOT EXISTS prompt_starts (id TEXT PRIMARY KEY, nonce TEXT NOT NULL, opened INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS payment_holds (
+                id TEXT NOT NULL, hash TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(id,hash)
+            );
+            CREATE INDEX IF NOT EXISTS submission_orders ON submissions(id);
             CREATE TABLE IF NOT EXISTS limits (name TEXT PRIMARY KEY, until INTEGER, hits INTEGER)");
         // The prior player had no fixed positions. Preserve its paid dates and
         // assign each existing display a distinct free frame without rewriting
@@ -129,7 +145,8 @@ final class Salon {
     }
 
     public function feed(): array {
-        return $this->schedule(($this->clock)());
+        $now = ($this->clock)();
+        return $this->schedule($now) + ['checkoutBusy'=>$this->busyUntil()>$now];
     }
 
     public function image(string $id): string {
@@ -150,6 +167,8 @@ final class Salon {
         $owner = $this->chain->owner($number);
         if ($payer !== null && $payer !== $owner)
             throw new InvalidArgumentException('Connect the Ethereum account that owns this bear.');
+        if ($payer !== null && $owner !== $this->chain->owner($number,'finalized'))
+            throw new InvalidArgumentException('Your NFT transfer is still settling. Wait for finality before paying.');
         if ($payer !== null && $owner === strtolower($this->recipient))
             throw new InvalidArgumentException('Choose a guest bear. The gallery cannot pay itself.');
         if (!$this->chain->plainRecipient($this->recipient)) throw new RuntimeException();
@@ -220,31 +239,66 @@ final class Salon {
         return $this->terms($row);
     }
 
+    // Only active wallet requests and submitted or observed transfers count.
+    // Reading the feed, opening a quote or preparing artwork never takes a turn.
+    private function busyUntil(): int {
+        return (int)$this->query('SELECT MAX(until) FROM (
+            SELECT MAX(until) AS until FROM prompts UNION ALL SELECT MAX(until) FROM payment_holds
+        )')->fetchColumn();
+    }
+
     private function checkPending(array $row, int $now): void {
         if ($this->query('SELECT 1 FROM submissions JOIN orders USING(id)
-            WHERE number=? AND payer=? AND since>?',[$row['number'],$row['payer'],$now-3600])->fetchColumn())
+            WHERE number=? AND (since>? OR EXISTS
+                (SELECT 1 FROM payment_holds h WHERE h.id=submissions.id AND h.hash=submissions.hash))',[$row['number'],$now-self::RETRY_SECONDS])->fetchColumn())
             throw new InvalidArgumentException('A transfer is being checked. Use Check payment before trying again.');
     }
 
     public function reserve(string $id): array {
-        $terms = $this->preflight($id);
-        return $this->atomic(function () use ($id,$terms) {
+        // The cheap read saves calls while busy. Only the check inside the
+        // SQLite write transaction grants a prompt, across both hostnames.
+        $wait = $this->busyUntil() - ($this->clock)();
+        if ($wait > 0) throw new CheckoutBusy($wait);
+        $this->preflight($id);
+        return $this->atomic(function () use ($id) {
             $now = ($this->clock)();
-            $this->available($terms['number']);
-            $this->checkPending($terms,$now);
+            $wait = $this->busyUntil() - $now;
+            if ($wait > 0) throw new CheckoutBusy($wait);
+            $row = $this->load($id);
+            if ($row['hash'] || $row['recipient'] !== $this->recipient)
+                throw new InvalidArgumentException('This reservation has closed.');
+            $this->available($row['number']);
+            $this->checkPending($row,$now);
             $this->query('DELETE FROM prompts WHERE until<=?',[$now]);
-            if ($this->query('SELECT 1 FROM prompts JOIN orders USING(id) WHERE number=? AND payer=?',
-                [$terms['number'],$terms['payer']])->fetchColumn())
-                throw new InvalidArgumentException('A payment window for this bear is already open. Check MetaMask Activity.');
             $nonce = bin2hex(random_bytes(16));
-            if (!$this->query('INSERT OR IGNORE INTO prompts VALUES(?,?,?)',[$id,$nonce,$now+900])->rowCount())
-                throw new InvalidArgumentException('A payment window for this bear is already open. Check MetaMask Activity.');
-            return $this->terms($this->load($id))+['nonce'=>$nonce];
+            $terms = $this->terms($row);
+            $until = $terms['now'] + self::PROMPT_SECONDS;
+            $this->query('INSERT INTO prompts VALUES(?,?,?)',[$id,$nonce,$until]);
+            $this->query('INSERT OR REPLACE INTO prompt_starts VALUES(?,?,?)',[$id,$nonce,$terms['now']]);
+            return $terms + ['nonce'=>$nonce,'until'=>$until];
+        });
+    }
+
+    public function hold(string $id, string $nonce): array {
+        return $this->atomic(function () use ($id,$nonce) {
+            $now = ($this->clock)();
+            $opened = $this->query('SELECT opened FROM prompt_starts JOIN prompts USING(id,nonce)
+                WHERE id=? AND nonce=? AND until>?',[$id,$nonce,$now])->fetchColumn();
+            if ($opened === false) throw new InvalidArgumentException('Checkout has ended. Check MetaMask Activity.');
+            $until = min($now+self::PROMPT_SECONDS,(int)$opened+self::MAX_PROMPT_SECONDS);
+            $this->query('UPDATE prompts SET until=? WHERE id=? AND nonce=?',[$until,$id,$nonce]);
+            return ['now'=>$now,'until'=>$until];
         });
     }
 
     public function cancel(string $id, string $nonce): void {
+        // Cannot release a submitted payment, even with its old prompt nonce.
         $this->query('DELETE FROM prompts WHERE id=? AND nonce=?',[$id,$nonce]);
+    }
+
+    private function watch(string $id, string $hash, int $until): void {
+        $this->query('INSERT INTO payment_holds VALUES(?,?,?)
+            ON CONFLICT(id,hash) DO UPDATE SET until=MAX(until,excluded.until)',[$id,$hash,$until]);
     }
 
     private function receipt(array $row, string $hash): array {
@@ -258,28 +312,44 @@ final class Salon {
             'slot'=>$row['slot'],'ahead'=>$ahead,'days'=>self::days($row['starts'],$now),'now'=>$now];
     }
 
-    public function verify(string $id, string $hash): array {
+    public function verify(string $id, string $hash, string $nonce = ''): array {
         $hash = strtolower($hash);
         if (!preg_match('/^0x[a-f0-9]{64}$/D',$hash)) throw new InvalidArgumentException('Enter the transaction hash from MetaMask.');
         if ($id === '') {
             $id = $this->chain->reference($hash);
             if ($id === null) return ['status'=>'pending'];
         }
-        $row = $this->load($id);
+        // Record the hash and convert exactly the issuing prompt into a
+        // payment hold before calling the network. Recovery by hash stays
+        // available without a browser token, including for older orders.
+        $row = $this->atomic(function () use ($id,$hash,$nonce) {
+            $row = $this->load($id);
+            if ($row['hash']) return $row;
+            $now = ($this->clock)();
+            $this->query('INSERT OR IGNORE INTO submissions VALUES(?,?,?,?)',[$hash,$id,$now,$now+45]);
+            if ($nonce !== '' && $this->query('DELETE FROM prompts WHERE id=? AND nonce=? AND until>?',
+                [$id,$nonce,$now])->rowCount()) {
+                $this->watch($id,$hash,$now+self::UNSEEN_SECONDS);
+            }
+            return $row;
+        });
         if ($row['hash']) return $this->receipt($row,$hash);
-        // Queue before the first RPC call. A closed browser or a transient RPC
-        // error cannot lose a submitted hash. There is no wallet interaction here.
-        $now = ($this->clock)();
-        $this->query('INSERT OR IGNORE INTO submissions VALUES(?,?,?,?)',[$hash,$id,$now,$now+45]);
         $result = $this->chain->verify($row,$hash);
-        if (in_array($result['status'],['pending','confirming'],true)) {
-            $this->query('UPDATE submissions SET retry=? WHERE hash=? AND id=?',[$now+45,$hash,$id]);
-            return ['status'=>$result['status']];
-        }
         return $this->atomic(function () use ($id,$hash,$result) {
-            $this->query('DELETE FROM submissions WHERE hash=? AND id=?',[$hash,$id]);
             $row = $this->load($id);
             if ($row['hash']) return $this->receipt($row,$hash);
+            if (in_array($result['status'],['pending','confirming'],true)) {
+                $now = ($this->clock)();
+                $live = $this->query('UPDATE submissions SET retry=? WHERE hash=? AND id=?',[$now+45,$hash,$id])->rowCount();
+                // Only matching chain data may extend the global hold. An
+                // unknown hash, queried repeatedly, cannot keep it alive.
+                if ($live && ($result['status']==='confirming' || ($result['observed']??false)===true)) {
+                    $this->watch($id,$hash,$now+self::OBSERVED_SECONDS);
+                }
+                return ['status'=>$result['status']];
+            }
+            $this->query('DELETE FROM submissions WHERE hash=? AND id=?',[$hash,$id]);
+            $this->query('DELETE FROM payment_holds WHERE hash=? AND id=?',[$hash,$id]);
             if ($result['status'] !== 'verified') return ['status'=>$result['status']];
             // Confirmation order, never an unpaid quote, allocates each turn.
             // BEGIN IMMEDIATE serializes the expiry read and both writes.
@@ -290,6 +360,7 @@ final class Salon {
             $start = max(($this->clock)(),(int)$tail);
             $this->query('UPDATE orders SET hash=?,starts=?,expires=? WHERE id=?',[$hash,$start,monthEnd($start),$id]);
             $this->query('DELETE FROM submissions WHERE id=?',[$id]);
+            $this->query('DELETE FROM payment_holds WHERE id=?',[$id]);
             $this->query('DELETE FROM prompts WHERE id=?',[$id]);
             return $this->receipt($this->load($id),$hash);
         });
@@ -299,7 +370,11 @@ final class Salon {
         $now = ($this->clock)();
         $this->atomic(function () use ($now) {
             $this->query('DELETE FROM prompts WHERE until<=?',[$now]);
-            $this->query('DELETE FROM submissions WHERE since<?',[$now-7*86400]);
+            $this->query('DELETE FROM prompt_starts WHERE id NOT IN (SELECT id FROM prompts)');
+            $this->query('DELETE FROM payment_holds WHERE until<=?',[$now]);
+            $this->query('DELETE FROM submissions WHERE since<=? AND NOT EXISTS
+                (SELECT 1 FROM payment_holds h WHERE h.id=submissions.id AND h.hash=submissions.hash)',
+                [$now-self::RETRY_SECONDS]);
             $this->query('DELETE FROM orders WHERE hash IS NULL AND created<?
                 AND id NOT IN (SELECT id FROM submissions) AND id NOT IN (SELECT id FROM prompts)',[$now-90*86400]);
             $this->query('DELETE FROM frame_ranks WHERE id NOT IN (SELECT id FROM orders)');

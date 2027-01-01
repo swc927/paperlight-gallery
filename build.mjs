@@ -2,7 +2,7 @@ import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
 import {collectorInput,packPrints} from './collector-input.mjs';
 import {build} from 'esbuild';
 import {localSoundtrack} from './local-soundtrack.mjs';
-import {expected,pagesCollection,pagesTemplate} from './pages-edition.mjs';
+import {expected,pagesCollection,pagesTemplate,protectPlayer} from './pages-edition.mjs';
 const text = path=>read(path,'utf8');
 const url = (path,type)=>'data:'+type+';base64,'+read(path).toString('base64');
 const arg=process.argv.indexOf('--collection');
@@ -25,7 +25,7 @@ const piano=['Morning Light','A Table by the Window','Blue Hour'].map(title=>({
 }));
 const cues=JSON.parse(text('voice/timing.json'));
 const template=text('src/index.html');
-const doc=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/language-loader.js')+'\n;'+text('src/boot.js')+'\n;'+text('deploy/transfer-events.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
+const page=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/language-loader.js')+'\n;'+text('src/boot.js')+'\n;'+text('deploy/transfer-events.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('PRINT_VOICE',()=>url('voice/print.wav','audio/wav'))
 .replace('PIANO_DATA',()=>JSON.stringify(piano))
@@ -33,6 +33,7 @@ const doc=(pages?pagesTemplate(template).replace('/*BOOT*/',()=>text('src/langua
 .replace('PRIVATE_PRINTS',()=>packPrints(prints))
 .replace('/*BUNDLE*/',()=>result.outputFiles[0].text.replaceAll('</script','<\\/script'))
 .replace('<!--LICENSES-->',()=>'<!-- '+licenses.replaceAll('--','—')+' -->');
+const doc=pages?protectPlayer(page):page;
 if(pages){
   mkdirSync('dist/pages',{recursive:true});
   write('dist/pages/.nojekyll','');

@@ -33,11 +33,14 @@ function rejects(string $label, callable $fn, string $class = InvalidArgumentExc
 final class FakeChain {
     public string $owner;
     public bool $plain = true;
+    public ?string $finalOwner = null;
     public array $payments = [];
     public int $calls = 0;
 
     public function head(): int { return 500; }
-    public function owner(string $number): string { return $this->owner; }
+    public function owner(string $number, string $tag='latest'): string {
+        return $tag==='finalized' ? ($this->finalOwner ?? $this->owner) : $this->owner;
+    }
     public function plainRecipient(string $address): bool { return $this->plain; }
     public function reference(string $hash): ?string { return $this->payments[$hash]['id'] ?? null; }
 
@@ -85,6 +88,9 @@ try {
     $jpeg = "fixture\0jpeg";
     rejects('Invalid token', fn() => $a->prepare('0258', $owner, $jpeg, 2));
     rejects('Wrong owner', fn() => $a->prepare('258', $buyer, $jpeg, 2));
+    $chain->finalOwner = $buyer;
+    rejects('Unsettled ownership',fn()=> $a->prepare('258',$owner,$jpeg,2));
+    $chain->finalOwner = null;
     $chain->owner = $recipient;
     rejects('Self payment', fn() => $a->prepare('258', $recipient, $jpeg, 2));
     $chain->owner = $owner;
@@ -181,29 +187,44 @@ try {
     $wrong = $b->prepare('102', $buyer, $jpeg, 2);
     $key = $right['id'];
     $prompt = $a->reserve($key);
-    check($prompt === $right + ['nonce'=>$prompt['nonce']] && preg_match('/^[a-f0-9]{32}$/D', $prompt['nonce']),
-        'Payment prompt adds only a cancellation nonce');
+    check($prompt === $right + ['nonce'=>$prompt['nonce'],'until'=>$now+300] &&
+        preg_match('/^[a-f0-9]{32}$/D', $prompt['nonce']), 'Bound, time-limited payment prompt');
+    check($b->feed()['checkoutBusy'] && !str_contains(json_encode($b->feed()),$prompt['nonce']), 'Only anonymous busy state');
     rejects('Two tabs cannot prompt for one order', fn() => $b->reserve($key));
-    $other = $b->reserve($wrong['id']);
-    $b->cancel($key, $other['nonce']);
+    rejects('Other bear in same frame must wait',fn()=> $b->reserve($wrong['id']),\PaperlightGuest\CheckoutBusy::class);
+    $chain->owner = $owner;
+    $separate = $b->prepare('103',$owner,$jpeg,5);
+    rejects('Another account on any frame waits',fn()=> $b->reserve($separate['id']),\PaperlightGuest\CheckoutBusy::class);
+    $chain->owner = $buyer;
+    $b->cancel($wrong['id'],$prompt['nonce']);
     rejects('Another order cannot cancel a prompt', fn() => $b->reserve($key));
-    $b->cancel($wrong['id'], $other['nonce']);
-    $a->cancel($key, $prompt['nonce']);
+    $a->cancel($key,$prompt['nonce']);
+    check(!$b->feed()['checkoutBusy'], 'Definite rejection frees the checkout');
     $replacement = $b->reserve($key);
     check($replacement['nonce'] !== $prompt['nonce'], 'Cancellation rotates the nonce');
-    $a->cancel($key, $prompt['nonce']);
-    $now += 899;
+    $a->cancel($key,$prompt['nonce']);
+    rejects('Old token cannot renew another prompt',fn()=> $a->hold($key,$prompt['nonce']));
+    foreach ([240,480,720] as $elapsed) {
+        $now += 240;
+        $held = $b->hold($key,$replacement['nonce']);
+        check($held['until']===$now+min(300,900-$elapsed),'Bounded renewal while wallet is open');
+    }
+    $now += 179;
     rejects('A stale cancellation cannot release a new prompt', fn() => $a->reserve($key));
     ++$now;
+    rejects('An expired prompt cannot be revived',fn()=> $a->hold($key,$replacement['nonce']));
     $renewed = $a->reserve($key);
-    check($renewed['nonce'] !== $replacement['nonce'], 'Abandoned prompt expires after 15 minutes');
-    echo "PASS two-tab prompt lock, cancellation, nonce isolation and timeout\n";
+    check($renewed['nonce'] !== $replacement['nonce'], 'An abandoned prompt eventually expires');
+    echo "PASS one global checkout, cancellation, nonce isolation, bounded heartbeat and timeout\n";
 
     // A stale tab sends the same hash to the wrong order before the RPC can see it.
     $hash = '0x' . hash('sha256', 'unindexed payment');
     check($b->verify($wrong['id'], $hash)['status'] === 'pending', 'Unseen hash on wrong order');
-    check($a->verify($key, $hash)['status'] === 'pending', 'Unseen hash on correct order');
+    check($a->verify($key,$hash,$renewed['nonce'])['status'] === 'pending', 'Unseen hash on correct order');
     $a->cancel($key, $renewed['nonce']);
+    $now += 301;
+    rejects('Different buyer blocked during receipt indexing',fn()=> $a->reserve($wrong['id']),\PaperlightGuest\CheckoutBusy::class);
+    rejects('Sent prompt cannot be extended',fn()=> $a->hold($key,$renewed['nonce']));
     rejects('Pending order stays protected after prompt closes', fn() => $b->reserve($key));
     $chain->payments[$hash] = $right + ['status'=>'verified'];
     $now += 60;
@@ -238,10 +259,12 @@ try {
     $prompt = $a->reserve($centre['id']);
     rejects('No second wallet prompt for the same bear in another frame', fn()=> $b->reserve($flank['id']));
     $hash1 = $chain->payment($centre,'confirming');
-    $a->verify($centre['id'],$hash1);
+    $a->verify($centre['id'],$hash1,$prompt['nonce']);
     $a->cancel($centre['id'],$prompt['nonce']);
+    $now+=901;
+    rejects('Matching mined transfer blocks another checkout until finality',fn()=> $a->reserve($later['id']),\PaperlightGuest\CheckoutBusy::class);
     rejects('Pending payment protects the same bear in every frame', fn()=> $b->reserve($flank['id']));
-    check($b->feed()['slots'] === $slots, 'A provisional transfer cannot displace a fallback or reserve a place');
+    check(array_sum(array_column($b->feed()['slots'],'ahead'))===0, 'A provisional transfer cannot displace a fallback or reserve a place');
     $chain->payments[$hash1]['status'] = 'verified';
     $active = $a->verify('',$hash1);
     rejects('A stale alternative frame cannot double-charge', fn()=> $b->reserve($flank['id']));
