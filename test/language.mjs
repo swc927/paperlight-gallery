@@ -14,6 +14,21 @@ try{
     const at=s=>p.locator(s).first();
     const tap=s=>at(s).tap();
     const open=panel=>tap('#skyBar [data-sky='+panel+']');
+    async function checkMenu(lang){
+      const tw=lang==='zh-Hant';
+      assert.match(await at('.skyPanel [data-sky=treasure]').textContent(),tw?/金熊尋寶/:/金熊寻宝/);
+      assert.equal(await at('.skyPanel [data-sky=action]').textContent(),tw?'小熊動作':'小熊动作');
+      const selected=await p.locator('#climate [aria-pressed=true]').evaluateAll(buttons=>buttons.map(b=>{
+        const css=getComputedStyle(b);
+        return [css.transitionProperty,css.color,css.backgroundColor];
+      }));
+      assert.equal(selected.length,2);
+      for(const [transition,ink,fill] of selected){
+        assert.doesNotMatch(transition,/all|background/,'Colour and fill must switch together on first paint');
+        assert.equal(ink,'rgb(66, 34, 57)');
+        assert.equal(fill,'rgb(255, 218, 160)');
+      }
+    }
     const check=async s=>{
       const overflow=await at(s).evaluate(e=>e.scrollWidth>e.clientWidth+2||e.getBoundingClientRect().right>innerWidth+1);
       assert(!overflow,s+' overflow');
@@ -31,6 +46,7 @@ try{
     await check('#skyBar');
     await capture('toolbar');
     await open('menu');
+    await checkMenu(expected);
     await check('#languageMenu');
     await check('.skyPanel');
     assert.equal(await at('#languageMenu [aria-pressed=true]').getAttribute('lang'),expected);
@@ -40,6 +56,7 @@ try{
     assert.equal(await at('#skyBar span').textContent(),'Menu');
     const other=expected==='zh-Hans'?'zh-Hant':'zh-Hans';
     await tap('#languageMenu [lang='+other+']');
+    await checkMenu(other);
     assert.equal(await at('.skyPanel h2').textContent(),other==='zh-Hans'?'畅游画廊':'暢遊畫廊');
     await tap('#overlay .x');
     await open('friends');

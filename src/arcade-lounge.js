@@ -188,10 +188,20 @@ function carpet(group,accent,index){
 
 // Collect repeated objects by primitive and finish. Irregular parts (turned
 // profiles, branches, curved cushions) share one indexed vertex-colour mesh.
-function island(group,studio,site,seats){
-  function seat(x,z,a){
-    const eye=group.localToWorld(v(x,1.38,z));
-    seats.push({eye,yaw:a+group.rotation.y+PI});
+function island(group,studio,site,seats,service){
+  function seat(x,z,a,width=.8,stool=false){
+    // Sit on the front half of a deep cushion, with shoes over its edge.
+    // Swivel the café stools out of the counter so the mug stays in view.
+    const edge=stool?0:.188;
+    const eye=group.localToWorld(v(x+edge*sin(a),1.38,z+edge*cos(a)));
+    if(site.i===6&&x)a=Math.sign(x)*1.05;
+    seats.push({eye,room:site.i,yaw:a+group.rotation.y+PI,width,
+      level:stool?.40:.57,height:stool?.31:.53,depth:stool?.47:.62,
+      reserved:site.i===6&&x===0});
+  }
+  function serve(x,z,level,drink,width,depth,height){
+    service.push({eye:group.localToWorld(v(x,level,z)),room:site.i,yaw:group.rotation.y,
+      drink,width,depth,level,height});
   }
   const {box,round,pot,rod,bead,ring,sheet,blade,wood,enamel,basic,cloth,leaf,flower,paper}=studio;
   const {i,color}=site,rnd=random(610+i*7919),pick=arr=>arr[Math.floor(rnd()*arr.length)];
@@ -346,7 +356,7 @@ function island(group,studio,site,seats){
   // Each banquette follows a circular arc. A rounded section curves around
   // the front and back, with raised contrast welts and seams on both ends.
   function settee(a,span,c,r=2.05){
-    for(const t of [a-span*.23,a+span*.23])seat(r*sin(t),r*cos(t),t);
+    for(const t of [a-span*.23,a+span*.23])seat(r*sin(t),r*cos(t),t,r*span*.295);
     const segments=Math.ceil(21*span),from=a-span/2;
     function arc(outline){
       grid(outline.length-1,segments,(k,j)=>{
@@ -377,7 +387,7 @@ function island(group,studio,site,seats){
     }
   }
   function couch(x,z,a,w,c){
-    seat(x,z,a);
+    seat(x,z,a,w*.55);
     const {p,part,shade}=place(x,z,a);
     shade(w*.72,.96);
     for(const u of [-1,1])for(const d of [-1,1]){
@@ -429,7 +439,7 @@ function island(group,studio,site,seats){
     rug.shadow(x,z,r*1.49,r*1.42);
   }
   function stool(x,z,r,c,a=Math.atan2(x,z)){
-    seat(x,z,a);
+    seat(x,z,a,r*1.23,true);
     for(let k=0;k<3;k++)foot(x+r*sin(k*turn/3)*.71,z+r*cos(k*turn/3)*.71,.34);
     disk(x,.34,z,r,.08,honey);rim(x,.366,z,r);
     oval(x,.424,z,r*1.066,.139,r*1.066,c,cloth);rim(x,.434,z,r*1.066,linen);
@@ -443,6 +453,7 @@ function island(group,studio,site,seats){
     rim(x,y+.5*h,z,r,gold);rim(x,y+.453*h,z,r*.995,ivory);
   }
   function tea(x,z,y){
+    serve(x,z,y+.12,'sitTea',.49,.46,.29);
     disk(x,y+.016,z,.398,.032,ebony);rim(x,y+.03,z,.392,gold);
     oval(x,y+.16,z-.065,.165,.134,.165,teal);
     disk(x,y+.266,z-.065,.108,.03,gold);oval(x,y+.297,z-.065,.042,.04,.042,teal);
@@ -600,6 +611,7 @@ function island(group,studio,site,seats){
       plant(2.075,-.446,.35,.922);
       shadeLamp(-1.886,-1.584,0,1.571);break;
     case 6:
+      serve(0,.69,1.03,'sitCoffee',2.16,.74,.73);
       library(0,-1.49,0,2.955,true);
       for(let j=0;j<3;j++)tea(-.845+j*.845,-1.493,1.273);
       plant(2.225,-1.139,.32,.811);
@@ -643,12 +655,14 @@ function island(group,studio,site,seats){
 }
 
 export function furnishSalons(scene){
-  const studio=workshop(),seats=[];
+  const studio=workshop(),seats=[],service=[];
   const gardens=salons.map(site=>{
     const group=new T.Group();
     group.name=site.name+' · Garden';group.position.set(site.x,0,site.z);
     scene.add(group);
-    const step=island(group,studio,site,seats);
+    const start=seats.length,step=island(group,studio,site,seats,service);
+    const places=seats.slice(start).filter(s=>!s.reserved);
+    for(const seat of places)seat.more=places.length>1;
     step?.(0);
     return {group,step,bit:1<<site.i};
   });
@@ -660,5 +674,5 @@ export function furnishSalons(scene){
       if(group.visible&&distance<19**2)step?.(t);
     }
   }
-  return {seats,step};
+  return {seats,service,step};
 }

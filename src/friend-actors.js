@@ -1,3 +1,4 @@
+import {isSeated} from './lounge-life.js';
 import {Vector3} from 'three';
 import {waterActor,splash} from './swimming.js';
 import {makeBear} from './bear-rig.js';
@@ -123,7 +124,7 @@ export function friendActors(bears,studio){
       animate(f,g,dt,elapsed,frames);
       const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
       const distance=Math.hypot(dx,dz);
-      root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming&&g.pose!=='sit';
+      root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming&&!isSeated(g.pose);
       // Project just above the tallest hat, without following the gait bob.
       anchor.set(p.x,p.y+actor.height+.29,p.z).project(camera);
       if(document.body.dataset.hideTags||!root.visible||Math.abs(anchor.x)>=1||Math.abs(anchor.y)>=1||Math.abs(anchor.z)>=1||

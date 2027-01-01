@@ -23,7 +23,9 @@
 .skyPanel button:not(.x),.skyLinks button,.editionActions button{background:#fff6e811;color:#fff3df;border-radius:14px;border:1px solid #ffedcc45;box-shadow:none;font-size:14px;padding:7px 9px;min-height:44px}
 .skyPanel button:not(.x):hover,.skyPanel button.stamped{background:#ffdfb625;border-color:#edbf80}
 .skyPanel button:is(.bayButton,.lit),.skyCamera button.lit,.skyPanel button[aria-pressed=true]{background:#ffdaa0;color:#422239}
-.skyPanel button:is(.lit,.bayButton):hover{background:#ffe6bc}
+/* Switch the foreground and its gold fill together, even on the first frame. */
+.skyPanel button[aria-pressed]{transition-property:transform}
+.skyPanel button:is(.lit,.bayButton,[aria-pressed=true]):hover{background:#ffe6bc}
 .skyPanel button.skySpot{width:100%;justify-content:space-between}
 .skySpot img{width:48px;border-radius:8px}
 .skyStamps,.skyCards{grid-template-columns:repeat(3,minmax(0,1fr))}

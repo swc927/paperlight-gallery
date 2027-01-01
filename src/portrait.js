@@ -4,7 +4,7 @@ import {clamp,names} from './world.js';
 
 // Capture the room without actors. The direction sampled on each curved
 // surface changes every frame, but the room only needs recapturing on cuts.
-export function makeStudio(scene,room,renderer){
+export function makeStudio(scene,room,renderer,startZ=-2.9){
   const shadows=makeKey(renderer);
   const cube=new T.WebGLCubeRenderTarget(256);
   const probe=new T.CubeCamera(.04,85,cube);
@@ -59,7 +59,7 @@ export function makeStudio(scene,room,renderer){
       probe.position.copy(point);probe.update(renderer,scene);
     }finally{room.setReflections(true)}
   }
-  capture(new T.Vector3(0,1.5,-2.9));
+  capture(new T.Vector3(0,1.5,startZ));
 
   function shoot(camera,actor,amount,partner){
     const subject=actor.root;

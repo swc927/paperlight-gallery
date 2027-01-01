@@ -21,6 +21,8 @@ async function visitor(link,phone){
         if(r.getRenderTarget()||document.body.dataset.level!=='salons')return;
         const actors=s.children.filter(o=>o.visible&&o.userData.collection&&!o.userData.spectator);
         if(!actors.length)return;
+        window.cups=actors.filter(o=>o.position.y>.1&&
+          (o.getObjectByName('Tea bowl')?.visible||o.getObjectByName('Coffee cup')?.visible)).map(o=>o.userData.pose);
         window.sitting=actors.some(o=>o.userData.pose==='sit'&&o.position.y>.1);
         window.effects=s.children.filter(o=>o.name.startsWith('Social · ')&&o.visible&&o.count>0).map(o=>o.name.slice(9));
       };
@@ -57,6 +59,14 @@ try{
   stage='a friend sits on a sofa and receives tea on both screens';
   await b.props();await b.hit('[data-sky=rest]');
   await Promise.all([a.page.waitForFunction(()=>window.sitting),b.page.waitForFunction(()=>window.sitting)]);
+  stage='a seated friend switches drinks on both screens';
+  for(const [command,pose] of [['sipTea','sitTea'],['sipCoffee','sitCoffee']]){
+    await b.hit('[data-sky='+command+']');
+    await Promise.all([a,b].map(v=>v.page.waitForFunction(p=>window.cups?.includes(p),pose)));
+  }
+  await b.hit('[data-sky=cupDown]');
+  await Promise.all([a,b].map(v=>v.page.waitForFunction(()=>window.sitting&&!window.cups.length)));pass();
+  stage='a seated friend receives freshly poured tea on both screens';
   await a.equip('TEAPOT');
   await a.page.locator('[data-use=tea]').waitFor();
   assert.match(await a.page.locator('#propTarget option').first().innerText(),/好友.*已入座/);
@@ -66,14 +76,14 @@ try{
   stage='a guest offers a gallery piano track and the host opts in';
   await b.equip('BOOMBOX');
   await b.hit('[data-variant="2"]');
-  const old=await a.page.locator('#salonAudio').evaluate(a=>a.src.slice(-180));
+  const old=await a.page.locator('#salonAudio').evaluate(a=>a.dataset.preset);
   await b.hit('[data-use=radio]');
   await a.page.locator('#joinRadio').waitFor();
-  assert.equal(await a.page.locator('#salonAudio').evaluate(a=>a.src.slice(-180)),old);
+  assert.equal(await a.page.locator('#salonAudio').evaluate(a=>a.dataset.preset),old);
   await a.hit('#joinRadio');
   await a.page.waitForFunction(()=>!document.querySelector('#salonAudio').paused&&document.querySelector('#salonAudio').currentTime>.1);
-  const tag=v=>v.page.locator('#salonAudio').evaluate(el=>el.src.slice(-180));
-  assert.equal(await tag(a),await tag(b));
+  const tag=v=>v.page.locator('#salonAudio').evaluate(el=>el.dataset.preset);
+  assert.equal(await tag(a),'2');assert.equal(await tag(a),await tag(b));
   assert.notEqual(await tag(a),old);pass();
   stage='magic cards are visible on the phone and disappear afterwards';
   await a.equip('PLAYING CARDS');await a.hit('[data-use=cards]');

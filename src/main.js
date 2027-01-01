@@ -1,3 +1,4 @@
+import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
 import {waterDepth,waterActor,dryActor,poolTarget,splash} from './swimming.js';
 import {poolCompany} from './pool-company.js';
 import {createRooftop} from './rooftop.js';
@@ -11,7 +12,7 @@ import * as kitLighting from './collection-kit.js';
 import * as T from 'three';
 import {makeStudio,compose,portraitControls,syncStudio,orbit} from './portrait.js';
 import {makeActor} from './actors.js';
-import {art,makeRoom} from './gallery.js';
+import {art,makeRoom,contactShadows} from './gallery.js';
 import {bearChats,bearTalk} from './bear-story.js';
 import {makeBear} from './bear-rig.js';
 import {addGuestButton,openGuest} from './guest.js';
@@ -47,6 +48,7 @@ import {printVoice} from './print-voice.js';
 import {openShow} from './show-controls.js';
 import {makeSalon} from './salon.js';
 import {furnishSalons} from './arcade-lounge.js';
+import {isSeated,freeSeat,furnitureHit} from './lounge-life.js';
 import {makeArcade} from './arcade-room.js';
 import {bindFitView} from './fit-view.js';
 import {velvetDoor,threshold,clearGuards} from './velvet-door.js';
@@ -118,25 +120,45 @@ let visitors,patrons,visit,remote,meetView,gesture=0;
 let props,life,invites,shared,deckCrowd,gate,gateRequest,propSwitch=false,companionFrame=0,companionSide=0;
 const skating=()=>props?.packet(members[player],wing)?.kind==='skate';
 const sharedSeat=()=>wing===ARCADE&&studyView?.seat;
-function rest(){
-  exit();
-  if(sharedSeat()){studyView=null;return}
-  if(wing!==ARCADE||upper)return;
+const canLounge=()=>__PAGES__&&wing===ARCADE&&bearMode&&!upper&&!ride&&guide<0&&!hunting&&
+  !walkShow&&!games.state(visit)&&!document.body.classList.contains('classic');
+const seatPose=()=>studyView?.drink||'sit';
+function usedLounge(){
+  document.dispatchEvent(new CustomEvent('gallery:engage',{detail:'lounge'}));
+}
+function serveDrink(drink){
+  if(!sharedSeat()||!studyView.relax)return;
+  studyView.drink=drink;
+  if(drink)usedLounge();
+}
+function rest(target,change=false,automatic=false){
+  const current=sharedSeat();
+  if(current&&!target&&!change){exit();studyView=null;return}
+  if(wing!==ARCADE||upper||!bearMode)return;
+  if(current&&target?.drink&&studyView.relax)return serveDrink(target.drink);
   const p=actors[player].root.position;
-  const candidates=room.seats.filter(s=>bayFor(s.eye)===bayFor(p)&&
-    !visit.others().some(r=>r.wing===wing&&r.pose==='sit'&&separation(r,s.eye)<.82)&&
-    !patrons?.guests.some(g=>g.seated&&g.rig&&separation(g.rig.root.position,s.eye)<.82));
-  const seat=candidates.sort((a,b)=>separation(p,a.eye)-separation(p,b.eye))[0];
+  const seat=freeSeat(room.seats,bayFor(p),target?.eye||p,visit.others(),wing,change?current:null);
+  exit();
   if(!seat)return notify(words('Try another salon for a free seat.','去别的展厅找个空位吧。','到別的展廳找個空位吧。'));
-  props.stop();autowalk=meetView=null;first=false;updateView();
+  if(current===seat&&studyView.relax)return;
+  props.stop();emote='';autowalk=meetView=null;first=false;updateView();
   const a=actors[player];a.speed=0;
-  // The walking anchor stays outside the upholstery. A seated player and
-  // all their friends see the same chair. Moving restores normal collisions.
+  // The shared seat is rendered on the cushion. Keep the walking anchor
+  // outside the upholstery so the next step can safely resume collisions.
   p.copy(seat.eye);p.y=0;constrain(p);
-  // Look back from the open aisle, clear of the lounge and tea counter.
-  const center=salons[bayFor(seat.eye)];
-  const angle=Math.atan2(seat.eye.x-center.x,seat.eye.z-center.z)-.80;
-  studyView={seat,yaw:angle-pi,pitch:-.085,relax:true};
+  const center=salons[seat.room];
+  const angle=seat.room===6?Math.sign(seat.eye.x-center.x)*.66:
+    Math.atan2(seat.eye.x-center.x,seat.eye.z-center.z)-.49;
+  studyView={seat,yaw:angle-pi,pitch:-.085,relax:true,drink:target?.drink||studyView?.drink};
+  if(!automatic)usedLounge();
+}
+function loungeChoices(){
+  const drink=studyView.drink;
+  const tea=tool('sipTea',words('Tea','喝茶'));
+  const coffee=tool('sipCoffee',words('Coffee','喝咖啡'));
+  const putDown=tool('cupDown',words('Put down','放下杯子'));
+  const move=studyView.seat.more?tool('nextSeat',words('Next seat','换座','換座')):'';
+  return (drink==='sitTea'?putDown:tea)+(drink==='sitCoffee'?putDown:coffee)+move;
 }
 function equipProp(id){
   if(id===members[player])return props.open();
@@ -235,7 +257,11 @@ function fillFaces(base){
   base.querySelectorAll('[data-face]').forEach(el=>{
     const i=Number(el.dataset.face);
     if(bearMode){
-      el.style.backgroundImage='url('+album.take(members[i],actors[i])+')';
+      // The club hides the classic cast strip. Avoid six synchronous GPU
+      // readbacks on arrival. Full 3D portraits still render in the album.
+      const image=__PAGES__&&base===$('cast')&&!document.body.dataset.ready?
+        printImage(members[i]):album.take(members[i],actors[i]);
+      el.style.backgroundImage='url('+image+')';
       el.style.backgroundSize='cover';el.style.backgroundPosition='center';
       return;
     }
@@ -262,6 +288,7 @@ function changeCompany(indices){
   pauseVisitors();
   const old=actors,asBears=!!indices;
   if(asBears===bearMode&&(!asBears||indices.every((id,i)=>id===members[i])))return;
+  if(!asBears)artists??=names.map((_,i)=>makeActor(i,studio));
   const next=asBears?indices.map((id,i)=>bearMode&&id===members[i]?old[i]:makeBear(bears[id],studio)):artists;
   for(const [i,a] of next.entries()){
     const prior=old[i];
@@ -289,7 +316,7 @@ const areaNow=()=>wing===ARCADE?bayFor(actors[player].root.position):wing===ROOF
 function walkState(){
   const a=actors[player],saved=photoRestore?.[player];
   const seat=sharedSeat(),p=seat?.eye||saved?.p||a.root.position;
-  return {bear:members[player],wing,gesture,view:Math.round(yaw*100)/100,welcomes:!!canWelcome(),privateSalon:!!guestSalon,salon:guestSalon?.motion??null,y:seat ? .19 : p.y,pose:seat?'sit':walkShow?'runway':emote,
+  return {bear:members[player],wing,gesture,view:Math.round(yaw*100)/100,welcomes:!!canWelcome(),privateSalon:!!guestSalon,salon:guestSalon?.motion??null,y:seat ? .23 : p.y,pose:seat?seatPose():walkShow?'runway':emote,
     ...games.packet(visit),action:guestSalon?guestSalon.action:props?.packet(members[player],wing)??null,x:p.x,z:p.z,
     yaw:seat?seat.yaw+pi:saved?.r??a.root.rotation.y,speed:mode||seat?0:a.speed};
 }
@@ -349,7 +376,7 @@ async function meetFriend(id,arrival=false){
     if(target.wing===ROOF)await enterRoof();
     else if(target.wing===ARCADE)await enterArcade(bayFor(target));
     else if(target.wing===SALON)await enterSalon();
-    else if(target.wing<0)home();
+    else if(target.wing<0)await home();
     else await travel(target.wing);
   }
   if(!visit.active||target.wing!==wing)return;
@@ -469,6 +496,7 @@ function enterGuest(exhibit=null){
     const exclude=visit?.active?visit.rows.map(r=>r.bear):members;
     props?.clear();
     guestSalon=openGuest({openPanel,exit,bears,exclude,shared,visit,me:members[player],face:printImage,music,exhibit:typeof exhibit==='string'?exhibit:null});
+    recordPlay('salon');
   }
 }
 function openPanel(type,html){
@@ -573,20 +601,23 @@ function updateBay(){
   $('location').textContent=salons[bay].name.toUpperCase();
   $('pageLabel').textContent=(bay+1)+' / '+bays;
 }
+async function buildArcade(){
+  const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
+  const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
+  treasures=miniTreasures(hall);
+  arcade={scene:hall,room:{...space,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
+    door?.step(time,dt,camera.position,actors[player].root.position);
+    lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
+    treasures.step(time,actors[player].root.position,hunting&&!upper);
+  }}};
+}
 async function enterArcade(index=0,print=-1){
   if(!fullHouse)return;
   if(!arcade){
     openPanel('building','<div class="panel"><div class="caps">'+bays+' salons · '+hangingCount+' lightboxes</div><h2>Lighting the gallery…</h2></div>');
     await frame();
     try{
-      const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
-      const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
-      treasures=miniTreasures(hall);
-      arcade={scene:hall,room:{...space,seats:lounge.seats,frames:pictures.frames,step(time,dt){
-        door?.step(time,dt,camera.position,actors[player].root.position);
-        lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
-        treasures.step(time,actors[player].root.position,hunting&&!upper);
-      }}};
+      await buildArcade();
     }catch(error){
       console.error(error);exit();notify('Could not open the lightbox hall. Please retry.');return;
     }
@@ -617,6 +648,7 @@ async function enterSalon(view='entry'){
 }
 function inspect(i,wall=false,announce=true){
   showPrint(i,openPanel,closeButton,wall);
+  if(printNumbers[i]&&mode==='printView')recordPlay('art');
   reaction.show(announce);
   if(printNumbers[i])engagement(overlay.querySelector('.labelText'),printNumbers[i]);
 }
@@ -777,6 +809,7 @@ function showArt(i,sketch=false){
   clearTimeout(toastTimer);$('toast').style.display='none';
   if(wing===ARCADE)return inspect(i,true);
   if(wing===SALON)return inspect(slotIndex(i),true);
+  recordPlay('art');
   painting={i,sketch};
   if(wing>=0){
     const message=discover(i);
@@ -805,8 +838,8 @@ function returnToArt(){
   storedPanel.querySelector('.print').focus({preventScroll:true});
   storedPanel=null;replay.resume();
 }
-function visitArtwork(i){
-  if(wing>=0)home();else exit();
+async function visitArtwork(i){
+  if(wing>=0){if(!await home())return}else exit();
   const f=i===-1?room.frames.find(f=>f.sketch&&f.i===1):room.frames.find(f=>!f.sketch&&f.i===i);
   const dest=f.point.clone().addScaledVector(f.normal,i===-1?3.43:2.24);dest.y=0;
   constrain(dest);actors[player].root.position.copy(dest);
@@ -965,8 +998,8 @@ function draw(){
   else if(pose||observer)studio.shoot(camera,pose?.preview??actors[pose?pose.id:focusId],pose?pose.zoom/100:0);
   else renderer.render(scene,camera);
 }
-function groupPhoto(){
-  if(wing>=0)home();
+async function groupPhoto(){
+  if(wing>=0&&!await home())return;
   photoRestore=actors.map(a=>({p:a.root.position.clone(),r:a.root.rotation.y}));
   openPanel('photo','<div class="actionbar">'+action('save','Save photo '+svg('camera'))+action('close','Back to gallery','secondary')+'</div>');
 }
@@ -983,10 +1016,26 @@ function updateView(){
 function changeView(){
   studyView=null;first=!first;pitch=first?0:.125;updateView();notify(first?'First person':'Third person');
 }
-function home(){
+async function buildLobby(){
+  const hall=new T.Scene();hall.background=new T.Color(0xffeebc);
+  const key=new T.DirectionalLight(0xffecd4,1.65);key.position.set(-3,6,-2);
+  hall.add(key,new T.HemisphereLight(0xfff8f0,0xddd9ea,1.85));
+  lobby={scene:hall,room:await makeRoom(hall)};
+}
+async function home(){
+  if(!lobby){
+    openPanel('building','<div class="panel"><h2>'+words('Loading paintings','正在加载画作','正在載入畫作')+'</h2></div>');
+    await frame();
+    try{await buildLobby()}
+    catch(error){
+      console.error(error);exit();
+      notify(words('Could not open the lobby. Please try again.','无法打开大厅，请重试。','無法打開大廳，請重試。'));
+      return false;
+    }
+  }
   exit();moveTo(lobby,-1);$('toast').style.display='none';yaw=0;pitch=.125;first=false;updateView();range=targetDistance=3.75;
   const root=actors[player].root;root.position.set(start.x,0,start.z);root.rotation.y=pi;
-  schedule(true);
+  schedule(true);return true;
 }
 overlay.addEventListener('click',e=>{
   if(e.target.closest('a[href]'))return;
@@ -1229,7 +1278,8 @@ function look(dt=0){
     const blend=1-Math.exp(-dt*6);
     focus.x+=((guest?(eye.x+guest.x)/2:eye.x)-focus.x)*blend;
     focus.z+=((guest?(eye.z+guest.z)/2:eye.z)-focus.z)*blend;
-    const pull=3.7+Math.max(0,.96-aspect)*2.45;
+    const distance=guest?3.7+Math.max(0,.96-aspect)*2.45:2.6+Math.max(0,.96-aspect)*1.1;
+    const pull=studyView.pull=T.MathUtils.lerp(studyView.pull??distance,distance,blend);
     camera.position.copy(focus).addScaledVector(new V(Math.sin(angle),0,Math.cos(angle)),pull);
     camera.position.y=1.85;
     camera.lookAt(focus.x,1.2+studyView.pitch,focus.z);
@@ -1355,14 +1405,14 @@ function proximity(){
     if(studyView?.seat)found={type:'leaveSeat',source:studyView};
     else for(const seat of room.seats){
       const d=separation(position,seat.eye);
-      if(d<2.72&&d<best){best=d;found={type:'seat',source:seat}}
+      if(d<2.72&&d<best){best=d;found={type:'seat',source:seat,label:canLounge()?words('Take a seat','坐下来','坐下來'):undefined}}
     }
   }
   if(__PAGES__&&wing===ARCADE&&!studyView&&Math.abs(position.x-threshold.x)<2.48&&position.z> -7.65&&
     Math.cos(yaw)<-.58&&screen(threshold,1.7).visible)found={type:'door',source:threshold};
   if(wing===SALON&&position.z>8.23&&Math.cos(yaw)<-.55)found={source:room.wall,type:'prints'};
   if(wing===0&&position.z> -2.2&&Math.abs(position.x)<2.5)found={source:lobby,type:'lobby'};
-  const cue=nearCue(position);
+  const cue=!studyView?.seat&&nearCue(position);
   if(cue)found={type:'sky',source:cue[0],label:cue[1]};
   else if(upper)found=null;
   if(nearest?.source===found?.source)return;
@@ -1381,6 +1431,7 @@ function interact(){
   if(nearest.type==='door')return throughDoor();
   if(nearest.type==='seat'){
     const seat=nearest.source;
+    if(canLounge())return rest(seat);
     studyView={seat,yaw:seat.yaw,pitch:-.085};
     autowalk=null;meetView=null;
   }else if(nearest.type==='leaveSeat')studyView=null;
@@ -1437,6 +1488,13 @@ function pick(x,y,hover=false){
     }
   }
   const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||inTribute()||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
+  if(canLounge()){
+    const furniture=furnitureHit(ray.ray,room,bay,hit?.distance);
+    if(furniture){
+      if(!hover)rest(furniture);
+      return true;
+    }
+  }
   if(hit&&(wing!==ARCADE||arcadeSight(camera.position,hit.point))){
     if(!hover)showArt(hit.object.userData.i,hit.object.userData.sketch);
     return true;
@@ -1843,8 +1901,18 @@ async function command(cmd,button){
   }
   if(cmd==='stopSkate'){drift.set(0,0,0);return props.stop()}
   if(cmd==='rest')return rest();
+  if(cmd==='nextSeat'&&sharedSeat())return rest(null,true);
+  if(cmd==='sipTea')return serveDrink('sitTea');
+  if(cmd==='sipCoffee')return serveDrink('sitCoffee');
+  if(cmd==='cupDown')return serveDrink(null);
+  if(cmd==='privacy'){
+    togglePlayerStats();
+    const holder=button.closest('[data-no-translate]');
+    if(holder){holder.outerHTML=privacyMenu();overlay.querySelector('[data-sky="privacy"]')?.focus({preventScroll:true})}
+    return;
+  }
   if(cmd==='menu'){
-    menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live,invites?.settings(),shared?.menu()));
+    menu(clubMenu(closeButton,light,quality,visit?.active,salon?.room?.show?.live,invites?.settings(),shared?.menu(),privacyMenu()));
     shared?.bind();
     return invites?.bindSettings();
   }
@@ -1895,6 +1963,7 @@ async function command(cmd,button){
   if(cmd==='point')return pointToArt();
   if(cmd==='prop'||cmd==='splash')return showAccessory();
   if(cmd==='coffee'){
+    if(canLounge())return rest({eye:actors[player].root.position,drink:'sitCoffee'});
     emote='coffee';until=elapsed+7;first=false;updateView();actors[player].root.rotation.y=yaw;return;
   }
   if(cmd.startsWith('pose')){
@@ -2014,7 +2083,21 @@ function clubTick(dt){
       if(Math.abs(aimDrag.yaw-yaw)+Math.abs(aimDrag.pitch-pitch)<.0008)aimDrag=null;
     }
   }
-  actors[player].root.userData.pose=sharedSeat()?'sit':emote;
+  if(studyView?.relax&&visit?.active&&sharedSeat()){
+    // Simultaneous taps resolve in room order. The later visitor gets a
+    // different free seat or stands if every seat in this salon is taken.
+    const me=visit.mine();
+    for(const r of visit.rows){
+      if(r.id===me?.id)break;
+      if(!r.privateSalon&&r.wing===wing&&isSeated(r.pose)&&separation(r,studyView.seat.eye)<.82){
+        const other=freeSeat(room.seats,bay,studyView.seat.eye,visit.others(),wing);
+        if(other&&!mode)rest(other,false,true);
+        else studyView=null;
+        break;
+      }
+    }
+  }
+  actors[player].root.userData.pose=sharedSeat()?seatPose():emote;
   if(wing!==ROOF&&!studioSession)for(const [i,a] of actors.entries())if(i!==player)a.root.userData.pose=a.encounter?.pose||'';
   if(catwalk)catwalk.visible=!!walkShow||!!visit?.others().some(g=>g.wing===ROOF&&g.pose==='runway');
   if(!__PAGES__||!$('skyBar'))return;
@@ -2050,6 +2133,7 @@ function clubTick(dt){
   }else if(hunting){
     prompt=tool('treasure',has('gold'+bay)||!clues[bay]?'Next gold bear →':clues[bay])+tool('stop','End');
   }
+  if(!prompt&&studyView?.relax&&sharedSeat())prompt=loungeChoices();
   if(!prompt&&skating())prompt=tool('stopSkate',stopSkate());
   if(!prompt&&wing===ROOF&&inPool)prompt=tool('splash','Splash');
   if(prompt!==promptText)$('skyHint').innerHTML=promptText=prompt;
@@ -2129,14 +2213,16 @@ function tick(stamp){
   if(fullHouse){updateSwimmers(dt);clubTick(dt)}
   if(!pose)look(dt);
   if(visit?.active)syncWalk(dt);
-  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair);
+  const playerFocus=__PAGES__&&wing===ARCADE&&!upper&&!mode&&actors[player].root.visible&&
+    !document.body.classList.contains('classic')&&(sharedSeat()?.eye||actors[player].root.position);
+  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus);
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
   if(seated){
     const saved=studyView.anchor??={p:new V(),yaw:0};
     saved.p.copy(rig.position);saved.yaw=rig.rotation.y;
-    rig.position.copy(seated.eye);rig.position.y=.19;
+    rig.position.copy(seated.eye);rig.position.y=.23;
     const guest=shared?.companion||life?.companion,base=seated.yaw+pi;
     const facing=guest?Math.atan2(guest.x-seated.eye.x,guest.z-seated.eye.z):base;
     rig.rotation.y=studyView.facing=turn(studyView.facing??base,facing,Math.min(1,dt*4));
@@ -2144,7 +2230,7 @@ function tick(stamp){
   for(const [i,a] of actors.entries()){
     const p=a.root.position;
     a.shadow.position.set(p.x,(upper||ride||studioSession?p.y:0)+.008,p.z);
-    a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&a.root.userData.pose!=='sitCoffee'&&a.root.userData.pose!=='sit';
+    a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&!isSeated(a.root.userData.pose);
     a.shadow.material.opacity=.78*(upper||ride?1:clamp(1-p.y,0,1));
     const performance=sound.acting(i),speaking=!!performance.speaking;
     if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
@@ -2173,12 +2259,9 @@ function tick(stamp){
 }
 async function init(){
   if(__PAGES__)installLanguage();
-  scene=new T.Scene();scene.background=new T.Color(0xffeebc);
   camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.034,145);
   renderer=new T.WebGLRenderer({canvas:world,antialias:!mobile,powerPreference:'high-performance'});
   resize();
-  const key=new T.DirectionalLight(0xffecd4,1.65);key.position.set(-3,6,-2);
-  scene.add(key,new T.HemisphereLight(0xfff8f0,0xddd9ea,1.85));
   await Promise.all([document.fonts.load('400 36px Display'),document.fonts.load('700 15px Nunito')]);
   // Only the card faces need small illustrations from the original prints.
   const loader=new T.TextureLoader();
@@ -2187,15 +2270,30 @@ async function init(){
     b.image.colorSpace=T.SRGBColorSpace;b.image.anisotropy=4;b.image.userData.keep=true;
   }));
   if(__PAGES__)window.paperlightBoot.phase(9,'Building the gallery');
-  await frame();room=await makeRoom(scene);lobby={scene,room};
+  // Room invites keep their fragment for makeVisit. The personal file keeps its theatre entrance.
+  const entry=location.hash;
+  const publicSalons=__PAGES__&&entry!=='#lobby'&&entry!=='#salon'&&entry!=='#theatre';
+  // On the network edition the lobby, six artist rigs and the second
+  // reflection pass wait for an actual visit. Open straight into Sakura Court.
+  const direct=publicSalons&&fullHouse&&art[0].startsWith('gallery-media/');
+  await frame();
+  if(direct){
+    await buildArcade();
+    ({scene,room}=arcade);
+    bearMode=true;chats=bearChats;sound.tune(members.map(id=>bears[id].pitch));
+  }else{
+    await buildLobby();
+    ({scene,room}=lobby);
+  }
   if(__PAGES__)window.paperlightBoot.phase(10,'Hanging the prints');
   else $('loading').querySelector('small').textContent='MEETING THE ARTISTS';
   await frame();
-  studio=makeStudio(scene,room,renderer);
+  studio=makeStudio(scene,room,renderer,direct?-5.5:undefined);
+  const shadow=direct?contactShadows(scene):room.shadow;
   actors=names.map((name,i)=>{
-    const a=makeActor(i,studio);
+    const a=direct?makeBear(bears[members[i]],studio):makeActor(i,studio);
     a.speed=0;
-    a.shadow=room.shadow(0,0,1.01,.64,.78);
+    a.shadow=shadow(0,0,1.01,.64,.78);
     const b=document.createElement('button');b.className='bubble';b.hidden=true;
     b.style.setProperty('--c',colours[i]);b.setAttribute('aria-label','Talk to '+name);
     b.onclick=()=>talk(i);$('speech').append(b);a.bubble=b;
@@ -2203,15 +2301,15 @@ async function init(){
   });
   $('count').textContent=seen.size+' / 6';
   room.setCasters(actors);
-  artists=actors;album=makeAlbum(renderer,studio,bears);
-  bind();home();
-  // Room invites keep their fragment for makeVisit. The personal file keeps its theatre entrance.
-  const entry=location.hash;
-  const publicSalons=__PAGES__&&entry!=='#lobby'&&entry!=='#salon'&&entry!=='#theatre';
+  if(!direct)artists=actors;
+  album=makeAlbum(renderer,studio,bears);
+  bind();
+  if(!direct)await home();
   if(fullHouse&&(entry==='#lightboxes'||publicSalons))await enterArcade();
   else if(entry==='#salon'||(personal&&entry!=='#lobby'))await enterSalon();
   if(inTribute()&&printNumbers.length){
-    changeCompany(members);schedule(true);actors[player].root.rotation.y=-.23;
+    if(!direct){changeCompany(members);schedule(true)}
+    actors[player].root.rotation.y=-.23;
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
@@ -2241,6 +2339,7 @@ async function init(){
   await frame();
   if(__PAGES__)window.paperlightBoot.finish();
   $('loading').remove();document.body.dataset.ready='yes';
+  if(__PAGES__)startPlayerStats();
 }
 init().catch(err=>{
   console.error(err);

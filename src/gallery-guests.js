@@ -50,6 +50,16 @@ export function makeAudience(count,displays=count,teapot=-1){
   };
 }
 
+// A reader can linger at a print between the player and a third-person
+// camera. Hide only that rig, without changing shared routes or identities.
+export function obscuresPlayer(p,camera,player){
+  if(!player||camera.y>3.1)return false;
+  const x=player.x-camera.x,z=player.z-camera.z,len=x*x+z*z;
+  if(len<.5||len>35)return false;
+  const dx=p.x-camera.x,dz=p.z-camera.z,along=dx*x+dz*z;
+  return along>0&&along<len&&(dx*z-dz*x)**2<len*1.04;
+}
+
 // Keep a persistent route and reserved identity for every reader. Only nearby
 // readers need a fully articulated rig, textures and a separate contact shadow.
 export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
@@ -121,7 +131,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     const routed=!g.seated&&!pointing;
     a.update(time,walking&&routed&&!g.encounter?.skate?g.speed:0,false,false,false,routed?g.visit:undefined);
   }
-  function step(time,walking,show,camera,low=false,visitor,playing=false){
+  function step(time,walking,show,camera,low=false,visitor,playing=false,focus=null){
     const here=large?bayFor(camera):-1;
     let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
     for(let i=0;i<guests.length;i++){
@@ -130,7 +140,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
       const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
       const far=large&&d2>27*27;
       const home=!large||!far&&here===bayFor(p);
-      if(!show||far||d2<.79*.79||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
+      if(!show||far||d2<.79*.79||(!g.encounter&&obscuresPlayer(p,camera,focus))||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
         if(g.rig){
           g.rig.root.visible=g.rig.shadow.visible=false;
           if(far&&(!low||releases++<2))release(g);

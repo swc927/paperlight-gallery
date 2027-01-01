@@ -5,7 +5,7 @@
   try{saved=localStorage.getItem('paperlight.language')}catch{}
   const locale=navigator.language||'';
   const lang=['en','zh-Hans','zh-Hant'].includes(saved)?saved:
-    /^zh(?:-|$)/i.test(locale)?(/-(Hant|TW|HK|MO)(-|$)/i.test(locale)?'zh-Hant':'zh-Hans'):'en';
+    /^zh(?:-|$)/i.test(locale)?(!/^zh-Hans(?:-|$)/i.test(locale)&&/-(Hant|TW|HK|MO)(-|$)/i.test(locale)?'zh-Hant':'zh-Hans'):'en';
   document.documentElement.lang=lang;
   const panel=document.getElementById('loading');
   if(lang==='en'||!panel)return;
@@ -13,6 +13,8 @@
 Opening the PhantaBear Gallery|正在打开 PhantaBear 画廊|正在打開 PhantaBear 畫廊
 Gallery stages|画廊加载进度|畫廊載入進度
 Downloading the gallery|正在下载画廊|正在下載畫廊
+Preparing the gallery|正在布置画廊|正在佈置畫廊
+Tap or click the floor to walk. Select a picture to see it up close.|点地面就能行走，点画作可近距离欣赏。|點地面就能行走，點畫作可近距離欣賞。
 Loading paintings|正在加载画作|正在載入畫作
 Loading voices|正在加载语音|正在載入語音
 Loading piano music|正在加载钢琴曲|正在載入鋼琴曲

@@ -60,7 +60,7 @@ export function createSocialFX(scene){
     const arm=hold(rig.arms[0]);
     arm.quaternion.slerp(new Q().setFromUnitVectors(down,new V(x,y,z).normalize()),amount);
     for(const m of rig.body.children){
-      if(m.visible&&(m.name==='Coffee cup'||m.name==='Gallery camera'))hold(m).visible=false;
+      if(m.visible&&(m.name==='Coffee cup'||m.name==='Tea bowl'||m.name==='Gallery camera'))hold(m).visible=false;
     }
   }
   function sparks(center,age,weight,r=.36){

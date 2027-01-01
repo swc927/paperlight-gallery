@@ -28,7 +28,7 @@ Favourites|我的收藏
 New arrivals|新到作品
 Theatre|剧院|劇院
 Box seats|包厢|包廂
-VVIP salon|VVIP 会馆|VVIP 會館
+VVIP salon|VVIP 会所|VVIP 會所
 All prints|全部作品
 Fashion runway|时装秀|時裝秀
 Bear actions|小熊动作|小熊動作
@@ -183,7 +183,7 @@ Look near the south wall.|在南墙附近找找。|在南牆附近找找。
 Check the western corner.|看看西边的角落。|看看西邊的角落。
 Library|阅览室|閱覽室
 Follow the outer edge of the stairs.|沿楼梯外侧找找。|沿樓梯外側找找。
-Trail the koi to the east.|沿着锦鲤游动的方向往东走。|沿著錦鯉游動的方嚮往東走。
+Trail the koi to the east.|沿着锦鲤游动的方向往东走。|沿著錦鯉游動的方向往東走。
 Search the north side.|在北边找找。|在北邊找找。
 Look past the counter.|看看柜台后面。|看看櫃台後面。
 Follow the blue light east.|沿蓝光往东走。|沿藍光往東走。
@@ -241,8 +241,8 @@ Invite link copied. Send it to your friends.|已复制邀请链接，发给好�
 Copy the selected link or share the room code.|复制选中的链接，或分享房间码。|複製選中的連結，或分享房間碼。
 Back to solo play.|已返回单人模式。|已返回單人模式。
 Enter the 16-character room code or paste the invite link.|请输入 16 位房间码或粘贴邀请链接。|請輸入 16 位房間碼或貼上邀請連結。
-That bear is unavailable. Choose another one.|这只熊暂时不可选，请换一只。|這只熊暫時不可選，請換一隻。
-A friend is already playing as that bear.|这只熊已被好友选用。|這只熊已被好友選用。
+That bear is unavailable. Choose another one.|这只熊暂时不可选，请换一只。|這隻熊暫時不可選，請換一隻。
+A friend is already playing as that bear.|这只熊已被好友选用。|這隻熊已被好友選用。
 Still waiting for the host. Try choosing your bear again.|还在等待房主响应。请重新选熊。|還在等待房主響應。請重新選熊。
 Could not reach the room. Check your link or ask a friend.|无法连接房间。请检查链接或联系好友。|無法連接房間。請檢查連結或聯繫好友。
 This room has 12 players. Try again when a seat is free.|房间已满 12 人，请稍后再试。|房間已滿 12 人，請稍後再試。
@@ -423,7 +423,7 @@ Explore|探索
 Click a picture or artist, or move close and press E. Each drawing starts on blank paper. Choose a numbered step to watch just that part.|点击画作或艺术家，也可走近后按 E。绘画演示从白纸开始，选择步骤编号即可单独观看。|點選畫作或藝術家，也可走近後按 E。繪畫演示從白紙開始，選擇步驟編號即可單獨觀看。
 Switch|切换|切換
 Pick a face or press 1–6. Try a different artist at the same portrait.|点头像或按 1–6。用不同的艺术家身份欣赏同一幅肖像。|點頭像或按 1–6。用不同的藝術家身份欣賞同一幅肖像。
-K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Face a lightbox and tap Point or press Z. Artists restores the six friends.|按 K 打开小熊图鉴，选择「选用」或「对话」。按 N 换下一只。点相机旁的星星或按 X 展示配饰。面向灯箱，点「指一指」或按 Z。「艺术家」可恢复六位伙伴。|按 K 打開小熊圖鑒，選擇「選用」或「對話」。按 N 換下一隻。點相機旁的星星或按 X 展示配飾。面向燈箱，點「指一指」或按 Z。「藝術家」可恢復六位夥伴。
+K opens the bear album. Choose Play or Talk. N switches to the next bear. Tap the star beside the camera or press X to show off your accessory. Face a lightbox and tap Point or press Z. Artists restores the six friends.|按 K 打开小熊图鉴，选择「选用」或「对话」。按 N 换下一只。点相机旁的星星或按 X 展示配饰。面向灯箱，点「指一指」或按 Z。「艺术家」可恢复六位伙伴。|按 K 打開小熊圖鑑，選擇「選用」或「對話」。按 N 換下一隻。點相機旁的星星或按 X 展示配飾。面向燈箱，點「指一指」或按 Z。「藝術家」可恢復六位夥伴。
 Press P, then drag to orbit. Zoom in or turn towards the window. Sora has a second outfit.|按 P 后拖动旋转，可拉近或面向窗户。Sora 还有第二套衣服。|按 P 後拖動旋轉，可拉近或面向窗戶。Sora 還有第二套衣服。
 Select a recording or the three-piece piano playlist. Music or U opens the player. Shine switches between polished and matte glass. Visitors study prints quietly.|点「音乐」或按 U 打开播放器，选择录音或三首钢琴曲。「光泽」可切换亮面和磨砂玻璃。访客会安静欣赏作品。|點「音樂」或按 U 打開播放器，選擇錄音或三首鋼琴曲。「光澤」可切換亮面和磨砂玻璃。訪客會安靜欣賞作品。
 Listen|聆听|聆聽
@@ -431,11 +431,11 @@ Press M for voices, C for two-person scenes, B for your sketchbook or Esc to ret
 Press G to explore 48 more works. Walk straight through the arches to visit each hall.|按 G 欣赏另外 48 幅作品，穿过拱门即可进入各展厅。|按 G 欣賞另外 48 幅作品，穿過拱門即可進入各展廳。
 Recital|演奏会|演奏會
 J opens the Jay Chou tribute. Press T for the light show or J again for prints. Use [ and ] to change frames, or Home for the lobby.|按 J 进入周杰伦致敬展。按 T 观看灯光秀，再按 J 浏览作品。用 [ 和 ] 切换画框，按 Home 回大堂。|按 J 進入周傑倫致敬展。按 T 觀看燈光秀，再按 J 瀏覽作品。用 [ 和 ] 切換畫框，按 Home 回大堂。
-Visit the VVIP Collectors’ Salon|参观 VVIP 藏家会馆|參觀 VVIP 藏家會館
-VVIP Collectors’ Salon|VVIP 藏家会馆|VVIP 藏家會館
+Visit the VVIP Collectors’ Salon|参观 VVIP 收藏家会所|參觀 VVIP 收藏家會所
+VVIP Collectors’ Salon|VVIP 收藏家会所|VVIP 收藏家會所
 VVIP exhibition|VVIP 展览|VVIP 展覽
 VVIP · Guest exhibition|VVIP · 嘉宾展览|VVIP · 嘉賓展覽
-VVIP · Collectors’ Salon|VVIP · 藏家会馆|VVIP · 藏家會館
+VVIP · Collectors’ Salon|VVIP · 收藏家会所|VVIP · 收藏家會所
 Drag to look around. Use WASD or the arrow keys to walk.|拖动环顾四周。用 WASD 或方向键行走。|拖曳環顧四周。用 WASD 或方向鍵行走。
 Previous frame|上一幅
 Next frame|下一幅
@@ -483,7 +483,7 @@ Reservations are paused. You can still check a previous transfer.|展位预约�
 The original print could not be verified.|无法核验原图。|無法核驗原圖。
 The wallet changed. Choose your bear again to verify ownership.|钱包已变更。请重新选熊以核验所有权。|錢包已變更。請重新選熊以核驗所有權。
 Verify ownership to get the original PNG. Save it and select it once for your first exhibition.|核验所有权后即可取得原始 PNG。首次参展时，请先保存原图，再选择该文件一次。|核驗所有權後即可取得原始 PNG。首次參展時，請先儲存原圖，再選擇該檔案一次。
-I own this PhantaBear and have permission to display its artwork publicly here for one month.|我拥有这只 PhantaBear，并有权在这里公开展示其作品一个月。|我擁有這只 PhantaBear，並有權在這裡公開展示其作品一個月。
+I own this PhantaBear and have permission to display its artwork publicly here for one month.|我拥有这只 PhantaBear，并有权在这里公开展示其作品一个月。|我擁有這隻 PhantaBear，並有權在這裡公開展示其作品一個月。
 Verify & get original|核验并获取原图|核驗並獲取原圖
 Read-only check on Ethereum Mainnet. You’ll review the fee before paying.|仅在以太坊主网上查询。付款前会请你核对费用。|僅在以太坊主網上查詢。付款前會請你核對費用。
 I have the original PNG|我已有原始 PNG
@@ -514,7 +514,7 @@ From|付款方
 Gallery recipient|画廊收款地址|畫廊收款地址
 Public transfer reference|公开转账附言|公開轉帳附言
 Check the address and gas in MetaMask. ETH transfers are irreversible. This payment only displays the artwork. You keep the NFT.|请在 MetaMask 核对地址与网络手续费。ETH 转账不可撤销。本次付款只用于展出作品，NFT 仍归你所有。|請在 MetaMask 核對地址與網路手續費。ETH 轉帳不可撤銷。本次付款只用於展出作品，NFT 仍歸你所有。
-Keep the bear until payment is verified. Display starts at activation and ends automatically on the same date and time next month (UTC), or the last day if shorter.|请持有这只熊直至付款核验完成。展览从激活时开始，在下个月同一日期与时间（UTC）自动结束。若下月没有对应日期，则在该月最后一天同一时间结束。|請持有這只熊直至付款核驗完成。展覽從啟用時開始，在下個月同一日期與時間（UTC）自動結束。若下月沒有對應日期，則在該月最後一天同一時間結束。
+Keep the bear until payment is verified. Display starts at activation and ends automatically on the same date and time next month (UTC), or the last day if shorter.|请持有这只熊直至付款核验完成。展览从激活时开始，在下个月同一日期与时间（UTC）自动结束。若下月没有对应日期，则在该月最后一天同一时间结束。|請持有這隻熊直至付款核驗完成。展覽從啟用時開始，在下個月同一日期與時間（UTC）自動結束。若下月沒有對應日期，則在該月最後一天同一時間結束。
 Pay 0.01 ETH in MetaMask|在 MetaMask 支付 0.01 ETH
 Checking the reservation again…|正在重新核对预约…|正在重新核對預約…
 Payment details changed. Please start again.|付款详情已更改。请重新开始。|付款詳情已更改。請重新開始。
@@ -541,7 +541,7 @@ Request cancelled in MetaMask.|已在 MetaMask 取消请求。|已在 MetaMask �
 Open MetaMask to finish the pending request.|请打开 MetaMask 完成待处理请求。|請打開 MetaMask 完成待處理請求。
 Select Ethereum Mainnet in MetaMask and reconnect.|请在 MetaMask 选择以太坊主网并重新连接。|請在 MetaMask 選擇以太坊主網並重新連接。
 Could not reach MetaMask. Unlock your wallet and reconnect.|无法连接 MetaMask。请解锁钱包并重新连接。|無法連接 MetaMask。請解鎖錢包並重新連接。
-Your MetaMask account changed. Reconnect with the account that owns this PhantaBear.|MetaMask 账户已变更。请重新连接持有这只 PhantaBear 的账户。|MetaMask 帳戶已變更。請重新連接持有這只 PhantaBear 的帳戶。
+Your MetaMask account changed. Reconnect with the account that owns this PhantaBear.|MetaMask 账户已变更。请重新连接持有这只 PhantaBear 的账户。|MetaMask 帳戶已變更。請重新連接持有這隻 PhantaBear 的帳戶。
 The wallet returned an invalid PhantaBear list. Enter the number instead.|钱包返回的 PhantaBear 列表无效。请改用编号查询。|錢包返回的 PhantaBear 列表無效。請改用編號查詢。
 Choose a valid page.|请选择有效的页码。|請選擇有效的頁碼。
 The Ethereum block could not be checked. Enter the number instead.|无法核验以太坊区块。请改用编号查询。|無法核驗以太坊區塊。請改用編號查詢。
@@ -552,7 +552,7 @@ The photo check timed out. Please try again.|图片核验超时，请重试。|�
 This transfer is still settling on Ethereum. Try again later.|此转账仍在以太坊上结算，请稍后再试。|此轉帳仍在以太坊上結算，請稍後再試。
 Could not get the original. Try again or choose your saved PNG.|无法获取原图，请重试或选择已保存的 PNG。|無法獲取原圖，請重試或選擇已儲存的 PNG。
 Go to phantabear.com to exhibit a bear.|请前往 phantabear.com 展出小熊。|請前往 phantabear.com 展出小熊。
-The salon is unreachable. If you paid, keep the hash and use Check payment.|无法连接会馆。若已付款，请保留交易哈希并使用「查询付款」。|無法連接會館。若已付款，請保留交易雜湊並使用「查詢付款」。
+The salon is unreachable. If you paid, keep the hash and use Check payment.|无法连接会所。若已付款，请保留交易哈希并使用「查询付款」。|無法連接會所。若已付款，請保留交易雜湊並使用「查詢付款」。
 Could not complete the check. Try again later.|无法完成核验，请稍后再试。|無法完成核驗，請稍後再試。
 Accessories|道具
 Background|背景
@@ -707,18 +707,18 @@ Choose the original square PNG.|请选择原始方形 PNG。|請選擇原始方�
 Invalid PhantaBear number.|PhantaBear 编号无效。|PhantaBear 編號無效。
 Please supply this original PNG once.|请提供一次原始 PNG。|請提供一次原始 PNG。
 The original changed. Check the bear again before paying.|原图已更改。请在付款前重新核验小熊。|原圖已更改。請在付款前重新核驗小熊。
-Choose the unchanged original PNG for this PhantaBear.|请选择这只 PhantaBear 未经修改的原始 PNG。|請選擇這只 PhantaBear 未經修改的原始 PNG。
+Choose the unchanged original PNG for this PhantaBear.|请选择这只 PhantaBear 未经修改的原始 PNG。|請選擇這隻 PhantaBear 未經修改的原始 PNG。
 Invalid transaction hash.|交易哈希无效。|交易雜湊無效。
 Unrecognized gallery reference.|无法识别画廊附言。|無法識別畫廊附言。
 Please wait a minute before trying again.|请稍等一分钟再试。|請稍等一分鐘再試。
-This bear already has a place in the salon.|这只熊已有展位。|這只熊已有展位。
-Connect the Ethereum account that owns this bear.|请连接持有这只熊的以太坊账户。|請連接持有這只熊的以太坊帳戶。
+This bear already has a place in the salon.|这只熊已有展位。|這隻熊已有展位。
+Connect the Ethereum account that owns this bear.|请连接持有这只熊的以太坊账户。|請連接持有這隻熊的以太坊帳戶。
 Choose a guest bear. The gallery cannot pay itself.|请选择嘉宾小熊。画廊不能向自己付款。|請選擇嘉賓小熊。畫廊不能向自己付款。
 No matching reservation. Check your transaction hash.|未找到匹配的预约。请核对交易哈希。|未找到匹配的預約。請核對交易雜湊。
 The original has changed. Please contact the gallery.|原图已更改。请联系画廊。|原圖已更改。請聯繫畫廊。
 This reservation has closed.|此预约已关闭。|此預約已關閉。
 A transfer is being checked. Use Check payment before trying again.|正在核验一笔转账。请先使用「查询付款」，再决定是否重试。|正在核驗一筆轉帳。請先使用「查詢付款」，再決定是否重試。
-A payment window for this bear is already open. Check MetaMask Activity.|这只熊已有付款窗口。请先核对 MetaMask「活动」。|這只熊已有付款窗口。請先核對 MetaMask「活動」。
+A payment window for this bear is already open. Check MetaMask Activity.|这只熊已有付款窗口。请先核对 MetaMask「活动」。|這隻熊已有付款窗口。請先核對 MetaMask「活動」。
 Invalid field.|输入内容无效。|輸入內容無效。
 Confirm the account and permission to display your print.|请确认账户和作品展示许可。|請確認帳戶和作品展示許可。
 Choose only one artwork source.|请选择一个作品来源。|請選擇一個作品來源。
@@ -737,7 +737,7 @@ let selected='en';
 export function languageFor(locale='',stored=''){
   if(locales.includes(stored))return stored;
   if(!/^zh(?:-|$)/i.test(locale))return 'en';
-  return /-(Hant|TW|HK|MO)(-|$)/i.test(locale)?'zh-Hant':'zh-Hans';
+  return !/^zh-Hans(?:-|$)/i.test(locale)&&/-(Hant|TW|HK|MO)(-|$)/i.test(locale)?'zh-Hant':'zh-Hans';
 }
 
 // Include both scripts in searches, even if the surrounding menus are in English.

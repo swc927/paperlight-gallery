@@ -1,3 +1,4 @@
+import {isSeated} from './lounge-life.js';
 // One lightweight simulation per occupied floor runs in the hosting browser.
 // It uses the same walking and wardrobe rules as solo, with no WebGL objects.
 import {visitorPlay} from './visitor-play.js';
@@ -173,7 +174,7 @@ export function sharedStage(bears,{sky=0,time=0}={}){
       const active=s.focus&&ideal.find(p=>p.id===s.focus.id&&p.bear===s.focus.bear);
       if(s.focus&&(!active||(!s.play.visiting&&time-s.focus.since>12))){s.play.cancelVisit();s.focus=null}
       if(!s.focus&&ideal.length){
-        const me=(!s.last&&ideal.find(p=>p.pose==='sit'))||ideal[(ideal.findIndex(p=>p.id===s.last)+1)%ideal.length];
+        const me=(!s.last&&ideal.find(p=>isSeated(p.pose)))||ideal[(ideal.findIndex(p=>p.id===s.last)+1)%ideal.length];
         s.focus={id:me.id,bear:me.bear,since:time};s.last=me.id;
       }
       const row=nearby.find(p=>p.id===s.focus?.id)||nearby[0]||peers[0];
@@ -182,7 +183,7 @@ export function sharedStage(bears,{sky=0,time=0}={}){
       const was=s.play.visiting;
       const center=salons[key];
       s.play.step({dt,area:center||(key===-2?'deck':'theatre'),center,player:p,cast:[],guests:s.people,
-        yaw:row.view??0,aspect:1.3,first:key===-2,seated:row.pose==='sit'?p.position:null,canInvite:!!s.focus,moving:false});
+        yaw:row.view??0,aspect:1.3,first:key===-2,seated:isSeated(row.pose)?p.position:null,canInvite:!!s.focus,moving:false});
       if(was&&!s.play.visiting)s.focus=null;
     }
     hall?.step(dt,halls);theatre?.step(dt,group.get(-1)||[]);if(group.has(-2))roof.step(dt,group.get(-2));

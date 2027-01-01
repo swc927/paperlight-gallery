@@ -57,7 +57,7 @@ function monogram(){
   return new T.ExtrudeGeometry(letters,{depth:.05,bevelThickness:.013,bevelSize:.012,bevelSegments:2});
 }
 
-export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],exclude=[],shared,club}){
+export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,bears=[],exclude=[],shared,club}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.045,35);
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const textureSet=new Set();
@@ -464,7 +464,12 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,bears=[],excl
     // Include both the raised corners and the price plaque in the focus view.
     const distance=Math.min(7.96,Math.max(3.3,(top-low)/(camera.aspect>1.95?1.32:1.55)/slope,
       (Math.max(reach,span/2+.05)+.17)/(slope*camera.aspect)+.23));
-    const pitch=(Math.atan((top-1.62)/distance)+Math.atan((low-1.62)/distance))/2;
+    // On a short phone the navigation may cover the price even without a
+    // joystick. Keep the plaque above it without moving the player's feet.
+    const lower=Math.atan((low-1.62)/distance);
+    const centre=(Math.atan((top-1.62)/distance)+lower)/2;
+    const roomBelow=Math.max(0,2*frameBottom()/(canvas.clientHeight||window.innerHeight)-1);
+    const pitch=Math.min(centre,lower+Math.atan(slope*roomBelow));
     return {x:-(R-distance-.39)*Math.sin(yaw),z:-(R-distance-.39)*Math.cos(yaw),yaw,pitch};
   }
   function focus(i){

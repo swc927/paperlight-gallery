@@ -1,3 +1,4 @@
+import {readTrack,separateTrack} from './gallery-audio.js';
 // One gapless voice track per performer. Timing indices are shared by
 // ambient conversations, the cinematic camera and the dialogue panels.
 const {tracks,cues}=JSON.parse(document.getElementById('cast-voice').textContent);
@@ -19,8 +20,11 @@ export function voices(button,notify){
   }
   function decode(i){
     if(!cache[i]){
-      const encoded=atob(tracks[i]),bytes=Uint8Array.from(encoded,x=>x.charCodeAt(0));
-      cache[i]=context.decodeAudioData(bytes.buffer);
+      const src=tracks[i];
+      const load=separateTrack(src)?readTrack(src):Promise.resolve(Uint8Array.from(atob(src),x=>x.charCodeAt(0)).buffer);
+      cache[i]=load.then(bytes=>context.decodeAudioData(bytes)).catch(error=>{
+        cache[i]=null;throw error;
+      });
     }
     return cache[i];
   }
@@ -63,6 +67,7 @@ export function voices(button,notify){
       line.start=performance.now()-delta*1000;
       source.start(0,offset+delta*rate[i],(duration-delta)*rate[i]);
     }catch{
+      if(current!==line)return;
       enabled=false;silence();update();notify('Could not play this voice. Subtitles remain available.');
     }
   }

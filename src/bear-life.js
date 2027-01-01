@@ -1,3 +1,4 @@
+import {isSeated} from './lounge-life.js';
 // Extra hand props are scratch-built, shared and made only when first seen.
 // Each finished prop is a single draw and follows the free paw in body space.
 import * as T from 'three';
@@ -21,7 +22,21 @@ function prop(type){
     geo.setAttribute('color',new T.BufferAttribute(values,3));
     pieces.push(geo);
   }
-  if(type==='coffee'){
+  if(type==='tea'){
+    // Celadon glaze, turned foot, gilt lip and a tiny blossom on the bowl.
+    const jade=0x258579;
+    const round=(c,y,a,b,h)=>add(new T.CylinderGeometry(b,a,h,24),c,0,y,0);
+    round(gold,-.069,.068,.072,.016);
+    round(jade,-.014,.070,.115,.104);
+    round(cream,.051,.115,.122,.027);
+    round(gold,.067,.123,.123,.008);
+    round(0xa95816,.072,.109,.109,.004);
+    for(let i=0;i<5;i++){
+      const a=i*2*PI/5;
+      add(new T.SphereGeometry(.018,9,6),0xffd0ba,.023*cos(a),-.007+.023*sin(a),.097+.008*sin(a));
+    }
+    add(new T.SphereGeometry(.012,8,6),gold,0,-.007,.114);
+  }else if(type==='coffee'){
     const round=(c,y,a,b,h)=>add(new T.CylinderGeometry(b,a,h,24),c,0,y,0);
     round(cream,0,.078,.096,.204);
     round(0x267568,.007,.082,.095,.102);
@@ -53,7 +68,7 @@ function prop(type){
   }
   const material=new T.MeshPhongMaterial({vertexColors:true,specular:0x91836d,shininess:44});
   const mesh=new T.Mesh(mergeGeometries(pieces),material);
-  mesh.name=type==='coffee'?'Coffee cup':'Gallery camera';
+  mesh.name=type==='tea'?'Tea bowl':type==='coffee'?'Coffee cup':'Gallery camera';
   material.userData.keep=mesh.geometry.userData.keep=true;
   samples[type]=mesh;
   return mesh.clone();
@@ -64,7 +79,7 @@ const items=['camera','glasses','coffee','wave','hat','lapel'];
 export function gestures({root,body,head,arms,paws,legs,shoes},seed){
   const angle=new T.Quaternion(),aim=new T.Vector3();
   const arm=arms[0],hand=paws[0],extras={};
-  let kind='',amount=0;
+  let kind='',amount=0,liftedAt=0;
   // Match the held object's base to the hand at the tip of the moving sleeve.
   function held(item,dx,dy,dz){
     if(!extras[item]){
@@ -83,15 +98,16 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     if(root.userData.swimming&&(!root.userData.pose||root.userData.swim.pace>.2)){
       if(extras.camera)extras.camera.visible=false;
       if(extras.coffee)extras.coffee.visible=false;
+      if(extras.tea)extras.tea.visible=false;
       kind='';amount=0;
       return 1;
     }
     const specified=root.userData.pose;
     const concert=root.parent?.userData?.concert;
-    const seated=specified==='sit'||specified==='sitCoffee';
+    const seated=isSeated(specified);
     let next='',weight=0;
     if(specified){
-      next=specified==='sitCoffee'?'coffee':specified;
+      next=specified==='sitCoffee'?'coffee':specified==='sitTea'?'tea':specified;
       weight=1;
     }else if(root.parent&&!close&&!speaking&&pace<.12&&!manual){
       if(at&&concert?.cheer>.001){
@@ -113,33 +129,37 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     if(manual&&!specified){next='';weight=0}
     if(next!==kind&&amount>0)amount=Math.max(0,amount-6*dt);
     else {
+      if(next!==kind)liftedAt=t;
       kind=next;
-      amount=specified?weight:amount+Math.max(-6*dt,Math.min(6*dt,weight-amount));
+      amount=specified&&kind!=='tea'&&kind!=='coffee'?weight:amount+Math.max(-6*dt,Math.min(6*dt,weight-amount));
     }
     if(extras.camera)extras.camera.visible=false;
     if(extras.coffee)extras.coffee.visible=false;
+    if(extras.tea)extras.tea.visible=false;
     if(seated){
       for(let i=0;i<2;i++){
         const leg=legs[i],foot=shoes[i],s=i?1:-1;
         leg.position.set(s*.134,.416,.132);
         leg.scale.y=.87;leg.rotation.x=-1.31;
-        foot.position.set(s*.137,.282,.283);
+        foot.position.set(s*.137,.297,.353);
         foot.rotation.x=-.34+.07*sin(2.98*t+s);
       }
       body.rotation.x+=.063;head.rotation.x-=.05;
     }
     if(amount<=0||!kind||kind==='sit')return amount;
-    const wave=sin(8.4*t+seed*.02),sip=.5-.5*cos(t*3.18);
+    const wave=sin(8.4*t+seed*.02),phase=(t-liftedAt)%4.9;
+    const sip=smooth((phase-.22)/.71)*smooth((2.18-phase)/.73);
     switch(kind){
       case 'camera':
         aim.set(.079,.207,.411);
         head.rotation.x+=.114*amount;
         head.rotation.y-=.178*amount;
         break;
-      case 'coffee':
-        aim.set(.086,.093+.063*sip,.407);
-        head.rotation.y-=.156*amount;
-        head.rotation.x+=.17*amount*sip;
+      case 'coffee':case 'tea':
+        // Rest the cup below the chin between sips. Lift, tilt, then lower.
+        aim.set(-.065+.18*sip,-.136+(kind==='tea'?.325:.27)*sip,.394);
+        head.rotation.y-=.172*amount;
+        head.rotation.x+=.128*amount*sip;
         break;
       case 'glasses':
         aim.set(-.182,.309+.028*wave,.243);
@@ -190,9 +210,9 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
         // Frame the actual hanging, even in a smaller or rotated salon.
         camera.lookAt(at.x,at.y,at.z);
       }
-    }else if(kind==='coffee'){
-      const cup=held('coffee',.096,.046,.138);
-      cup.rotation.set(-.49*sip,0,-.081);
+    }else if(kind==='coffee'||kind==='tea'){
+      const cup=held(kind,.112,.046,.126);
+      cup.rotation.set(-.59*sip-body.rotation.x,0,-.03*wave);
     }
     return amount;
   };

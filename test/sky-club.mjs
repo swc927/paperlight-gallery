@@ -1,3 +1,4 @@
+import {localMedia} from './fixture-media.mjs';
 // Run against a built Pages player. No real listing, applause or wallet request.
 import {readFile,stat} from 'node:fs/promises';
 import {chromium} from 'playwright';
@@ -25,6 +26,12 @@ try{
       if(url.pathname==='/')return r.fulfill({contentType:'text/html',body:html});
       if(url.pathname==='/transfer.php')return r.fulfill({json:{block:1,pending:0,changed:false}});
       if(url.pathname==='/holdings.php')return r.fulfill({json:{}});
+      if(url.pathname.startsWith('/gallery-media/')){
+        assert.equal(r.request().method(),'GET');
+        const media=await localMedia(url);
+        assert.equal(media.contentType,'audio/mpeg');
+        return r.fulfill(media);
+      }
       if(url.pathname==='/favicon.ico')return r.fulfill({status:204});
       if(url.pathname==='/guest.php'&&url.searchParams.get('action')==='feed'){
         return r.fulfill({json:{now,entries:[{id,number:'258',starts:now-10,expires:expired?now-1:now+80}]}});

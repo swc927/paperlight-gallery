@@ -8,13 +8,25 @@
 
 Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to the game requires its owner to supply the original artwork once. The existing VVIP flow can reuse a matching previously supplied original.
 
-The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. The full 3D player is a large download. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
+The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit PhantaBear 2.5.1
+## Visit PhantaBear 2.6
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
 Choose **Menu → English / 简体中文 / 繁體中文** to change languages. The first visit follows your browser. Your choice is saved locally when storage is available. Try searching for 滑板 or 茶壺 in Bears. Visitors' messages and artwork stay in their original language.
+
+### Take a break
+
+Tap a sofa or stool, or open **Props → Take a seat**. Choose **Tea**, **Coffee**, **Put down** or **Next seat**. Tap the tea service in the Sunroom or the café counter in the Tea Room for a drink. Stand up with the on-screen button or walk away. Friends using this version can see each other's cups. In VVIP, tap the arrows to focus a frame. Drag or return to **Salon view** to restore the joystick.
+
+点沙发或凳子坐下，选择 **喝茶**、**喝咖啡**、**放下杯子** 或 **换座**。点茶具或咖啡吧台也可以直接喝一杯。点 **起身** 或移动即可离开。
+
+### Play statistics and privacy
+
+On phantabear.com and its www address, **Menu → Privacy** switches play statistics off or on. The gallery respects Global Privacy Control and Do Not Track. With statistics enabled, the site uses a random browser ID that changes each Singapore day. It records elapsed active seconds and totals for opened art, VVIP entry, exhibition interest and lounge use. The report excludes visits without five active seconds after input. Hidden time and inactivity beyond 30 seconds do not add play time. A browser can be counted again on another device, another hostname, or after clearing local storage.
+
+The statistics service stores hashed identifiers and counts outside the public folder, expiring records after 30 days on the next new visit or report. It does not store wallet addresses, payments, chat, IP addresses, user agents or room names in its database. The hosting provider's routine web logs are separate. Only the owner can open the report using a private local shortcut. The static mirror and offline file do not send play statistics.
 
 ### Meet the bears alone or with friends
 
@@ -293,11 +305,11 @@ With this source branch checked out and dependencies installed, use the already 
 git fetch origin gh-pages
 mkdir -p dist
 git show origin/gh-pages:index.html > dist/published.html
-npm run build -- --pages --collection dist/published.html
+npm run build -- --pages --fast --collection dist/published.html
 cmp dist/pages/index.html dist/published.html
 ```
 
-This writes `dist/pages/index.html` and `dist/pages/.nojekyll`. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See the handover for [Hostinger deployment and recovery](PROJECT_HANDOVER.md#hostinger) and the [GitHub Pages mirror](PROJECT_HANDOVER.md#github-pages). Publish the reviewed public player to the **gh-pages** branch. Hostinger checks it every two minutes and replaces the page automatically after validation. GitHub caching can add several minutes. Source-only commits stay off the live site.
+This writes `dist/pages/index.html`, `dist/pages/.nojekyll` and the 65 content-addressed files in `dist/pages/gallery-media/`. Omit `--fast` when building a single file for offline use. The build checks the normalized collection against the reviewed version. A different collection, a changed image or an ordinary build without print data cannot replace the Pages edition through this command. The command does not publish anything. See the handover for [Hostinger deployment and recovery](PROJECT_HANDOVER.md#hostinger) and the [GitHub Pages mirror](PROJECT_HANDOVER.md#github-pages). Install any new media on the main host first. Publish the reviewed public player and matching media to the **gh-pages** branch. Hostinger checks it every two minutes and replaces the page automatically after validation. GitHub caching can add several minutes. Source-only commits stay off the live site.
 
 ### Test a room
 

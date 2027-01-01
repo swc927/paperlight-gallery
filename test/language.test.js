@@ -5,11 +5,23 @@ import {lookup} from '../src/companions.js';
 import {matches} from '../src/print-plan.js';
 
 test('Chinese defaults follow the visitor locale. A saved choice overrides the device.',()=>{
-  for(const code of ['zh','zh-CN','zh-Hans','zh-SG'])assert.equal(languageFor(code),'zh-Hans');
+  for(const code of ['zh','zh-CN','zh-Hans','zh-SG','zh-Hans-TW','zh-Hans-HK'])assert.equal(languageFor(code),'zh-Hans');
   for(const code of ['zh-TW','zh-HK','zh-MO','zh-Hant','zh-Hant-TW'])assert.equal(languageFor(code),'zh-Hant');
   assert.equal(languageFor('zh-TW','en'),'en');
   assert.equal(languageFor('fr','zh-Hans'),'zh-Hans');
   assert.equal(languageFor('en','bogus'),'en');
+});
+
+test('Bear menus, multiplayer notices and VVIP use the chosen script',()=>{
+  for(const [source,hans,hant] of [
+    ['Golden bears · 1/9','金熊寻宝 · 1/9','金熊尋寶 · 1/9'],
+    ['Bear actions','小熊动作','小熊動作'],
+    ['A friend is already playing as that bear.','这只熊已被好友选用。','這隻熊已被好友選用。'],
+    ['This bear already has a place in the salon.','这只熊已有展位。','這隻熊已有展位。']
+  ]){
+    assert.equal(t(source,'zh-Hans'),hans);
+    assert.equal(t(source,'zh-Hant'),hant);
+  }
 });
 
 test('Room counts, hosts, challenge scores and chat shares retain identifiers',()=>{

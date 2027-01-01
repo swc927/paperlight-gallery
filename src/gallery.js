@@ -372,6 +372,13 @@ function windowArch(g){
   solid(g,new T.TorusGeometry(.65,.04,8,48,pi),0,y,.011,wood);
   solid(g,new T.TorusGeometry(.73,.014,8,48,pi),0,y,.011,gold);
 }
+export function contactShadows(scene){
+  const shadowMap=canvas(160,160,(c)=>radial(c,80,80,79,'#2c0d24e3','#340c2100'));
+  return function shadow(x,z,w,h,opacity=.6){
+    const m=picture(scene,shadowMap,w,h,x,.009,z,{opacity,transparent:true,depthWrite:false});
+    m.rotation.x=-pi/2;return m;
+  }
+}
 export async function makeRoom(scene) {
   const loader=new T.TextureLoader();
   const maps=await Promise.all(art.map(url=>loader.loadAsync(url)));
@@ -382,11 +389,7 @@ export async function makeRoom(scene) {
   const sketchMaps=names.map((_,i)=>{
     const map=maps[7].clone();map.repeat.set(.328,.49);map.offset.set((i%3)/3+.003,.505-Math.floor(i/3)*.5);map.needsUpdate=true;return map;
   });
-  const shadowMap=canvas(160,160,(c)=>radial(c,80,80,79,'#2c0d24e3','#340c2100'));
-  function shadow(x,z,w,h,opacity=.6){
-    const m=picture(scene,shadowMap,w,h,x,.009,z,{opacity,transparent:true,depthWrite:false});
-    m.rotation.x=-pi/2;return m;
-  }
+  const shadow=contactShadows(scene);
   function section(x,z,angle,w,mode){
     const g=new T.Group();
     g.rotation.y=angle;g.position.set(x,0,z);scene.add(g);

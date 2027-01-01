@@ -1,3 +1,4 @@
+import {readTrack,separateTrack} from './gallery-audio.js';
 // Embedded piano pieces play in order. An optional personal recording
 // stays separate and only goes into browser storage on a deliberate save.
 const byId=id=>document.getElementById(id);
@@ -43,6 +44,8 @@ export function galleryMusic(notify){
     fade(start);
   }
   let track=null,url='',inside=false,quiet=false,wanted=false,waiting=false;
+  // A phone shouldn't download audio while the visitor is still on the loader.
+  let activated=false,request=null,seekTo=0;
   let restored=false,kept=false,busy=false,revision=0,attempt=0,note='';
   const ready=()=>track&&wanted&&inside&&!quiet&&!document.hidden;
   const button=()=>document.querySelector('[data-trip=music]');
@@ -100,6 +103,25 @@ export function galleryMusic(notify){
     if(!ready()){
       waiting=false;audio.pause();paint();return;
     }
+    if(!audio.hasAttribute('src')&&separateTrack(track.audio)){
+      if(!activated){waiting=true;paint();return}
+      if(request)return;
+      const pending=request=new AbortController();
+      const timeout=setTimeout(()=>pending.abort(),20000);
+      readTrack(track.audio,pending.signal).then(bytes=>{
+        if(request!==pending)return;
+        request=null;
+        url=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));
+        audio.src=url;
+        if(seekTo>0)audio.currentTime=seekTo;
+        resume();
+      }).catch(()=>{
+        if(request!==pending)return;
+        request=null;wanted=false;
+        note='This file could not play. Choose another recording.';paint();
+      }).finally(()=>clearTimeout(timeout));
+      waiting=false;note='';paint();return;
+    }
     if(!audio.paused){paint();return}
     audio.play().then(()=>{
       if(id!==attempt)return;
@@ -131,6 +153,7 @@ export function galleryMusic(notify){
     }finally{busy=false;paint()}
   }
   function detach(){
+    request?.abort();request=null;seekTo=0;
     ++attempt;audio.pause();audio.removeAttribute('src');audio.load();
     if(url)URL.revokeObjectURL(url);
     url='';track=null;wanted=waiting=false;
@@ -142,11 +165,12 @@ export function galleryMusic(notify){
     track=custom?personal:tracks[index];
     audio.preload=track.src?'metadata':'auto';
     audio.loop=custom||!!track.src;note='';wanted=true;
+    audio.dataset.preset=index<piano.length?String(index):'';
     if(custom){
       url=URL.createObjectURL(track.blob);audio.src=url;
     }else if(track.src){
       audio.src=track.src;
-    }else{
+    }else if(!separateTrack(track.audio)){
       audio.src='data:audio/mpeg;base64,'+track.audio;
     }
     resume();paint();
@@ -238,6 +262,7 @@ export function galleryMusic(notify){
   audio.ontimeupdate=audio.onloadedmetadata=progress;
   audio.onplay=audio.onpause=paint;
   function retry(e){
+    if(e.isTrusted)activated=true;
     if(waiting&&ready()&&!e.target.closest?.('#musicDesk'))resume();
   }
   document.addEventListener('click',retry,true);
@@ -248,7 +273,10 @@ export function galleryMusic(notify){
   function tune(i,offset=0){
     if(!Number.isInteger(i)||i<0||i>=piano.length)return;
     ++revision;select(i);
-    if(offset>0)audio.currentTime=Math.min(offset,30);
+    if(offset>0){
+      seekTo=Math.min(offset,30);
+      if(audio.hasAttribute('src'))audio.currentTime=seekTo;
+    }
     notify('♫  '+piano[i].title);
   }
   return {open,sync,duck,tune,tracks:piano.map(song=>song.title)};

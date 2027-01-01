@@ -1,3 +1,4 @@
+import {localMedia} from './fixture-media.mjs';
 // Run after building the Pages edition. This stays offline, with no wallet extension
 // or network requests. All fixture data exists only in this test process.
 import assert from 'node:assert/strict';
@@ -78,6 +79,12 @@ async function testCheckout(browser,automatic,discover=false,photo=false,queued=
       if(url.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
       if(url.pathname==='/transfer.php')return route.fulfill({json:{block:1,pending:0,changed:false}});
       if(url.pathname==='/holdings.php')return route.fulfill({json:{}});
+      if(url.pathname.startsWith('/gallery-media/')){
+        assert.equal(route.request().method(),'GET');
+        const media=await localMedia(url);
+        assert.equal(media.contentType,'audio/mpeg');
+        return route.fulfill(media);
+      }
       if(url.pathname==='/favicon.ico')return route.fulfill({status:204});
       if(url.pathname==='/prints.php'){
         requests.push('photo');

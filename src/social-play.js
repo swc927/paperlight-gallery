@@ -1,9 +1,10 @@
+import {isSeated} from './lounge-life.js';
 import {createSocialFX} from './social-fx.js';
 import {canPerform,durations,handheld,needsPartner} from './social-actions.js';
 import {listen,propMenu,treasureName,words as w} from './social-menu.js';
 import {bayFor} from './arcade-plan.js';
 
-const sitting=root=>['sit','sitCoffee'].includes(root.userData.pose);
+const sitting=root=>isSeated(root.userData.pose);
 const now=()=>performance.now()/1000;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,notify,music}){

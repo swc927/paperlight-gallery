@@ -6,6 +6,7 @@ import {WebGLRenderer} from 'three';
 import {createGuestRoom} from './guest-room.js';
 import {api,checkout,dateLabel,endpoint} from './guest-checkout.js';
 import {openSeaItem} from './opensea.js';
+import {recordPlay} from './player-stats.js';
 
 const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12"/></svg>';
 export function addGuestButton(open){
@@ -37,9 +38,14 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   const touch=matchMedia('(pointer:coarse)').matches;
   const renderer=new WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(touch?1.12:1.6,devicePixelRatio));
-  const room=createGuestRoom({renderer,canvas,bears,exclude,shared,onInspect:inspect,onApply:i=>flow.start(i),
+  const room=createGuestRoom({renderer,canvas,bears,exclude,shared,onInspect:inspect,onApply:exhibitHere,
+    frameBottom:()=>get('.gBottom').offsetTop-10,
     club:visit?{visit,me,face,music,openTools:show,closeTools:back}:null});
   const flow=checkout({card,show,refresh});
+  function exhibitHere(slot){
+    flow.start(slot);
+    recordPlay('interest');
+  }
   function show(html){
     document.querySelector('#chatPanel:not([hidden]) #chatHide')?.click();
     room.setPaused(true);get('.gTools').inert=true;
@@ -69,11 +75,12 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     const pic=get('#gCard img');
     pic.onload=()=>get('#gCert')&&(get('#gCert').disabled=false);
     pic.crossOrigin='anonymous';pic.src=entry.image;
-    get('#gBook').onclick=()=>{artId=null;flow.start(entry.slot)};
+    get('#gBook').onclick=()=>{artId=null;exhibitHere(entry.slot)};
     get('#gShare').onclick=e=>shareLink(entry.house?'bear-'+entry.number:'exhibition-'+entry.id,e.currentTarget);
     if(!entry.house)get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
     engagement(card,entry.number,true);
     remaining();
+    recordPlay('art');
   }
   function remaining(){
     const p=get('#gRemaining'),e=entries.find(e=>e.id===artId);
@@ -99,13 +106,17 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     room.setEntries(display);
     const current=display.find(e=>e?.id===artId);
     if(current&&get('#gAvailability'))get('#gAvailability').innerHTML=slotSummary(quotes,current.slot);
-    hint.textContent=unavailable?w('Bookings offline · Reconnecting…','展位连接中…','展位連線中…'):
-      (touch?w('Drag to look · Tap a frame','拖动环视 · 点选画框','拖動環視 · 點選畫框'):
-        w('WASD to walk · Drag to look · Select a frame','WASD 移动 · 拖动环视 · 点击画框','WASD 移動 · 拖動環視 · 點擊畫框'));
+    updateHint();
     if(entries.length){
       const left=(Math.min(...entries.map(e=>e.expires))-t)*1000;
       expiry=setTimeout(()=>{quotes=null;update();refresh()},Math.max(50,Math.min(left+50,86400000)));
     }
+  }
+  function updateHint(){
+    hint.textContent=unavailable?w('Bookings offline · Reconnecting…','展位连接中…','展位連線中…'):
+      !touch?w('WASD to walk · Drag to look · Select a frame','WASD 移动 · 拖动环视 · 点击画框','WASD 移動 · 拖動環視 · 點擊畫框'):
+      room.index>=0?w('Tap for details · Drag to walk again','轻点查看详情 · 拖动恢复摇杆','輕點查看詳情 · 拖曳恢復搖桿'):
+      w('Drag to look · Tap a frame','拖动环视 · 点选画框','拖動環視 · 點選畫框');
   }
   async function refresh(number){
     const serial=++rev;
@@ -135,7 +146,7 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   get('#gNext').onclick=()=>room.next(1);
   get('#gHome').onclick=()=>room.focus(-1);
   get('#gExit').onclick=back;
-  get('#gApply').onclick=()=>flow.start(room.index);
+  get('#gApply').onclick=()=>exhibitHere(room.index);
   get('#gClose').onclick=back;
 
   const pad=get('#gStick'),knob=pad.firstElementChild;
@@ -155,7 +166,15 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   const poll=setInterval(()=>{if(!document.hidden)refresh()},45000);
   update();
   refresh();
-  return {back,get busy(){return !curtain.hidden},get motion(){return room.motion},get action(){return room.action},get locked(){return flow.locked},step:(time,dt)=>{if(curtain.hidden)room.step(time,dt)},dispose(){
+  function step(time,dt){
+    if(!curtain.hidden)return;
+    room.step(time,dt);
+    // The full-width plaque needs the bottom corners in portrait. Restore
+    // the pad on any return to free movement, including a drag or camera switch.
+    const focused=room.index>=0;
+    if(touch&&pad.hidden!==focused){pad.hidden=focused;updateHint()}
+  }
+  return {back,get busy(){return !curtain.hidden},get motion(){return room.motion},get action(){return room.action},get locked(){return flow.locked},step,dispose(){
     done=true;clearInterval(countdown);clearInterval(poll);clearTimeout(expiry);flow.clear();
     window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resume);
     room.dispose();renderer.dispose();renderer.forceContextLoss();

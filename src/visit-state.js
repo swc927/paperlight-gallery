@@ -22,7 +22,7 @@ export function pose(value){
   const g=value.gesture;
   if(Object.hasOwn(value,'gesture')&&Number.isInteger(g)&&g>=0&&g<=255)state.gesture=g;
   if('y' in value)state.y=wing===7&&Number.isFinite(value.y)?clamp(value.y,0,3.34):0;
-  if('pose' in value)state.pose=['wave','highfive','glasses','coffee','camera','cheer','sit','sitCoffee','runway'].includes(value.pose)?value.pose:'';
+  if('pose' in value)state.pose=['wave','highfive','glasses','coffee','camera','cheer','sit','sitCoffee','sitTea','runway'].includes(value.pose)?value.pose:'';
   if('welcomes' in value)state.welcomes=value.welcomes===true;
   // Retain the outside pose for the return journey. A separate, bounded
   // floor pose cannot move a player in a different room.
