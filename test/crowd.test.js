@@ -1,3 +1,4 @@
+import {walkYaw,sampleYaw} from '../src/walk-direction.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {bendStep,clearSpace,steer} from '../src/crowd.js';
@@ -55,5 +56,40 @@ test('Swimmers and the float yield to two crossing players within the pool walls
       for(const q of occupied)assert.ok(gap(p,q)>=(i===3?1.619:1.239));
       occupied.push(p);
     }
+  }
+});
+
+test('Rooftop guests settle at an occupied stop and resume once it clears',()=>{
+  for(const hz of [20,30,60,120]){
+    const dt=1/hz,guest={x:.92,z:4},goal={x:1,z:4};
+    let p={x:-2,z:4},previous;
+    for(let i=0;i<hz*6;i++){
+      const dx=goal.x-p.x,dz=goal.z-p.z;
+      const step=Math.min(1,1.92*dt/(Math.hypot(dx,dz)||1));
+      const wait=i<hz*4;
+      const q=steer({x:p.x+step*dx,z:p.z+step*dz},p,wait?[guest]:[],1.16,dt,null,goal);
+      if(wait)assert.ok(gap(guest,q)>1.159);
+      if(wait&&i>=hz*2){
+        previous??=p;
+        assert.ok(gap(previous,q)<.001,'should wait without changing sides');
+      }
+      p=q;
+    }
+    assert.ok(gap(p,goal)<.001);
+  }
+});
+
+test('Small position corrections leave a stopped bear looking at its target',()=>{
+  for(const hz of [20,30,60,120]){
+    const dt=1/hz;
+    for(const side of [1,-1]){
+      assert.equal(walkYaw(0,side*.12*dt,0,dt,0),0);
+      assert.equal(sampleYaw(0,side*.01,0,dt,0,0,.04),0);
+      assert.ok(Math.abs(sampleYaw(0,0,-2*dt,dt,0,2,.2))<=9*dt);
+    }
+    // A real reversal must complete. Never lock the bear into its old yaw.
+    let yaw=0;
+    for(let i=0;i<hz;i++)yaw=sampleYaw(yaw,0,-2*dt,dt,0,2,.2);
+    assert.ok(Math.cos(yaw)<-.99);
   }
 });

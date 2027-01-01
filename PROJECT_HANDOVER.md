@@ -1,5 +1,15 @@
 # PhantaBear handover
 
+## 2.6.5 · Stable walking in a crowd
+
+Previous source `26a4369` and player `32d38ff`. Use the fast public build and release instructions under 2.6.0. For rollback restore the previous reviewed index in a new release commit. The gallery uses the same 93 prints, 65 external assets, packet format and server configuration.
+
+1. With default visitor tricks, leave the camera at Sakura Court for at least 67 seconds. In the earlier player, #4261 could alternate between two headings for more than seven seconds from about 36 seconds in. The blocked print near #6044 was especially visible on a phone around 56 seconds. Compare the same input on both builds.
+2. In `src/crowd.js`, visitors steer through clear passes and settle at the edge of an occupied destination. The gallery, theatre, VVIP room, deck and pool use the route goal before limiting the frame step. `src/walk-traffic.js` chooses a free spot or an outside path for a tap. If blocked it stops trying. Preserve manual input and connected waypoints including the pool steps.
+3. Guards keep their passing side, check the path around stationary groups and wait for crossing readers. Keep the planner local to nearby bodies and preserve the two guards at the door. Remote movement uses the reported facing when the final position correction is too small to tell which way to turn.
+4. Run `npm test`. Serve the fast build on localhost, set PLAYER_URL and run `node test/crowd.mjs --extended` and `node test/crowd.mjs --extended --webkit`. The long replays check both viewports and then the local two-player crossing. Watch for repeated turns over 0.48 radians and significant walking inside a 0.12 m radius. Also check the old spacing, reverse travel and abrupt step limits. Use `--room` for quick multiplayer repeats.
+5. Recheck the guard radio and footwork, 12-player room and host handoff, shared visitors, VVIP, swimming, props and furniture. Compare simulated mobile startup and frame intervals separately from physical phone tests. Use solo opening and entrance checks on the live site. Keep multiplayer test rooms and simulated payments local.
+
 ## 2.6.4 · Passing other bears
 
 Previous source `d30118f` and player `941e98a`. Follow the 2.6.0 fast public build procedure. Restore the previous reviewed index in a new commit for rollback. The 65 external assets, 93-print collection, room protocol and server endpoints stay the same.

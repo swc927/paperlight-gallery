@@ -1,5 +1,5 @@
 import {clearSpace} from './crowd.js';
-import {walkYaw} from './walk-direction.js';
+import {sampleYaw} from './walk-direction.js';
 import {sharedStage,readStage,areaKey,skies} from './shared-stage.js';
 import {showDuration} from './show-kinds.js';
 import {durations} from './social-actions.js';
@@ -95,7 +95,7 @@ export function roomLife({bears,visit,invites,tune,weather}){
     for(const g of people){
       const row=positions.get(g.bear);
       if(!row){if(g.encounter?.shared)delete g.encounter;continue}
-      const [,x,z,y,,flag]=row,p=g.root.position,r=g.root.rotation;
+      const [,x,z,y,pace,flag]=row,p=g.root.position,r=g.root.rotation;
       const ox=p.x,oz=p.z,dx=x/100-p.x,dz=z/100-p.z;
       const k=dx*dx+dz*dz>2.25?1:blend;
       p.x+=dx*k;p.z+=dz*k;
@@ -109,7 +109,7 @@ export function roomLife({bears,visit,invites,tune,weather}){
       const idle=r.y+Math.atan2(Math.sin(delta),Math.cos(delta))*k;
       // A room sample can already be looking at a print while this browser
       // is still finishing the approach. Teleports have no walking phase.
-      r.y=k===1?idle:walkYaw(r.y,p.x-ox,p.z-oz,dt,idle);
+      r.y=k===1?idle:sampleYaw(r.y,p.x-ox,p.z-oz,dt,idle,pace/100,Math.hypot(dx,dz));
       g.speed=k===1||!dt?0:Math.min(3,Math.hypot(p.x-ox,p.z-oz)/dt);
       if(g.visit)g.visit.phase=g.speed>.05?'walk':'view';
       if(flag){

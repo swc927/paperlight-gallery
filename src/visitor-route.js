@@ -1,4 +1,4 @@
-import {bendStep} from './crowd.js';
+import {bendForVisit} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {planWall,salonConstrain} from './print-plan.js';
 import {clamp} from './world.js';
@@ -158,11 +158,14 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
   const delays=full?[4.2,.7,1.85,5.65,2.56,3.12,-1.91,4.73,-1.25,1.06,3.95,-2.6,-1.8,5,-.35,2.12]
     :[9.45,3.45,12.45,6.45,.45];
   const people=paths.map(()=>({visit:{},before:{}}));
-  const walkers=[];
+  const walkers=[],players=[],goal={};
   let time=0,previousPlayer;
   function update(dt,actors,player,initial,friends=[]){
     const user=actors[player].root.position;
-    if(full)for(let i=0;i<people.length;i++)walkers[i]=actors[people[i].id].root.position;
+    if(full){
+      for(let i=0;i<people.length;i++)walkers[i]=actors[people[i].id].root.position;
+      players.length=0;players.push(user,...friends);
+    }
     for(let k=0;k<paths.length;k++){
       const {id,visit}=people[k],actor=actors[id],{position:p,rotation}=actor.root;
       if(full){
@@ -186,11 +189,9 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
       const preTurn=full&&!initial?turnForVisit(actor,next.x-p.x,next.z-p.z,dt):null;
       if(preTurn!=null){next.x=p.x;next.z=p.z}
       if(!initial){
+        goal.x=next.x;goal.z=next.z;
         avoid(next,p,user,dt,people[k]);
-        if(full){
-          bendStep(next,p,walkers,1.28,dt);
-          if(friends.length)bendStep(next,p,friends,1.12,dt);
-        }
+        if(full)bendForVisit(next,p,goal,dt,walkers,1.28,players,1.12);
       }
       const distance=gap(p,next);
       actor.speed=dt&&distance>1e-8?Math.min(1.82,distance/dt):0;

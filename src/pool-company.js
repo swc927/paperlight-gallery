@@ -52,13 +52,13 @@ function insideWater(p){
   p.x=T.MathUtils.clamp(p.x,-7.87,7.87);p.z=T.MathUtils.clamp(p.z,-8.92,.94);
 }
 export function swimStep(p,i,clock,dt,avoid,fresh){
-  const path=lane(i,clock);
+  const path=lane(i,clock),goal={x:path.x,z:path.z};
   if(!fresh){
     const dx=path.x-p.x,dz=path.z-p.z;
     const k=Math.min(1-Math.exp(-dt*10),dt*2.7/(Math.hypot(dx,dz)||1));
     path.x=p.x+dx*k;path.z=p.z+dz*k;
   }
-  steer(path,p,avoid,i===3?1.62:1.24,fresh?0:dt,insideWater);
+  steer(path,p,avoid,i===3?1.62:1.24,fresh?0:dt,insideWater,goal);
   return path;
 }
 

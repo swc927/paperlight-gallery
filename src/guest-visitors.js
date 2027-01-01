@@ -175,13 +175,14 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,con
         bend=side*(pass*1.13-dx)*t*t*(3-2*t);
       }
       goal.x+=bend;
+      const destination={x:goal.x,z:goal.z};
       // Keep the original route clock, including the shared performance
       // timing. Limit how fast a displaced visitor returns to the route.
       if(person.placed||roomTime==null){
         const dx=goal.x-p.x,dz=goal.z-p.z,d=hypot(dx,dz),limit=1.23*dt;
         if(d>limit){goal.x=p.x+dx*limit/d;goal.z=p.z+dz*limit/d}
       }
-      const {x,z,yaw,attention,target}=steer(goal,p,others,1.1,dt,constrain);
+      const {x,z,yaw,attention,target}=steer(goal,p,others,1.1,dt,constrain,destination);
       person.placed=true;
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const stepX=x-p.x,stepZ=z-p.z;

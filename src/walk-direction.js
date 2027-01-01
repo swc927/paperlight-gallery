@@ -12,13 +12,24 @@ export function pivotFirst(yaw,dx,dz,dt){
 }
 
 // Follow actual displacement after walls, neighbours and network smoothing.
-// A sudden correction can demand a bigger turn than the normal easing rate.
-// Keep the step in front of the body without forcing a long spin.
+// Near a stop, small contact corrections can be perpendicular to the
+// route. Keep the idle gaze for shuffles and cap turns during a stride.
 export function walkYaw(yaw,dx,dz,dt,atRest){
   if(!dt)return yaw;
-  if(dx*dx+dz*dz<=(dt*.035)**2)return atRest;
+  const step2=dx*dx+dz*dz;
+  if(step2<=(dt*.18)**2)return atRest;
   const error=arc(Math.atan2(dx,dz)-yaw);
-  return yaw+error-limit(error*Math.exp(-dt*16),1);
+  const rate=step2<.02**2&&step2<(dt*.65)**2?7:16;
+  return yaw+limit(error-limit(error*Math.exp(-dt*16),1),dt*rate);
+}
+
+// A received position is rounded to centimetres. While a remote bear
+// settles, those corrections are too short to give a reliable direction.
+// Follow its transmitted heading there and ease into real changes of course.
+export function sampleYaw(yaw,dx,dz,dt,idle,speed,remaining){
+  if(!dt)return yaw;
+  const next=speed<.1&&remaining<.08?idle:walkYaw(yaw,dx,dz,dt,idle);
+  return yaw+limit(arc(next-yaw),dt*9);
 }
 
 // Pivot once on leaving or rejoining the regular route. Reissuing a pivot

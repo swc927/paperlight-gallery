@@ -50,7 +50,7 @@ function onDeck(ids,bears){
       const pivot=turnForVisit(g,dx,dz,dt);
       const t=pivot!=null?0:Math.min(1,dt*1.92/(d||1));
       p.x+=dx*t;p.z+=dz*t;
-      steer(p,{x:ox,z:oz},occupied,1.16,dt,q=>{q.z=Math.max(3.25,Math.min(8.5,q.z))});
+      steer(p,{x:ox,z:oz},occupied,1.16,dt,q=>{q.z=Math.max(3.25,Math.min(8.5,q.z))},{x:ox+dx,z:oz+dz});
       occupied.push(p);
       const target=goal?.look;
       const yaw=target?Math.atan2(target.x-p.x,target.z-p.z):

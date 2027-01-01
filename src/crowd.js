@@ -31,8 +31,30 @@ export function bendStep(p,from,obstacles,space,dt){
   return len;
 }
 
-export function steer(p,from,obstacles,space,dt,constrain){
-  const len=bendStep(p,from,obstacles,space,dt);
+// Save tangent steering for an open pass. Beside two bodies the nearest
+// shoulder can change every frame. At an occupied stop there is no way
+// through. In both cases let the separation pass settle the last step.
+export function bendForVisit(p,from,goal,dt,walkers,space,players,clearance){
+  if(!dt||p.x===from.x&&p.z===from.z)return;
+  let near;
+  for(let i=0;i<(players?2:1);i++){
+    const bodies=i?players:walkers,r=i?clearance:space;
+    for(const q of bodies){
+      if(q===p||q===from)continue;
+      if((from.x-q.x)**2+(from.z-q.z)**2>(r+.65)**2)continue;
+      if(near||(goal.x-q.x)**2+(goal.z-q.z)**2<(r+.04)**2)return;
+      near=bodies;
+    }
+  }
+  if(near)bendStep(p,from,near,near===players?clearance:space,dt);
+}
+
+export function steer(p,from,obstacles,space,dt,constrain,goal){
+  let len;
+  if(goal){
+    len=Math.hypot(p.x-from.x,p.z-from.z);
+    bendForVisit(p,from,goal,dt,obstacles,space);
+  }else len=bendStep(p,from,obstacles,space,dt);
   clearSpace(p,obstacles,space,constrain);
   // In a bottleneck it is better to wait one step than jump over a
   // neighbour. Only wait if the old spot is still free.

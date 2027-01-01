@@ -1,6 +1,7 @@
 // The VVIP salon uses an independent renderer. Its only external resources
 // are confirmed exhibition images. House portraits use the local collection.
-import {clearSpace,steer} from './crowd.js';
+import {clearSpace} from './crowd.js';
+import {playerStep} from './walk-traffic.js';
 import {salonParty} from './salon-party.js';
 import {pickShowOff} from './show-off.js';
 import {createGuestVisitors} from './guest-visitors.js';
@@ -585,7 +586,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
         const from={x:eye.x,z:eye.z};
         eye.x+=d*(x*c-y*s);eye.z-=d*(x*s+y*c);
         const others=crew?crew.positions.slice(1).concat(patrons.positions):patrons.positions;
-        steer(eye,from,others,1.06,dt,collide);
+        playerStep(eye,from,others,dt,collide,true,1.06);
       }else if(target){
         const k=reduced?1:1-Math.exp(-6.5*dt);
         for(const p in target)eye[p]+=(target[p]-eye[p])*k;

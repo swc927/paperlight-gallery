@@ -10,7 +10,11 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit PhantaBear 2.6.4
+## Visit PhantaBear 2.6.5
+
+Tap beyond two friends standing together to walk around them. If a bear is already sitting where you tapped, yours stops beside it. When an aisle is completely blocked, use the joystick or tap a new spot to continue. Watch the bouncers let visitors cross before they resume their rounds.
+
+**小熊会绕路了** · 两位朋友并排站着时，点按他们身后的地面，小熊就会绕过去。如果点到已有小熊坐着的位置，你的小熊会在旁边停下。通道完全被挡住时，可以用摇杆或点按别处继续走。
 
 In Sakura Court, watch the bouncer step aside when a visitor comes over to show a trick. Invite a friend and walk towards each other. Your bears can pass on either side, then carry on towards the art. Visitors also make room in the VVIP salon and the rooftop pool.
 

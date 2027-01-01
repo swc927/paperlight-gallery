@@ -1,4 +1,4 @@
-import {bendStep} from './crowd.js';
+import {bendForVisit} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {salons,placements,readersFor,salonReadersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
@@ -122,8 +122,7 @@ function move(group,actors,time,dt,initial){
     const k=initial?1:s.pivot!=null?0:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
     if(nearby.length&&!initial&&k){
-      bendStep(p,before,walkers,1.37,dt);
-      if(dest) bendStep(p,before,nearby,1.18,dt);
+      bendForVisit(p,before,goal,dt,walkers,1.37,nearby,1.18);
     }
     limit(p,room);
   }

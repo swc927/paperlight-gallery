@@ -1,5 +1,5 @@
 import {clearSpace} from './crowd.js';
-import {walkYaw} from './walk-direction.js';
+import {walkYaw,sampleYaw} from './walk-direction.js';
 import {CircleGeometry,Mesh,MeshBasicMaterial,Vector3} from 'three';
 import {makeBear} from './bear-rig.js';
 import {makeProps} from './social-play.js';
@@ -129,7 +129,8 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     if(tag)clearSpace(q,positions,1.04,constrain);
     const idle=turn(body.rotation.y,p.yaw,snap?1:Math.min(1,dt*12));
     const speed=tag?(snap||!dt?0:Math.min(3,Math.hypot(q.x-oldX,q.z-oldZ)/dt)):p.speed;
-    body.rotation.y=speed>.035?walkYaw(body.rotation.y,q.x-oldX,q.z-oldZ,dt,idle):idle;
+    if(tag&&!snap)body.rotation.y=sampleYaw(body.rotation.y,q.x-oldX,q.z-oldZ,dt,idle,p.speed,d);
+    else body.rotation.y=speed>.035?walkYaw(body.rotation.y,q.x-oldX,q.z-oldZ,dt,idle):idle;
     g.placed=true;
     const distance=q.distanceToSquared(camera.position);
     anchor.set(q.x,1.87,q.z).project(camera);

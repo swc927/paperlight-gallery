@@ -234,3 +234,74 @@ test('first room clock correction does not jump a nearby guard into a different 
   assert.ok(gap(first,next)<1.83/60);
   assert.ok(gap(next,me)>1.15&&gap(next,friend)>1.15);
 });
+
+test('a guard commits to a passing shoulder and finishes its sidestep before looking around',()=>{
+  const camera={...eye,y:4};
+  // The first spot made the lane alternate every frame. At the second
+  // the last few centimetres of a sidestep repeatedly restarted the scan.
+  for(const [x,z] of [[-16.75,-7],[-21.5,-6]])for(const hz of [20,60]){
+    const scene=new Scene(),team=createPatrols(scene,7),me=new Vector3(x,0,z);
+    const reversals=[];
+    let lastYaw,lastTurn=0;
+    for(let i=0;i<hz*13;i++){
+      team.step(i/hz,1/hz,camera,me,[],null,true);
+      const guard=visible(scene).find(o=>o.userData.patrol===1);
+      assert.ok(guard);
+      assert.ok(gap(guard.position,me)>1.15);
+      const yaw=guard.rotation.y,turn=lastYaw==null?0:yaw-lastYaw;
+      if(turn*lastTurn<-.3/hz**2){
+        reversals.push(i);
+        if(reversals.length>3)assert.ok(i-reversals.at(-4)>hz/2,'guard kept switching sides');
+      }
+      lastYaw=yaw;lastTurn=turn;
+    }
+  }
+});
+
+test('a pair in the aisle cannot trap a patrol against the sofa or force it to jump',()=>{
+  const camera={...eye,y:4},unit=assignments(salons)[0];
+  for(const hz of [20,60]){
+    const scene=new Scene(),team=createPatrols(scene,7);
+    const me=new Vector3(-21.5,0,-6),friend=new Vector3(-20.21,0,-6);
+    const ground=[me,friend],roster=ground.map(p=>({...p,wing:7}));
+    let previous;
+    for(let i=0;i<=hz*21;i++){
+      const time=i/hz;
+      team.step(time,1/hz,camera,me,[],{time,roster},true,null,ground);
+      const guard=visible(scene).find(o=>o.userData.patrol===1);
+      assert.ok(guard);
+      const p=guard.position;
+      for(const q of ground)assert.ok(gap(p,q)>1.15);
+      assert.ok(gap(p,unit.room)>=3.89&&gap(p,unit.room)<=8.33);
+      if(previous)assert.ok(gap(previous,p)<1.83/hz,'jumped out of the crowd');
+      previous=p.clone();
+    }
+    assert.ok(gap(previous,circuit(unit,21))<.03,'still stuck behind the pair');
+  }
+});
+
+test('the second Sakura guard waits as a reader crosses behind a departing visitor',()=>{
+  const camera={...eye,y:4},clamp=t=>Math.min(1,Math.max(0,t));
+  for(const hz of [20,60]){
+    const scene=new Scene(),team=createPatrols(scene,7);
+    const readers=[0,1].map(()=>({root:{position:new Vector3()},rig:{root:{visible:true}}}));
+    let previous,backward=0;
+    for(let i=0;i<=hz*13;i++){
+      const time=39+i/hz;
+      readers[0].root.position.set(-19.78+2.02*clamp((time-44.5)/1.1),0,-6.49);
+      readers[1].root.position.set(-19.48,0,-4.47-1.98*clamp((time-44.49)/1.045));
+      team.step(time,1/hz,camera,focus,readers,null,true);
+      const guard=visible(scene).find(o=>o.userData.patrol===10);
+      if(!i)continue;
+      assert.ok(guard);
+      for(const reader of readers)assert.ok(gap(guard.position,reader.root.position)>1.15);
+      if(previous){
+        const step=guard.position.clone().sub(previous),d=step.length();
+        backward=d>.0007&&step.dot(guard.getWorldDirection(new Vector3()))<-.25*d?backward+d:0;
+        assert.ok(backward<.25,'walked into an approaching reader and slid backwards');
+      }
+      previous=guard.position.clone();
+    }
+    assert.ok(previous.x> -18,'continued the patrol');
+  }
+});

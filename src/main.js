@@ -1,3 +1,4 @@
+import {walkTarget,playerStep} from './walk-traffic.js';
 import {clearSpace,steer} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
@@ -1197,6 +1198,18 @@ function movePlayer(dt) {
   else yaw+=spin;
   const v=new V(right*Math.cos(yaw)-forward*Math.sin(yaw),0,-forward*Math.cos(yaw)-right*Math.sin(yaw));
   if(v.lengthSq()>.0025){autowalk=null;emote='';guide=-1}
+  let traffic=wing===ROOF?deckSeats:null;
+  if(__PAGES__&&bearMode&&visit?.active&&!sharedSeat()&&(autowalk||v.lengthSq()||drift.lengthSq())){
+    // Steer only around players sharing this floor. The sender still owns
+    // the other player's position.
+    const peers=visit.others().filter(g=>!g.privateSalon&&g.wing===wing&&
+      (wing!==ARCADE||(g.y>1.5)===upper)&&Math.abs(g.x-p.x)<3&&Math.abs(g.z-p.z)<3);
+    if(peers.length)traffic=traffic?peers.concat(traffic):peers;
+  }
+  if(autowalk){
+    autowalk=walkTarget(p,autowalk,traffic,dt,constrain);
+    if(!autowalk)drift.set(0,0,0);
+  }
   if(autowalk){
     v.copy(autowalk).sub(p);v.y=0;
     if(v.length()<.13){v.set(0,0,0);autowalk=autowalk.next??null}
@@ -1222,18 +1235,7 @@ function movePlayer(dt) {
     p.addScaledVector(v,dt*stride);
     drift.copy(v).multiplyScalar(stride);
   }
-  let traffic=wing===ROOF?deckSeats:null;
-  if(__PAGES__&&bearMode&&visit?.active&&!sharedSeat()&&(p.x!==ox||p.z!==oz)){
-    // Use current network coordinates for steering. Other clients retain
-    // authority over their avatars, even during a head-on encounter.
-    const peers=visit.others().filter(g=>!g.privateSalon&&g.wing===wing&&
-      (wing!==ARCADE||(g.y>1.5)===upper)&&Math.abs(g.x-ox)<3&&Math.abs(g.z-oz)<3);
-    if(peers.length){
-      traffic=traffic?peers.concat(traffic):peers;
-      if(autowalk&&peers.some(g=>separation(g,autowalk)<1.18&&separation(g,p)<1.21))autowalk=null;
-    }
-  }
-  if(traffic)steer(p,{x:ox,z:oz},traffic,1.18,dt,constrain);
+  if(traffic)playerStep(p,{x:ox,z:oz},traffic,dt,constrain,!autowalk);
   else constrain(p);
   if(__PAGES__&&wing===ARCADE&&!upper){
     clearGuards(p,.63);
@@ -1262,7 +1264,7 @@ function stepFriends(dt) {
       const pivot=placed?turnForVisit(a,dx,dz,dt):null;
       const step=!placed?1:pivot!=null?0:Math.min(1,dt*1.92/(d||1));
       const next={x:p.x+dx*step,z:p.z+dz*step};
-      steer(next,p,occupied,1.16,placed?dt:0,deck.constrain);
+      steer(next,p,occupied,1.16,placed?dt:0,deck.constrain,{x:p.x+dx,z:p.z+dz});
       const ux=next.x-p.x,uz=next.z-p.z;
       p.set(next.x,0,next.z);occupied.push(p);
       a.speed=placed&&dt?Math.min(3,Math.hypot(ux,uz)/dt):0;

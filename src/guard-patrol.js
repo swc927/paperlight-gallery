@@ -58,12 +58,21 @@ export function passingLane(p,players,readers=[],ahead=p,unit={}){
     if(p.r+lane<inner||p.r+lane>outer||ahead.r+lane<inner||ahead.r+lane>outer)continue;
     const x=p.x+p.dx*lane+p.dz*lateral,z=p.z+p.dz*lane-p.dx*lateral;
     const vx=ahead.x+ahead.dx*lane+ahead.dz*lateral-x,vz=ahead.z+ahead.dz*lane-ahead.dx*lateral-z;
-    let cost=.6*lane*lane+.65*(lane-lane0)**2+.72*lateral*lateral+.5*(lateral-current)**2;
+    // Once the route is clear, returning to the circuit must cost less
+    // than keeping a permanent half-metre offset.
+    let cost=.6*lane*lane+.5*(lane-lane0)**2+.72*lateral*lateral+.5*(lateral-current)**2;
     // Leave the outside path open for groups entering together. Avoid
     // switching shoulders halfway through passing a moving player.
     if(pairs)cost+=lane>0?6*lane*lane:1.3*(lane+1)**2;
     if(current*lateral<-.03)cost+=5;
-    if(!pairs&&unit.yaw!=null&&Math.abs(lane)>Math.abs(lane0)+.1)cost+=2.5*(1-Math.sign(lane-lane0)*facing);
+    // A sidestep turns the guard's body. Charging for the new facing
+    // every frame can invalidate the very detour that caused that turn.
+    // Keep a small preference for the chosen route until it clears.
+    const committed=lane===unit.toLane&&lateral===unit.toSide;
+    if(!committed){
+      if(!pairs&&unit.yaw!=null&&Math.abs(lane)>Math.abs(lane0)+.1)cost+=2.5*(1-Math.sign(lane-lane0)*facing);
+      if((unit.toLane??0)*lane<0)cost+=2;
+    }
     for(const q of traffic){
       const dx=x-q.x,dz=z-q.z,ux=vx-(q.vx??0)*horizon,uz=vz-(q.vz??0)*horizon;
       const a=clamp(-(dx*ux+dz*uz)/(ux*ux+uz*uz||1),0,1);
@@ -72,7 +81,7 @@ export function passingLane(p,players,readers=[],ahead=p,unit={}){
     if(cost<best){best=cost;choice=lane;side=lateral}
     if(!cost)break;
   }
-  unit.toSide=side;
+  unit.toLane=choice;unit.toSide=side;
   return choice;
 }
 
@@ -86,6 +95,81 @@ function constrain(p,room){
   }
 }
 
+// A lane can be free ahead but cut through friends on the way there.
+// Keep a reachable shoulder until the path opens again. Probe only if
+// the actual path is blocked, including a guard lagging behind a group.
+function blocked(a,b,traffic,room,slow=false){
+  const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
+  if(!d2)return false;
+  for(let i=-1;i<traffic.length;i++){
+    const q=i<0?room:traffic[i],r=i<0?inner:(q.space??clearance);
+    if(slow&&i>=0&&q.vx*q.vx+q.vz*q.vz>.36)continue;
+    const x=q.x-a.x,z=q.z-a.z,t=clamp((x*dx+z*dz)/d2,0,1);
+    if(t>0&&(x-t*dx)**2+(z-t*dz)**2<r*r-1e-6)return true;
+  }
+  return false;
+}
+const shoulders=Array.from({length:12},(_,i)=>[cos(i*PI/6),sin(i*PI/6)]);
+function detour(unit,p,traffic){
+  const {room,via}=unit;
+  if(gap2(unit,p)<.16||!blocked(unit,p,traffic,room,!via)){
+    unit.via=null;unit.retry=0;return p;
+  }
+  if(via&&gap2(unit,via)>.1**2&&!blocked(unit,via,traffic,room))return via;
+  if(unit.last<unit.retry)return unit;
+  // Only search around nearby bodies. Moving groups can always close
+  // a path again, so keep just the first step of the shortest clear path.
+  const nodes=[unit,p];
+  function around(q,r){
+    for(const [dx,dz] of shoulders){
+      const s={x:q.x+r*dx,z:q.z+r*dz};
+      if(gap2(room,s)>outer**2||gap2(room,s)<inner**2||gap2(unit,s)<.1**2)continue;
+      if(!traffic.some(t=>t.space!==0&&gap2(s,t)<clearance**2))nodes.push(s);
+    }
+  }
+  const nearby=traffic.filter(q=>q.space!==0&&gap2(unit,q)<3.1**2);
+  nearby.sort((a,b)=>gap2(unit,a)-gap2(unit,b));
+  for(let i=0;i<Math.min(4,nearby.length);i++)around(nearby[i],1.31);
+  // Rejoin by the outer edge of the sofa if the patrol has gone on ahead.
+  if(blocked(unit,p,[],room))around(room,4.4);
+  const cost=nodes.map(()=>Infinity),first=[],closed=[];
+  cost[0]=0;
+  for(;;){
+    let i=-1;
+    for(let j=0;j<nodes.length;j++)if(!closed[j]&&(i<0||cost[j]<cost[i]))i=j;
+    if(!Number.isFinite(cost[i]))break;
+    if(i===1){unit.via=first[i];return unit.via}
+    closed[i]=true;
+    for(let j=1;j<nodes.length;j++){
+      if(closed[j])continue;
+      const total=cost[i]+Math.sqrt(gap2(nodes[i],nodes[j]));
+      if(total>=cost[j]||blocked(nodes[i],nodes[j],traffic,room))continue;
+      cost[j]=total;first[j]=first[i]??nodes[j];
+    }
+  }
+  unit.via=null;unit.retry=unit.last+.25;
+  return unit;
+}
+
+// A reader may be walking across the gap between the guard and a
+// detour. Let a fast crossing finish if a step would cut them off.
+// Keep steering if the reader is instead heading straight at the guard.
+function crossing(unit,traffic,dx,dz,d){
+  if(d<.08)return false;
+  const scale=Math.min(1.82/d,1/.65);
+  for(const q of traffic){
+    const v2=q.vx*q.vx+q.vz*q.vz;
+    if(q.player||v2<1.2**2)continue;
+    const x=q.x-unit.x,z=q.z-unit.z,a=clamp(-(x*q.vx+z*q.vz)/v2,0,.65);
+    const safe=(x+q.vx*a)**2+(z+q.vz*a)**2;
+    if(a<=0||safe<.9**2)continue;
+    const vx=q.vx-dx*scale,vz=q.vz-dz*scale;
+    const b=clamp(-(x*vx+z*vz)/(vx*vx+vz*vz||1),0,.65);
+    if((x+vx*b)**2+(z+vz*b)**2<Math.min(1.24**2,safe-.01))return true;
+  }
+  return false;
+}
+
 // The circuit describes the destination and the stationary lookout angle.
 // Follow the actual displacement around readers, even during a lookout stop.
 function approach(unit,p,lane,clock,dt,traffic){
@@ -95,7 +179,7 @@ function approach(unit,p,lane,clock,dt,traffic){
     gap2(p,circuit(unit,unit.last))>1.5**2);
   unit.last=clock;
   if(fresh){
-    unit.lane=lane;unit.shift=unit.toSide;
+    unit.lane=lane;unit.shift=unit.toSide;unit.via=null;unit.retry=0;
     unit.stride=p.distance;
   }else{
     unit.shift+=clamp(damp(unit.shift,unit.toSide,5,dt)-unit.shift,-1.59*dt,1.59*dt);
@@ -105,16 +189,19 @@ function approach(unit,p,lane,clock,dt,traffic){
   unit.limit??=q=>constrain(q,unit.room);
   clearSpace(p,traffic,1.21,unit.limit);
   if(!fresh){
-    const dx=p.x-unit.x,dz=p.z-unit.z,d=Math.hypot(dx,dz);
-    // Ignore the final centimetres of lane settling at a stop so they
-    // don't interrupt the scan. At walking speed use even tiny frame steps.
-    const travel=d>.018||(p.speed>.01&&d>1e-7);
+    const goal=detour(unit,p,traffic);
+    const dx=goal.x-unit.x,dz=goal.z-unit.z,d=Math.hypot(dx,dz);
+    // Finish a sidestep before resuming the lookout animation. Even a
+    // sub-centimetre step is intentional while the lane is still easing.
+    const sliding=Math.abs(unit.lane-lane)>.01||Math.abs(unit.shift-unit.toSide)>.01;
+    const travel=d>.018||(d>1e-7&&(p.speed>.01||sliding));
     const a=(travel?atan2(dx,dz):p.yaw)-unit.yaw;
     const delta=atan2(sin(a),cos(a)),turn=clamp(delta,-3.9*dt,3.9*dt);
     p.yaw=unit.yaw+turn;
     // Turn on the spot first. Release the stride over the last 20 degrees.
     const aligned=1-smoothstep(Math.abs(delta-turn),.06,.35);
-    const moved=travel?Math.min(d,1.82*dt)*aligned:0;
+    const wait=travel&&aligned>0&&crossing(unit,traffic,dx,dz,d);
+    const moved=travel&&!wait?Math.min(d,1.82*dt)*aligned:0;
     const k=moved/(d||1);
     p.x=unit.x+dx*k;p.z=unit.z+dz*k;
     clearSpace(p,traffic,clearance,unit.limit);
