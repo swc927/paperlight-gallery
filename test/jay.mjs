@@ -114,6 +114,15 @@ async function visit(locale,lang,width,height){
     assert(info.includes(photo.author)&&info.includes(photo.license),'Photograph attribution');
     assert(credit.includes(photo.source)&&credit.includes(photo.licenseUrl),'Source and licence links');
     if(i===1)await capture('photo');
+    if(touch&&i===1){
+      await p.setViewportSize({width:568,height:320});
+      await hit(at('[data-jdir="1"]'));
+      await detail.locator('img').first().evaluate(e=>e.decode());
+      assert.ok(await at('#jayScroll').evaluate(n=>n.scrollHeight<=n.clientHeight+1),'Tall concert photo should fit in landscape');
+      await hit(at('[data-jdir="-1"]'));
+      await p.setViewportSize({width,height});
+      await img.evaluate(e=>e.decode());
+    }
     await back(prints);
   }
   await hit(tab('studio'));

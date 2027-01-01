@@ -61,7 +61,7 @@
 #jayDetail{display:flex;flex-direction:column;min-height:0;height:100%;padding-block:min(var(--pad),2dvh)}
 #jayArchive [data-jback]{align-self:flex-start}
 .jaySpread{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);padding-block:min(2dvh,18px)}
-.jayArt{height:100%;display:grid;place-items:center;min-height:0;container-type:size}
+.jayArt{height:100%;display:grid;grid-template:100%/100%;place-items:center;min-height:0;container-type:size}
 .jayArt img,.jayArt canvas{height:100%;width:100%;max-height:none;object-fit:contain}
 .jayArt canvas{width:min(100cqw,100cqh);height:auto}
 @media(max-width:700px) and (orientation:portrait){
