@@ -89,6 +89,8 @@ Each frame has an independent queue. Choose a frame under **Exhibit your bear** 
 
 **One payment window across all six frames.** Browsing prices and checking a receipt never claim the window. If someone is paying, use **Check availability again**. When paying, stay on the page. Reject a stale wallet prompt. If you lose the connection, check MetaMask Activity and choose **Already paid? Check payment** before doing anything else. A fresh window requires storage in this browser so that a reload can recover an interrupted request.
 
+If payment is interrupted, open **MetaMask → Activity** and check the original transfer. Copy its transaction hash into **Exhibit your bear → Already paid? Check payment**. This lookup never requests ETH.
+
 Never share wallet recovery words or a private key. Exhibiting requires one ETH transfer with a unique order reference. The gallery never asks for NFT transfer permission or a separate signature. A direct transfer outside the booking flow cannot be blocked or reversed by the gallery.
 
 1. Select a frame and choose **Find my bears in MetaMask** or enter a number and tap **Check bear**. A previously supplied original that matches the current print loads automatically. Each exhibition requires the owner’s permission.

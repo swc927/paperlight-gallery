@@ -48,6 +48,10 @@ test('The server sends anti-framing headers while retaining per-page policies',(
   const conf=readFileSync(new URL('../deploy/gallery-headers.htaccess',import.meta.url),'utf8');
   assert.match(conf,/Header always set X-Frame-Options "DENY"/);
   assert.match(conf,/Header always set X-Content-Type-Options "nosniff"/);
-  assert.match(conf,/<Files "index\.html">\s+Header always set Content-Security-Policy "frame-ancestors 'none'/);
+  const value=conf.match(/<Files "index\.html">\s+Header always set Content-Security-Policy "([^"]+)"/)?.[1];
+  assert.ok(value);
+  const directives=value.split(';').map(v=>v.trim()).sort();
+  assert.deepEqual(directives,["base-uri 'none'","frame-ancestors 'none'","object-src 'none'","upgrade-insecure-requests"]);
+  assert.match(conf,/Header always set Referrer-Policy "no-referrer"/);
   assert.doesNotMatch(conf,/Header\s+unset|unsafe-inline|unsafe-eval/);
 });

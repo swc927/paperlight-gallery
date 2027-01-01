@@ -59,6 +59,7 @@ final class FakeChain {
         foreach (['id', 'number', 'payer', 'recipient', 'data', 'value', 'slot'] as $key) {
             if ($row[$key] !== $tx[$key]) return ['status' => 'invalid'];
         }
+        if ($tx['status']==='observed') return ['status'=>'pending','observed'=>true];
         return ['status' => $tx['status']];
     }
 }
@@ -302,6 +303,35 @@ try {
     check(!$a->feed()['entries'] && $a->feed()['slots'][0]['nextStart'] === $now,
         'After the final paid turn the frame is immediately free');
     echo "PASS six ordered price tiers, immutable quotes, shared prompt protection, paid queue, privacy and rollover\n";
+
+    // An issue talking to the wallet or chain must never produce a second send.
+    $left = $a->prepare('450',$buyer,$jpeg,2);
+    $right = $b->prepare('451',$buyer,$jpeg,3);
+    $leftId = $left['id'];
+    $prompt = $a->reserve($leftId);
+    $now+=300;
+    check(!$a->feed()['checkoutBusy'],'Abandoned prompt releases at five minutes without a heartbeat');
+    $prompt = $a->reserve($leftId);
+    $unseen = $chain->payment($left,'pending');
+    $a->verify($leftId,$unseen,$prompt['nonce']);
+    $now+=899;
+    $a->verify($leftId,$unseen,$prompt['nonce']);
+    check($a->feed()['checkoutBusy'],'Unindexed receipt gets a temporary global hold');
+    ++$now;
+    check(!$a->feed()['checkoutBusy'],'Polling a missing transaction cannot prolong the global hold');
+    rejects('Unknown transfer still protects this token',fn()=> $b->reserve($leftId));
+    $chain->payments[$unseen]['status']='observed';
+    check($b->verify($leftId,$unseen)===['status'=>'pending'],'Internal mempool signal is private');
+    $now+=1800;
+    rejects('Observed transaction keeps other frames waiting',fn()=> $b->reserve($right['id']),\PaperlightGuest\CheckoutBusy::class);
+    $chain->payments[$unseen]['status']='failed';
+    check($b->verify($leftId,$unseen)['status']==='failed' && !$a->feed()['checkoutBusy'],
+        'A finalized failure releases its hold with no booking');
+    $prompt = $b->reserve($right['id']);
+    $a->verify($leftId,$unseen);
+    check($b->feed()['checkoutBusy'],'Old payment check cannot release another checkout');
+    $b->cancel($right['id'],$prompt['nonce']);
+    echo "PASS abandonment, unindexed expiry, mempool extension, failure release and later prompt isolation\n";
 
     // Reopen a prior SQLite file with both active and unverified pre-tier orders.
     $db = new \PDO('sqlite:'.$dir.'/room.sqlite');
