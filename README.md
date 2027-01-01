@@ -10,7 +10,11 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit PhantaBear 2.6
+## Visit PhantaBear 2.6.1
+
+Two bouncers patrol Sakura Court. Watch the one beside your bear turn, nod and set off around the blossom tree. Each of the other eight salons has its own patrol. Look for different caps, sunglasses and gold or silver trim. Two more doormen stay at the VVIP entrance. Staff leave all the playable bears and all 12 friend places available.
+
+**画廊巡逻** · 樱花庭院有两位黑衣保镖巡逻，另外八个展厅各有一位。靠近时，保镖会转头、点头，还会用耳机联络。两位门卫继续守在 VVIP 入口。
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 
@@ -326,6 +330,8 @@ node test/room-chat.mjs
 node test/room-capacity.mjs
 node test/room-swim.mjs
 node test/room-props.mjs
+node test/guard-patrol.mjs
+node test/guard-patrol.mjs --webkit
 node test/language.mjs
 node test/language.mjs --webkit
 ```

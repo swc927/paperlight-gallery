@@ -1,4 +1,4 @@
-// Two original black-tie ushers for the VVIP threshold. Their uniforms are
+// Original black-tie staff for the VVIP threshold and gallery. Their uniforms are
 // sewn to the moving joints and don't occupy a collector or multiplayer slot.
 import * as T from 'three';
 import {collectionKit,bearLightUniforms} from './collection-kit.js';
@@ -28,8 +28,8 @@ function mesh(points,indices){
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 // Cross-sections of the double-breasted coat, flaring out below the waist.
-function cut(pattern){
-  const points=[],indices=[],n=32;
+function cut(pattern,n=32){
+  const points=[],indices=[];
   for(const [row,[y,w,d]] of pattern.entries()){
     for(let i=0;i<n;i++){
       const a=full*i/n,k=row*n+i,l=row*n+(i+1)%n;
@@ -119,12 +119,16 @@ function label(kit,parent,y,z,width,color){
   }
 }
 
-export function makeDoorman(side){
+// Keep the two handed uniforms as templates. Cloning shares the finished
+// joint buffers, lens shader and soft contact shadow. No textures per patrol.
+const uniforms=new Map();
+function uniform(side){
   const root=new T.Group(),kit=collectionKit(null,shell);
   const {oval,box,tube,ring,add}=kit,aviator=side<0;
   const metal=aviator?0xf6c070:0xc6c2b4;
   root.name=aviator?'VVIP · Concierge':'VVIP · Steward';
-  const coat=joint(root,0,0,0),head=joint(coat,0,1.666,0),arms=[];
+  const coat=joint(root,0,0,0),head=joint(coat,0,1.666,0);
+  coat.name='Guard coat';head.name='Guard head';
   const shape=[[.35,.004,.004],[.35,.371,.26],[.373,.372,.26],[.49,.361,.25],
     [.79,.311,.225],[.95,.328,.233],[1.153,.391,.244],[1.217,.396,.227],[1.26,.35,.201],
     [1.309,.224,.166],[1.35,.15,.126],[1.35,.005,.005]];
@@ -158,18 +162,21 @@ export function makeDoorman(side){
     box(coat,s*.242,.614,.209,.156,.066,.026,silk,.008,.32,s*.19,0,s*.37);
     tube(coat,[[s*.353,.412,.11],[s*.314,.65,.097],[s*.30,.81,.093],[s*.344,1.12,.136]],.004,silk,.19,10);
     const x=s*.181;
-    oval(root,x,.355,0,.139,.25,.145,0x14141c,.1,0,16,3.5);
-    add(root,cut([[.001,.005,.005],[.001,.142,.219],[.015,.155,.234],[.084,.157,.236],
+    const shin=joint(root,x,.46,0),boot=joint(root,x,.155,0),shoe=joint(boot,-x,-.155,0);
+    shin.name='Trouser '+s;
+    boot.name=s>0?'Guard left boot':'Guard right boot';
+    oval(shin,0,-.14,0,.128,.168,.108,0x14141c,.1,0,14,3.5);
+    add(shoe,cut([[.001,.005,.005],[.001,.142,.219],[.015,.155,.234],[.084,.157,.236],
       [.097,.152,.229],[.097,.005,.005]]).translate(x,0,.051),ink,.39);
-    add(root,cut([[.075,.159,.238],[.085,.159,.238]]).translate(x,0,.051),0x3c383e,.52);
-    oval(root,x,.154,.057,.152,.092,.229,ink,.77,0,24,2.9);
-    oval(root,x,.222,-.014,.15,.115,.155,ink,.6,0,16,3.1);
+    add(shoe,cut([[.075,.159,.238],[.085,.159,.238]]).translate(x,0,.051),0x3c383e,.52);
+    oval(shoe,x,.154,.057,.152,.092,.229,ink,.77,0,24,2.9);
+    oval(shoe,x,.222,-.014,.15,.115,.155,ink,.6,0,16,3.1);
     for(let i=0;i<3;i++){
       const y=.242+.02*i,z=.196-.024*i;
-      tube(root,[[x-.078,y-.02,z-.015],[x,y,z],[x+.078,y-.02,z-.015]],.006,stitch,.31,6);
+      tube(shoe,[[x-.078,y-.02,z-.015],[x,y,z],[x+.078,y-.02,z-.015]],.006,stitch,.31,6);
     }
     const upper=joint(coat,s*.357,1.177,0),fore=joint(upper,0,-.276,0);
-    arms.push({s,upper,fore});
+    upper.name='Sleeve '+s;fore.name='Cuff '+s;
     oval(upper,0,-.095,0,.136,.217,.153,cloth,.062,0,18,2.43);
     oval(fore,0,-.097,0,.122,.189,.139,cloth,.074,0,18,2.5);
     oval(fore,0,-.213,0,.121,.05,.134,silk,.56,0,16,2.92);
@@ -225,19 +232,118 @@ export function makeDoorman(side){
     fragmentShader:`varying vec2 st;void main(){gl_FragColor=vec4(.03,.02,.035,.67*pow(max(0.,1.-dot(st,st)),3.));}`
   }));
   shadow.rotation.x=-PI/2;shadow.position.y=.014;root.add(shadow);
-  function step(time,welcome=0){
-    const t=time+(aviator?.8:3.1),w=T.MathUtils.clamp(welcome,0,1);
-    const check=(t%13)-6.3;
-    const listen=(1-w)*T.MathUtils.smoothstep(check,0,.54)*(1-T.MathUtils.smoothstep(check,1.59,2.14));
-    const breath=sin(2.28*t),nod=w*(.09+.14*sin(PI*w))+.064*listen;
+  return root;
+}
+
+function cap(head,variant){
+  const kit=collectionKit(null,shell);
+  const {oval,add,tube,box}=kit;
+  const style=(variant-1)%5;
+  const trim=variant%2?0xd7ab61:0xd3d6dd;
+  // Five black silhouettes. Crowns and peaks sit between the rounded ears,
+  // with the thin piping, embroidered crest and badge in the same batch.
+  const crown=(rows,color=cloth,gloss=.12)=>add(head,cut(rows,20),color,gloss);
+  const band=(y,w,d,h,color=trim,shine=1.12)=>
+    crown([[y,w,d],[y+h,w,d]],color,shine);
+  const brim=(depth,span)=>oval(head,0,.285,depth,span,.023,.174,ink,.51,0,20,2.9);
+  let front=.336;
+  if(style===0){
+    // Peaked cap, polished visor, braided chinstrap.
+    crown([[.281,.322,.293],[.371,.336,.311],[.42,.384,.34],[.479,.371,.331],[.52,.21,.18],[.524,.002,.002]]);
+    band(.29,.33,.303,.071,ink,.45);
+    band(.307,.334,.308,.013);brim(.294,.325);
+    front=.343;
+  }else if(style===1){
+    // Off-centre beret with a rolled black edge.
+    oval(head,.038,.39,-.005,.374,.142,.322,0x292936,.1,-.21,22,2.3);
+    band(.283,.33,.308,.063,ink,.32);band(.291,.333,.31,.008);
+    front=.294;
+  }else if(style===2){
+    // Short fedora, pinched crown and silk ribbon.
+    oval(head,0,.304,.023,.45,.029,.413,ink,.29,0,24,2.7);
+    crown([[.3,.333,.306],[.517,.299,.265],[.545,.266,.229],[.493,.19,.15],[.489,.003,.003]],0x282934);
+    crown([[.328,.333,.312],[.416,.324,.296]],ink,.41);
+    band(.345,.334,.315,.01);
+    front=.307;
+  }else if(style===3){
+    // Ribbed watch cap and turned-up cuff.
+    oval(head,0,.32,0,.356,.26,.317,0x252633,.08,0,20,2.32);
+    for(let i=0;i<16;i++){
+      const a=full*i/16,x=sin(a),z=cos(a);
+      tube(head,[[x*.342,.39,z*.31],[x*.295,.48,z*.264],[x*.184,.55,z*.164],[0,.582,0]],.006,0x363742,.12,6);
+    }
+    band(.273,.366,.331,.125,cloth,.14);
+    band(.294,.368,.333,.007);front=.332;
+  }else{
+    // Six-panel sports cap with a stitched curved bill.
+    oval(head,0,.309,0,.341,.218,.321,0x1b1b28,.21,0,20,2.4);
+    brim(.311,.296);
+    for(const s of sides){
+      tube(head,[[0,.527,0],[.10*s,.495,.16],[.194*s,.408,.25],[.225*s,.296,.259]],.005,stitch,.21,8);
+    }
+    oval(head,0,.529,0,.036,.015,.036,ink,.53,0,10);
+    band(.294,.346,.326,.009);
+    front=.315;
+  }
+  const cx=style===1?-.111:0,cy=style===3?.35:.39;
+  box(head,cx,cy,front,.067,.067,.015,trim,0,1.36,PI/4);
+  box(head,cx,cy,front+.01,.033,.033,.01,ink,0,.65,PI/4);
+  if(variant>5){
+    for(const s of sides)box(head,cx+.071*s,cy,front-.006,.023,.023,.012,trim,0,1.26,PI/4);
+  }
+  kit.finish();
+}
+
+export function makeDoorman(side,variant=0){
+  if(!uniforms.has(side))uniforms.set(side,uniform(side));
+  const root=uniforms.get(side).clone(),aviator=side<0;
+  const coat=root.getObjectByName('Guard coat'),head=root.getObjectByName('Guard head');
+  const limbs=sides.map(s=>({s,upper:root.getObjectByName('Sleeve '+s),shin:root.getObjectByName('Trouser '+s),
+    fore:root.getObjectByName('Cuff '+s),boot:root.getObjectByName(s>0?'Guard left boot':'Guard right boot')}));
+  if(variant){
+    root.name='Gallery patrol · '+variant;
+    cap(head,variant);
+  }
+  const phase=(aviator?.8:3.1)+variant*2.39;
+  const smooth=T.MathUtils.smoothstep;
+  function step(time,welcome=0,patrol=null){
+    const t=time+phase,w=T.MathUtils.clamp(welcome,0,1);
+    const attention=T.MathUtils.clamp(patrol?.attention||0,0,1);
+    const motion=smooth(patrol?.speed||0,0,.44);
+    const check=t%(12.8+.27*variant)-6.3;
+    const listen=(1-w)*(1-attention)*smooth(check,0,.54)*(1-smooth(check,1.59,2.14));
+    const breath=sin(2.28*t),pulse=t%5.8;
+    const nod=w*(.09+.14*sin(PI*w))+.064*listen+
+      attention*(.047+.16*smooth(pulse,0,.21)*(1-smooth(pulse,.21,.56)));
+    // Look, hold, then check the other side. The upper body follows a fraction
+    // of the gaze. The head settles toward the radio when checking in.
+    const scan=.43*Math.tanh(2.2*sin(t*(.67+.019*variant)))+.081*sin(t*1.71);
+    const look=patrol?T.MathUtils.clamp(patrol.look||0,-1,1):-side*(.13+.23*w);
+    const yaw=(look+scan*(1-w)*(1-attention)*(1-.57*motion))*(1-.82*listen);
+    // One complete stride per 84 cm. A planted sole moves backwards by
+    // exactly the progress of the root. The return arc eases past each end.
+    const stride=.84,cycle=((patrol?.distance||0)/stride+phase)%1;
+    const sway=sin(cycle*full)*motion,bob=sin(cycle*full)**2*motion;
+    coat.position.set(.028*sway,.024*bob,.006*motion);
+    coat.rotation.set(.033*motion,.2*yaw+.085*motion*cos(cycle*full),-.014*sway);
     coat.scale.y=1+.0035*breath;
-    head.rotation.set(.021*breath+nod,-side*(.13+.23*w)+.102*sin(t*.77),.021*sin(t*1.16)-.092*listen*side);
-    for(const {s,upper,fore} of arms){
+    head.rotation.set(.021*breath+nod+.026*sin(t*.81)-.016*bob,
+      yaw-coat.rotation.y*.86,.021*sin(t*1.16)-.092*listen*side);
+    for(const {s,upper,fore,shin,boot} of limbs){
+      const q=(cycle+(s<0?.5:0))%1;
+      const f=Math.max(0,q*2-1),lift=sin(PI*f)**2*motion;
+      const swing=motion*(1-4*q+4*smooth(f,0,1));
+      boot.position.set(s*.181+.011*sway,.155+.089*lift,stride*.25*swing);
+      boot.rotation.x=.18*sin(full*f)*lift;
+      // Stretch the hidden trouser top back under the coat at heel strike.
+      const drop=shin.position.y-boot.position.y-.04;
+      shin.rotation.x=-Math.atan2(boot.position.z,drop);
+      shin.scale.y=Math.hypot(drop,boot.position.z)/.265;
       const invite=s===-side?w:0;
-      upper.rotation.set(-.1-.12*invite,0,s*(.195+.67*invite+.014*breath),'ZXY');
-      fore.rotation.set(-.53+.22*invite,-s*.26,s*(-.43+1.34*invite),'ZXY');
+      const drive=swing*(s===side?1-listen:1-w);
+      upper.rotation.set(-.1-.12*invite+.32*drive,0,s*(.195+.67*invite+.014*breath),'ZXY');
+      fore.rotation.set(-.53+.22*invite+.087*drive,-s*.26,s*(-.43+1.34*invite),'ZXY');
       if(s===side&&listen){
-        // Reach the outside receiver with the elbow out and the wrist folded inward.
         upper.rotation.z+=s*1.69*listen;
         upper.rotation.x-=.36*listen;
         fore.rotation.z+=s*2.05*listen;
@@ -245,6 +351,6 @@ export function makeDoorman(side){
       }
     }
   }
-  step(0,0);
+  step(0);
   return {root,step};
 }

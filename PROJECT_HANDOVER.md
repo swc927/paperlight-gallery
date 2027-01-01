@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.6.1 · Gallery patrols
+
+The public player adds ten roaming bouncers while keeping both VVIP doormen at the door. Source is on `feature/portrait-bears`, the static player on `gh-pages`. Previous known good commits are `60e5c6b` and `01c862f`. For rollback restore that index in a new publish commit. Keep the existing 65 media files, server settings, artwork, analytics and payment services.
+
+1. `src/guard-patrol.js` assigns one officer per salon and an extra in Sakura Court. The room clock drives eight stops per circuit. Nearby people influence gaze and lane choice. Allow for small differences in sidestepping while peers receive movement updates. The two VVIP posts and access rules remain separate.
+2. `src/doormen.js` shares uniform meshes across the patrol. Hat shape and trim distinguish the ten current roles. `src/main.js` starts patrols after ready. Build at most one new model each frame, show at most two patrols on mobile or low settings and three otherwise. Distant staff resume on the current clock when the camera returns.
+3. Follow the 2.6.0 fast build and deployment below. Run `npm test` and the localhost checks in README, especially `node test/guard-patrol.mjs` with and without `--webkit`. Verify a full opening shot at 390 × 844, head turns, footsteps, a seated player and a distinct officer in the Sunroom. Test VVIP, shared rooms, the media checksums and both public domains. No server installation is required for this update.
+4. Local checks passed 203 tests including simulated patrol clearance, map changes, late joining and growth to 216 displays. At 12 Mbps with 80 ms initial delay, phone emulation took 5.01 s in WebKit and 4.45 s in Chromium. Compare with 5.08 s and 4.96 s respectively on the preceding player in this run. Single runs vary. Physical devices and low-memory conditions remain separate checks.
+
 ## 2.6.0 · Mobile startup, lounge and player report
 
 Source `feature/portrait-bears`, published files `gh-pages`. Rollback points are source `b10c8ac` and self-contained player `8d04e5b`. Keep the 2.5.1 checkout protections, artwork manifest, inventory receiver and updater. Restore the previous index in a new release commit if needed. The PHP report and separate media can coexist with either player.

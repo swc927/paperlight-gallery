@@ -51,6 +51,7 @@ import {furnishSalons} from './arcade-lounge.js';
 import {isSeated,freeSeat,furnitureHit} from './lounge-life.js';
 import {makeArcade} from './arcade-room.js';
 import {bindFitView} from './fit-view.js';
+import {createPatrols} from './guard-patrol.js';
 import {velvetDoor,threshold,clearGuards} from './velvet-door.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
 import {arcadeConstrain,arcadeBoom,arcadeSight,arcadePath,salons,arcadeWidth,arcadeLength,bayFor,bayEntry,bays,mapOrder,hangingCount} from './arcade-plan.js';
@@ -604,9 +605,14 @@ function updateBay(){
 async function buildArcade(){
   const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
   const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
+  const patrols=__PAGES__?createPatrols(hall,ARCADE):null;
   treasures=miniTreasures(hall);
   arcade={scene:hall,room:{...space,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
-    door?.step(time,dt,camera.position,actors[player].root.position);
+    const focus=actors[player].root.position;
+    door?.step(time,dt,camera.position,focus);
+    if(patrols&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
+      patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low);
+    }else patrols?.hide();
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
     treasures.step(time,actors[player].root.position,hunting&&!upper);
   }}};
