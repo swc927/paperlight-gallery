@@ -50,6 +50,14 @@ export function makeAudience(count,displays=count,teapot=-1){
   };
 }
 
+// In the first-person entrance view keep the two doormen in sight.
+// Cull only foreground extras on this screen. Never move a shared actor.
+export function obscuresEntrance(p,camera,door){
+  if(!door||p.z<=camera.z||p.z>door.z||camera.z>=door.z)return false;
+  const t=(p.z-camera.z)/(door.z-camera.z);
+  return Math.abs(p.x-camera.x-(door.x-camera.x)*t)<.97+2.9*t;
+}
+
 // A reader can linger at a print between the player and a third-person
 // camera. Hide only that rig, without changing shared routes or identities.
 export function obscuresPlayer(p,camera,player){
@@ -131,7 +139,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     const routed=!g.seated&&!pointing;
     a.update(time,walking&&routed&&!g.encounter?.skate?g.speed:0,false,false,false,routed?g.visit:undefined);
   }
-  function step(time,walking,show,camera,low=false,visitor,playing=false,focus=null){
+  function step(time,walking,show,camera,low=false,visitor,playing=false,focus=null,door=null){
     const here=large?bayFor(camera):-1;
     let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
     for(let i=0;i<guests.length;i++){
@@ -140,7 +148,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
       const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
       const far=large&&d2>27*27;
       const home=!large||!far&&here===bayFor(p);
-      if(!show||far||d2<.79*.79||(!g.encounter&&obscuresPlayer(p,camera,focus))||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
+      if(!show||far||d2<.79*.79||(!g.encounter&&(obscuresPlayer(p,camera,focus)||obscuresEntrance(p,camera,door)))||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
         if(g.rig){
           g.rig.root.visible=g.rig.shadow.visible=false;
           if(far&&(!low||releases++<2))release(g);

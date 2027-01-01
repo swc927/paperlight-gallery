@@ -1,7 +1,8 @@
 import {MathUtils} from 'three';
 import {arcadeSight,bayFor,salons} from './arcade-plan.js';
+import {exchange,guardRadios} from './guard-radio.js';
 import {makeDoorman} from './doormen.js';
-import {obscuresPlayer} from './gallery-guests.js';
+import {obscuresEntrance,obscuresPlayer} from './gallery-guests.js';
 
 const {sin,cos,PI,atan2}=Math;
 const {clamp,smoothstep,damp}=MathUtils;
@@ -83,13 +84,20 @@ function approach(unit,p,lane,clock,dt){
   unit.x=p.x;unit.z=p.z;unit.yaw=p.yaw;
 }
 
-export function createPatrols(scene,wing){
+// The two Sakura officers start three legs apart. Pair their radios by
+// room, changing who calls first on each third stop.
+export function patrolRadio(unit,clock){
+  const t=clock+unit.offset,cycle=Math.floor(t/(3*leg));
+  return exchange(t-cycle*3*leg-.05,Boolean((cycle+unit.room.i)%2));
+}
+
+export function createPatrols(scene,wing,radios=guardRadios()){
   const team=assignments(salons);
   let clock;
   function hide(){
     for(const unit of team)if(unit.guard)unit.guard.root.visible=false;
   }
-  function step(time,dt,camera,player,guests,shared,low){
+  function step(time,dt,camera,player,guests,shared,low,door=null){
     hide();
     const online=shared?.roster;
     const target=online?shared.time:time;
@@ -109,7 +117,7 @@ export function createPatrols(scene,wing){
       const p=circuit(unit,clock);
       if(!home&&(gap2(p,camera)>18**2||!arcadeSight(camera,p)))continue;
       approach(unit,p,passingLane(p,players,readers),clock,dt);
-      if(gap2(camera,p)<.86**2||obscuresPlayer(p,camera,player)||gap2(player,p)<.66**2)continue;
+      if(obscuresEntrance(p,camera,door)||gap2(camera,p)<.86**2||obscuresPlayer(p,camera,player)||gap2(player,p)<.66**2)continue;
       near.push({unit,p,rank:gap2(camera,p)+(home?0:1000)});
     }
     near.sort((a,b)=>a.rank-b.rank);
@@ -133,7 +141,8 @@ export function createPatrols(scene,wing){
       unit.gaze=damp(unit.gaze??gaze,gaze,7,dt);
       const {root,step}=unit.guard;
       root.visible=true;root.position.set(p.x,0,p.z);root.rotation.y=p.yaw;
-      step(clock,0,{speed:p.speed,pivot:p.pivot,distance:unit.stride,look:unit.gaze,attention});
+      const radio=radios.sample(root,unit.room.i,time,patrolRadio(unit,clock));
+      step(clock,0,{speed:p.speed,pivot:p.pivot,distance:unit.stride,look:unit.gaze,attention},radio);
     }
   }
   return {step,hide};

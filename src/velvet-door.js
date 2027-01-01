@@ -1,6 +1,7 @@
 // Sakura Court's south wall. Local +Z looks down the carpet toward the tree.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {entranceRadio} from './guard-radio.js';
 import {makeDoorman} from './doormen.js';
 import {salons} from './arcade-plan.js';
 
@@ -88,7 +89,7 @@ function silk(c,w,h){
   }
   for(let i=0;i<95;i++)diamond(c,w/2+.47*w*sin(i*78),h*.5+.49*h*cos(i*13),1+i%5,5+i%12,'#fff5d68f');
 }
-export function velvetDoor(scene){
+export function velvetDoor(scene,radios){
   const root=new T.Group();
   root.name='VVIP · Sakura Court';root.position.x=threshold.x;root.rotation.y=PI;scene.add(root);
   const batches=new Map();
@@ -135,14 +136,15 @@ export function velvetDoor(scene){
   }
   const smooth=T.MathUtils.smoothstep,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let open=0;
-  return {step(time,dt,camera,player){
+  return {step(time,dt,camera,player,clock=time){
     root.visible=Math.hypot(camera.x-threshold.x,camera.z)<25;
     if(!root.visible)return;
     const target=1-smooth(Math.hypot(player.x-threshold.x,player.z),1.76,4.25);
     open=reduced?target:T.MathUtils.damp(open,target,6,dt);
     for(let i=0;i<2;i++){
       leaves[i].position.x=sides[i]*(.708+open*.92);
-      guards[i].step(time,open);
+      const radio=radios.sample(guards[i].root,'entrance',time,entranceRadio(clock,i));
+      guards[i].step(time,open,null,radio);
     }
   }};
 }

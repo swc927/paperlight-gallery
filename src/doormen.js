@@ -119,6 +119,49 @@ function label(kit,parent,y,z,width,color){
   }
 }
 
+// The glove and handset share a wrist joint. Keep the fingers wrapped
+// around the battery while the thumb rests on the push-to-talk switch.
+function handset(kit,fore,s,metal){
+  const grip=joint(fore,0,-.307,0);
+  grip.name='Guard radio';
+  const {oval,box,add}=kit,rubber=0x141722,alloy=0x5c626c;
+  oval(grip,0,-.016,-.004,.109,.107,.093,ink,.53,0,14,2.56);
+  for(let j=0;j<3;j++){
+    const y=.012-.045*j;
+    oval(grip,s*.086,y,.088,.039,.029,.069,ink,.44,0,10,2.6);
+    oval(grip,s*.051,y,.14,.063,.026,.031,0x23232a,.53,s*.065,12,2.73);
+  }
+  oval(grip,-s*.085,.019,.066,.047,.071,.049,ink,.56,-s*.36,12,2.7);
+
+  // Rubber bumpers, machined faceplate, recessed speaker slots and channel display.
+  box(grip,0,.034,.086,.16,.314,.097,rubber,.017,-.22);
+  box(grip,0,.035,.134,.139,.293,.013,alloy,.006,.83);
+  box(grip,0,.035,.141,.127,.277,.009,ink,0,.32);
+  box(grip,0,.176,.087,.165,.037,.103,ink,.009,-.2);
+  box(grip,0,-.112,.087,.159,.031,.1,ink,.008,-.2);
+  for(let i=0;i<5;i++)box(grip,0,.144-.014*i,.148,.098,.006,.005,alloy,0,.73);
+  box(grip,0,.058,.148,.106,.034,.005,0x255256,0,.46);
+  for(let i=0;i<4;i++){
+    const h=.006+.005*i;
+    box(grip,-.041+.011*i,.046+h/2,.151,.006,h,.002,0x8cf4ce,0,.53);
+  }
+  box(grip,.025,.057,.151,.033,.013,.002,0xa3e7bc,0,.45);
+  box(grip,-s*.08,.093,.095,.015,.064,.044,0xd45022,.006,.57);
+  for(const a of sides)box(grip,a*.081,.146,.092,.005,.013,.065,metal,0,1.35);
+
+  // Knurled volume knob and short tapered whip, offset away from the face.
+  const dial=(x,y,h,r,color,gloss,top=r)=>add(grip,
+    new T.CylinderGeometry(top,r,h,10).translate(s*x,y,.082),color,gloss);
+  dial(-.049,.207,.027,.022,alloy,.88);
+  dial(-.049,.219,.009,.023,metal,1.3);
+  dial(.053,.211,.04,.02,ink,.29);
+  dial(.053,.227,.01,.019,metal,1.28);
+  dial(.053,.293,.128,.014,rubber,-.26,.009);
+  oval(grip,s*.053,.357,.082,.01,.012,.01,ink,.31,0,8);
+  const lamp=new T.Mesh(shell(.021,.011,.012,3,10),new T.MeshBasicMaterial());
+  lamp.name='Radio status';lamp.position.set(0,.18,.142);grip.add(lamp);
+}
+
 // Keep the two handed uniforms as templates. Cloning shares the finished
 // joint buffers, lens shader and soft contact shadow. No textures per patrol.
 const uniforms=new Map();
@@ -181,6 +224,7 @@ function uniform(side){
     oval(fore,0,-.097,0,.122,.189,.139,cloth,.074,0,18,2.5);
     oval(fore,0,-.213,0,.121,.05,.134,silk,.56,0,16,2.92);
     for(let j=0;j<3;j++)oval(fore,s*.115,-.123+j*.036,.036,.011,.012,.013,metal,1.35,0,8);
+    if(s===side){handset(kit,fore,s,metal);continue}
     oval(fore,0,-.301,.003,.116,.127,.12,ink,.59,0,20,2.59);
     for(let j=-1;j<=1;j++)oval(fore,.054*j,-.338,.071,.052,.081,.054,0x1b1a21,.51,0,12);
     oval(fore,-s*.075,-.28,.08,.058,.077,.062,ink,.57,-s*.58,14);
@@ -217,13 +261,11 @@ function uniform(side){
     ring(head,-.506,.256,.09,.046,.008,metal,1.4);
   }
   shades(head,kit,aviator,metal);
-  // A close-fitting radio receiver, boom and a pair of cuff buttons.
+  // The ear monitor stays in place while the guard raises the handset.
   oval(head,side*.46,-.048,.036,.054,.118,.11,ink,.59,0,16,2.84);
   for(let i=-1;i<=1;i++)box(head,side*.51,-.048+i*.022,.044,.007,.008,.067,stitch,.002,.37);
-  tube(head,[[side*.475,-.095,.092],[side*.437,-.203,.217],
-    [side*.34,-.232,.309],[side*.223,-.205,.38]],.009,ink,.63,16);
-  oval(head,side*.21,-.2,.388,.043,.027,.027,ink,.26,0,12,3.3);
-  oval(head,side*.21,-.2,.416,.01,.007,.006,metal,1.34,0,8);
+  const mouth=new T.Mesh(shell(.048,.029,.009,2,12),new T.MeshBasicMaterial({color:0x30151f}));
+  mouth.name='Speaking mouth';mouth.position.set(0,-.233,.422);head.add(mouth);
   kit.finish();
 
   const shadow=new T.Mesh(new T.PlaneGeometry(1.56,1.11),new T.ShaderMaterial({
@@ -298,6 +340,10 @@ export function makeDoorman(side,variant=0){
   if(!uniforms.has(side))uniforms.set(side,uniform(side));
   const root=uniforms.get(side).clone(),aviator=side<0;
   const coat=root.getObjectByName('Guard coat'),head=root.getObjectByName('Guard head');
+  const grip=root.getObjectByName('Guard radio'),lamp=grip.getObjectByName('Radio status');
+  const mouth=head.getObjectByName('Speaking mouth'),wrist=new T.Quaternion();
+  // Only the indicator changes colour independently between cloned uniforms.
+  lamp.material=lamp.material.clone();
   const limbs=sides.map(s=>({s,upper:root.getObjectByName('Sleeve '+s),shin:root.getObjectByName('Trouser '+s),
     fore:root.getObjectByName('Cuff '+s),boot:root.getObjectByName(s>0?'Guard left boot':'Guard right boot')}));
   if(variant){
@@ -306,22 +352,28 @@ export function makeDoorman(side,variant=0){
   }
   const phase=(aviator?.8:3.1)+variant*2.39;
   const smooth=T.MathUtils.smoothstep;
-  function step(time,welcome=0,patrol=null){
+  function step(time,welcome=0,patrol=null,radio=null){
     const t=time+phase,w=T.MathUtils.clamp(welcome,0,1);
     const attention=T.MathUtils.clamp(patrol?.attention||0,0,1);
     const motion=smooth(patrol?.speed||0,0,.44);
     const weight=motion+(1-motion)*.56*smooth(patrol?.pivot||0,.05,.45);
-    const check=t%(12.8+.27*variant)-6.3;
-    const listen=(1-w)*(1-attention)*smooth(check,0,.54)*(1-smooth(check,1.59,2.14));
+    const raise=root.userData.radioLift=radio?.lift??0;
+    const talk=root.userData.radioTalk=radio?.talk??0;
+    const listen=root.userData.radioListen=radio?.listen??0;
+    const speech=talk*(.55+.28*sin(21*t)+.17*sin(34*t));
+    mouth.visible=talk>.04;
+    mouth.scale.y=.12+speech;
+    lamp.material.color.setRGB(.025+talk,.023+.94*listen+.036*talk,.028+.23*listen);
     const breath=sin(2.28*t),pulse=t%5.8;
-    const nod=w*(.09+.14*sin(PI*w))+.064*listen+
-      attention*(.047+.16*smooth(pulse,0,.21)*(1-smooth(pulse,.21,.56)));
+    const nod=(1-raise)*(w*(.09+.14*sin(PI*w))+
+      attention*(.047+.16*smooth(pulse,0,.21)*(1-smooth(pulse,.21,.56))))+
+      .096*raise+.025*speech+.05*listen*sin(5*t);
     // Look, hold, then check the other side. The upper body follows a fraction
     // of the gaze. The head settles toward the radio when checking in.
     const scan=.43*Math.tanh(2.2*sin(t*(.67+.019*variant)))+.081*sin(t*1.71);
     const look=patrol?T.MathUtils.clamp(patrol.look||0,-1,1):-side*(.13+.23*w);
     const glance=look+scan*(1-w)*(1-attention)*(1-.57*weight);
-    const yaw=T.MathUtils.clamp(glance,-1,1)*(1-.82*listen);
+    const yaw=T.MathUtils.clamp(glance,-1,1)*(1-.88*raise)+side*(.24*raise+.097*listen);
     // One complete stride per 84 cm. A planted sole moves backwards by
     // exactly the progress of the root. The return arc eases past each end.
     const stride=.84,cycle=((patrol?.distance||0)/stride+phase)%1;
@@ -343,14 +395,19 @@ export function makeDoorman(side,variant=0){
       shin.rotation.x=-Math.atan2(boot.position.z,drop);
       shin.scale.y=Math.hypot(drop,boot.position.z)/.265;
       const invite=s===-side?w:0;
-      const drive=swing*(s===side?1-listen:1-w);
+      const drive=swing*(s===side?1-raise:1-w);
       upper.rotation.set(-.1-.12*invite+.32*drive,0,s*(.195+.67*invite+.014*breath),'ZXY');
       fore.rotation.set(-.53+.22*invite+.087*drive,-s*.26,s*(-.43+1.34*invite),'ZXY');
-      if(s===side&&listen){
-        upper.rotation.z+=s*1.69*listen;
-        upper.rotation.x-=.36*listen;
-        fore.rotation.z+=s*2.05*listen;
-        fore.rotation.x+=.48*listen;
+      if(s===side){
+        // Bend the elbow before lifting the shoulder. Counter-rotate the wrist
+        // so the aerial stays upright and clears the lenses on both sides.
+        const bend=raise*(1+.32*(1-raise));
+        upper.rotation.set(-.1+.21*drive-1.085*raise-.035*speech+.104*listen,0,
+          s*(.26+.22*raise+.014*breath),'ZXY');
+        fore.rotation.set(-.53+.074*drive-.66*bend,-s*.26,s*(-.22-.61*bend),'ZXY');
+        wrist.multiplyQuaternions(upper.quaternion,fore.quaternion).invert();
+        grip.rotation.set(.46+.14*drive-.72*raise,s*(.15-.4*raise),s*(-.22-.31*raise),'ZXY');
+        grip.quaternion.premultiply(wrist);
       }
     }
   }

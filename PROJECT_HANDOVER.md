@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.6.3 · Bouncer walkie-talkies
+
+Previous source `dc6edfc` and player `bd1e9f6`. Follow the 2.6.0 fast public build and release procedure. Use the existing media. To roll back, restore that earlier reviewed index in a new release commit. No server or checkout changes.
+
+1. `src/doormen.js` attaches a gloved radio hand to the cuff. Each guard owns its own red transmit and green receive light. The opposite arm can still welcome visitors.
+2. `src/guard-radio.js` separates the call, pause and answer. The Sakura partners stay three patrol legs apart and exchange every third stop. The door pair alternates every 16 seconds. Scheduled checks follow room time when available. Tapping the handset requests a local demonstration with a translated caption. No recorded voices, microphone, network messages or music changes.
+3. In first person facing the entrance, keep the central carpet visible. Pause spontaneous solo demonstrations and hide foreground extras in that sightline. Leave friends and their actual positions alone. The centre of the door still opens the normal VVIP flow.
+4. Run `npm test`, then serve the fast build on localhost, set PLAYER_URL and run `node test/guard-radio.mjs` and `node test/guard-radio.mjs --webkit`. Check Sakura Court and `#entrance` in both layouts, then run the patrol and walking tests. Keep testing on physical phones.
+
 ## 2.6.2 · Forward walking
 
 Previous source `ac93bc3` and player `38ed58b`. Use the 2.6.0 public build and deployment procedure with the existing media. Roll back by restoring the previous reviewed index in a new release commit. No server changes.

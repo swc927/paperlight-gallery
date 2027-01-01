@@ -10,7 +10,11 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
-## Visit PhantaBear 2.6.2
+## Visit PhantaBear 2.6.3
+
+Watch the bouncer next to you in Sakura Court raise a walkie-talkie. Red means speaking and green means listening. At the [VVIP entrance](https://phantabear.com/#entrance), the guards take turns calling and answering. Tap a lowered radio to start another check on your screen. Tap the centre of the door to enter. Radio checks use animation and captions and leave the gallery audio alone.
+
+**保镖对讲机** · 在樱花庭院和 VVIP 入口，保镖会用对讲机轮流通话。红灯表示正在说话，绿灯表示正在收听。点按放下的对讲机，可以在自己的屏幕上再看一次通话。点按门中央进入展厅。
 
 Watch the purple bear in the white hat in Sakura Court. When visitors approach a friend or return to a painting, they turn towards their path, then look at their companion or the artwork once they arrive. Bouncers plant their feet and pivot before stepping aside. Use **W A S D**, the touch stick or a tap on the floor to walk.
 
@@ -18,7 +22,7 @@ Watch the purple bear in the white hat in Sakura Court. When visitors approach a
 
 Two bouncers patrol Sakura Court. Watch the one beside your bear turn, nod and set off around the blossom tree. Each of the other eight salons has its own patrol. Look for different caps, sunglasses and gold or silver trim. Two more doormen stay at the VVIP entrance. Staff leave all the playable bears and all 12 friend places available.
 
-**画廊巡逻** · 樱花庭院有两位黑衣保镖巡逻，另外八个展厅各有一位。靠近时，保镖会转头、点头，还会用耳机联络。两位门卫继续守在 VVIP 入口。
+**画廊巡逻** · 樱花庭院有两位黑衣保镖巡逻，另外八个展厅各有一位。靠近时，保镖会转头、点头，还会用对讲机联络。两位门卫继续守在 VVIP 入口。
 
 **中文** · 首次进入会根据浏览器语言显示简体中文、繁體中文或英文。打开 **菜单 / 選單** 即可切换语言。点 **好友 → 创建房间 → 复制链接** 邀请朋友，最多 12 人。房主离开后，其他玩家可以继续聊天和游玩。点 **道具** 选择互动对象，也可以按道具换熊。在沙发上坐好，让拿茶壶的朋友为你倒茶。
 

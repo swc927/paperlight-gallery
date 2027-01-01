@@ -52,6 +52,7 @@ import {furnishSalons} from './arcade-lounge.js';
 import {isSeated,freeSeat,furnitureHit} from './lounge-life.js';
 import {makeArcade} from './arcade-room.js';
 import {bindFitView} from './fit-view.js';
+import {guardRadios} from './guard-radio.js';
 import {createPatrols} from './guard-patrol.js';
 import {velvetDoor,threshold,clearGuards} from './velvet-door.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
@@ -323,7 +324,7 @@ function changeCompany(indices){
 // conversations never move a visitor on another person's screen.
 function canWelcome(){
   return invites?.mode==='lively'&&bearMode&&inTribute()&&!mode&&!document.hidden&&!guestSalon&&
-    !emerge&&!autowalk&&!ride&&!upper&&guide<0&&!hunting&&!walkShow&&!studioSession&&!emote&&
+    !emerge&&!autowalk&&!ride&&!upper&&guide<0&&!hunting&&!walkShow&&!studioSession&&!emote&&!entranceView()&&
     !actors[player].root.userData.swimming&&(!studyView||studyView.relax)&&!games.state(visit)&&
     !document.body.classList.contains('classic')&&!!$('chatPanel')?.hidden;
 }
@@ -616,16 +617,22 @@ function updateBay(){
   $('location').textContent=salons[bay].name.toUpperCase();
   $('pageLabel').textContent=(bay+1)+' / '+bays;
 }
+function entranceView(){
+  const p=camera.position;
+  return __PAGES__&&wing===ARCADE&&first&&!upper&&!studyView&&!pose&&!observer&&
+    Math.cos(yaw)<-.58&&Math.abs(p.x-threshold.x)<2.48&&p.z> -7.65&&threshold;
+}
 async function buildArcade(){
   const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
-  const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall):null;
-  const patrols=__PAGES__?createPatrols(hall,ARCADE):null;
+  const radios=__PAGES__?guardRadios():null;
+  const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall,radios):null;
+  const patrols=__PAGES__?createPatrols(hall,ARCADE,radios):null;
   treasures=miniTreasures(hall);
-  arcade={scene:hall,room:{...space,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
+  arcade={scene:hall,room:{...space,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
     const focus=actors[player].root.position;
-    door?.step(time,dt,camera.position,focus);
+    door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time);
     if(patrols&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
-      patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low);
+      patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView());
     }else patrols?.hide();
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
     treasures.step(time,actors[player].root.position,hunting&&!upper);
@@ -1477,6 +1484,10 @@ function pick(x,y,hover=false){
   }
   if(!hover&&shared&&bearMode&&inTribute()&&!games.state(visit)){
     const hit=pickShowOff(ray,scene,actors[player].root,22);
+    if(__PAGES__&&wing===ARCADE&&!upper&&!hunting&&room.radios.tap(ray.ray,elapsed,Math.min(12,hit?.distance??Infinity))){
+      notify(words('“Radio check.”  ·  “Loud and clear.”','“信号测试。”  ·  “收到，声音清晰。”','「訊號測試。」  ·  「收到，聲音清晰。」'));
+      return true;
+    }
     if(hit&&(wing!==ARCADE||arcadeSight(camera.position,hit.point))){
       const frames=room.frames.map(f=>f.mesh);
       if(wing===SALON)frames.push(room.wall);
@@ -2189,7 +2200,7 @@ function stepVisitors(dt){
   }
   if(invites.mode==='quiet'||!bearMode||!inTribute()||document.hidden||ride||upper||
     guide>=0||hunting||walkShow||studioSession||emerge||cinema||pose||observer||me.root.userData.swimming||
-    studyView&&!studyView.relax||props.packet(members[player],wing))return pauseVisitors();
+    entranceView()||studyView&&!studyView.relax||props.packet(members[player],wing))return pauseVisitors();
   const center=wing===ARCADE?salons[bayFor(me.root.position)]:null;
   life.step({dt,area:center|| (wing===ROOF?'deck':'theatre'),center,player:me.root,
     guests:patrons?.guests||[],cast:center?[]:actors,seated:studyView?.seat?.eye,
@@ -2243,7 +2254,7 @@ function tick(stamp){
   if(visit?.active)syncWalk(dt);
   const playerFocus=__PAGES__&&wing===ARCADE&&!upper&&!mode&&actors[player].root.visible&&
     !document.body.classList.contains('classic')&&(sharedSeat()?.eye||actors[player].root.position);
-  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus);
+  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView());
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
