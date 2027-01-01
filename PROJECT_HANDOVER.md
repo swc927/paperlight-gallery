@@ -9,6 +9,14 @@ Previous source `4fe80db` and public player `c9183e2`. Keep the existing 93-prin
 3. Run `npm test` and use the local fast player with PLAYER_URL. Run `node test/room-sync.mjs` alone, with `--radio`, and with `--floors`. Repeat with `--webkit`. This checks rendered paths and actions using two clients and a simulated 30 ms delay each way. Separately run the room-capacity, room-visitors, room-salon, room-swim, room-props and room-chat scripts for transport and host succession. Repeat crowd checks from 2.6.5.
 4. `src/jay-catalog.json` feeds the theatre atlas and the multilingual archive. See [sources, credits and image delivery](JAY-COLLECTION.md). Run `node test/jay.mjs` on both engines. Confirm the theatre and archive on the public domain, including photo requests from Pages. The updater copies the HTML only. No changes to the host service, payments, art, music or reporting credentials.
 
+### Release checks on 1 January 2027
+
+Source `dc3670f`, Pages `0be7259`. The 8,440,371-byte player matched phantabear.com, www and GitHub Pages byte for byte. All six hosted images matched the reviewed WebP files and allowed cross-origin display. The gallery retained all 93 prints, 744 traits and 65 existing external media files. The read-only feed retained the six position prices and the existing checkout controls. No payments were attempted.
+
+- All 247 unit tests passed. Five crowded crossings and four further two-screen runs passed after bounding sidesteps. The 12-player transport rehearsal checked distinct bears, chat, movement, the capacity limit, host departure and reconnection. The VVIP, pool, prop and shared visitor checks passed.
+- In three public-player comparisons using a simulated 30 ms delay each way, the largest of the bouncers' 95th-percentile gaps across Chromium and WebKit was 0.113 m. The maximum was 0.192 m and the largest final gap was 0.007 m. Camera visibility differed between players. A tap on the public player produced the same radio exchange on both clients. Local human input was immediate and remote movement could trail until stopping.
+- Desktop and emulated phone checks on the live domain found no stalls or rapid turns during the opening walk. Both browser engines opened a photo and a sleeve from the theatre at desktop and 390 pixels. They navigated the three-language archive at 1440, 390 and 320 pixels. Physical handsets and long-distance connections remain unverified.
+
 ## 2.6.5 · Stable walking in a crowd
 
 Previous source `26a4369` and player `32d38ff`. Use the fast public build and release instructions under 2.6.0. For rollback restore the previous reviewed index in a new release commit. The gallery uses the same 93 prints, 65 external assets, packet format and server configuration.
