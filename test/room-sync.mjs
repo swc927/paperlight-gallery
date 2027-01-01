@@ -1,4 +1,4 @@
-// PLAYER_URL=http://127.0.0.1:PORT/ node test/room-sync.mjs [--webkit] [--radio | --floors]
+// PLAYER_URL=http://127.0.0.1:PORT/ node test/room-sync.mjs [--webkit] [--radio | --floors | --art]
 // Measure rendered positions, independently of the protocol being tested.
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
@@ -7,9 +7,9 @@ const url=process.env.PLAYER_URL;
 assert(url&&['127.0.0.1','localhost'].includes(new URL(url).hostname),'Use a local preview');
 const origin=new URL(url).origin,engine=process.argv.includes('--webkit')?webkit:chromium;
 const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROME}:undefined);
-const faults=[],radio=process.argv.includes('--radio');
+const faults=[],radio=process.argv.includes('--radio'),art=process.argv.includes('--art');
 
-function observe(door){
+function observe({door,art}){
   const dev=window.__THREE_DEVTOOLS__=new EventTarget();
   window.track=[];window.bytes=0;
   dev.addEventListener('observe',({detail:scene})=>{
@@ -22,6 +22,11 @@ function observe(door){
       const vvip=room.children.some(o=>o.userData.salonMember==='self');
       if(!!document.querySelector('.gSalon')!==vvip)return;
       const level=vvip?'vvip':d.level;
+      if(art){
+        const stroke=room.getObjectByName('Social · stream');
+        window.strokes=stroke?.visible?stroke.count:0;
+        return;
+      }
       const cast={};
       if(door)room.getObjectByName('VVIP · Sakura Court')?.traverseVisible(o=>{
         const {patrol,radioLift:lift,radioTalk:talk,radioListen:listen}=o.userData;
@@ -53,7 +58,7 @@ async function open(phone,link,other){
   p.on('pageerror',e=>faults.push(e.name+' '+e.message.slice(0,150)+' '+e.stack?.split('\n').slice(0,3).map(l=>l.slice(-70)).join(' ')));
   await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await p.routeWebSocket('**/*',ws=>ws.close());
-  await p.addInitScript(observe,radio);
+  await p.addInitScript(observe,{door:radio,art});
   // Model 30 ms one way in addition to the page relay time.
   await p.exposeFunction('relay',msg=>{
     const target=other();
@@ -243,6 +248,16 @@ async function radios(a,b,both){
 }
 
 // Enter with different eligible bears. No checkout, wallet or public room.
+async function trace(p,both,level){
+  const hit=s=>p.locator(s).first().click();
+  await hit(level==='vvip'?'#gProps':'#skyBar [data-sky=props]');
+  await hit('[data-art-gesture="2"]');
+  // Verify the actual five rendered strokes and their removal on each peer.
+  await both(q=>q.waitForFunction(()=>window.strokes===5,null,{timeout:7000}));
+  await both(q=>q.waitForFunction(()=>window.strokes===0,null,{timeout:4000}));
+  console.log('PASS',level,'both players saw the five-point trace and release');
+}
+
 async function floors(a,b,both){
   const hit=(p,s)=>p===a?p.click(s):p.tap(s);
   async function enter(p){
@@ -266,6 +281,7 @@ async function floors(a,b,both){
   await b.waitForFunction(n=>document.querySelector('#cast [data-friend-id=host]')?.getAttribute('aria-label')?.endsWith('#'+n),number);
   await enter(b);
   await both(p=>p.locator('.gSalon[data-players="2"]').waitFor());
+  if(art)return trace(a,both,'vvip');
   await record('vvip',async()=>{
     await a.keyboard.down('KeyW');await a.waitForTimeout(980);await a.keyboard.up('KeyW');
   });
@@ -288,7 +304,12 @@ try{
   await b.tap('#joinVisit');await b.locator('#inviteLink').waitFor();
   await b.tap('#closeFriends');await a.click('#closeFriends');
   const both=fn=>Promise.all([a,b].map(fn));
-  if(radio)await radios(a,b,both);
+  if(art){
+    await both(p=>p.waitForFunction(()=>document.querySelectorAll('#cast [data-friend-id]').length===2));
+    await a.waitForTimeout(800);
+    await trace(b,both,'salons');
+    await floors(a,b,both);
+  }else if(radio)await radios(a,b,both);
   else if(process.argv.includes('--floors'))await floors(a,b,both);
   else await crossing(a,both);
   assert.deepEqual(faults,[]);

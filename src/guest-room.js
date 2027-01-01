@@ -221,7 +221,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
     box(satin,onyx,0,bar,.142,span+.105,.607,.25);
     box(metal,gold,0,bar,.269,span+.057,.556,.063);
     const plaque=board(basic(nameplate()),0,bar,.302,span,.508);
-    slots[slot]={print,plaque,empty,reach,span,y,bar};
+    slots[slot]={print,plaque,empty,reach,span,y,bar,point:new T.Vector3(0,y,.334).applyMatrix4(matrix)};
     print.userData.slot=plaque.userData.slot=slot;hits.push(print,plaque);
     const post=span/2+.243;
     for(const x of [-post,post]){
@@ -422,7 +422,18 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
     if(index>=0&&crew){eye.x=crew.motion.x;eye.z=crew.motion.z}
     index=-1;target=null;
   }
-  const crew=club&&salonParty({...club,scene,camera,bears,canvas,eye,walk,constrain:collide});
+  function art(){
+    if(index>=0&&slots[index].entry)return index;
+    let selected=-1,best=-Infinity;
+    for(const [i,{point,entry}] of slots.entries()){
+      if(!entry)continue;
+      const x=point.x-eye.x,z=point.z-eye.z,d=Math.hypot(x,z);
+      const score=-(x*Math.sin(eye.yaw)+z*Math.cos(eye.yaw))/d;
+      if(score>best){best=score;selected=i}
+    }
+    return selected;
+  }
+  const crew=club&&salonParty({...club,frames:slots,art,scene,camera,bears,canvas,eye,walk,constrain:collide});
   if(crew)Object.assign(home,crew.first);
   let patrons=createGuestVisitors({scene,camera,bears,exclude,shared,constrain:collide});
   const loader=new T.TextureLoader();

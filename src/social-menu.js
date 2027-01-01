@@ -32,7 +32,18 @@ const photos=(i,face)=>'<img alt="" src="'+face(i)+'">';
 const icon=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
 const tote=icon('M4 7h16l1 14H3zM8 10V6a4 4 0 0 1 8 0v4M9 14l3 3 3-3');
 const gem=icon('M3 5l4 2 5-2 5 2 4-2-9 16zM3 5l4 7h10l4-7M7 12l5-7 5 7-5 9z');
-export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,seated,claimed,wet,wardrobe:allowWardrobe=true}){
+const gestures=[
+  ['M12 21 3.5 12.5C-2 6.5 6 0 12 6.5 18 0 26 6.5 20.5 12.5Z','Bravo','真棒'],
+  ['M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6','Look closer','凑近看','湊近看'],
+  ['M12 2 15 8.5 22 9 16.5 14 18.2 21 12 17.4 5.8 21 7.5 14 2 9 9 8.5Z','Trace a star','画星星','畫星星'],
+  ['M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0','Show a detail','指给你看','指給你看']
+];
+function artGestures(){
+  return '<div class="artGestures" role="group" aria-labelledby="artHeading"><span id="artHeading">'+
+    words('Art gestures','赏画动作','賞畫動作')+'</span>'+gestures.map(([path,...label],i)=>
+      '<button type="button" data-art-gesture="'+i+'">'+icon(path)+words(...label)+'</button>').join('')+'</div>';
+}
+export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,seated,claimed,wet,art,wardrobe:allowWardrobe=true}){
   const w=words,k=handheld(bear),skating=playing==='skate';
   const choices=k==='paint'?inks.map(x=>w(...x)):k==='radio'?tracks:null;
   const seat=w('Seated','已入座');
@@ -56,7 +67,7 @@ export function propMenu({close,bear,bears,targets,face,playing,tracks,canSit,se
   return '<section data-no-translate class="panel skyPanel propPanel">'+close+
     '<div class="propHero">'+photos(bear.i,face)+'<div><small>'+bear.name+' · #'+bear.number+'</small><h2>'+w('My props','我的道具')+'</h2></div></div>'+
     (wet?'<p>'+w('Climb out to use dry props.','先上岸再使用道具。')+'</p><button class="lit" data-sky="dry">'+w('Climb out','上岸')+'</button>':
-    '<p>'+advice+'</p>'+(k==='skate'?'':pick)+opts+
+    (art?artGestures():'')+'<p>'+advice+'</p>'+(k==='skate'?'':pick)+opts+
     '<button class="useProp" data-use="'+k+'" '+(noTarget?'disabled':'')+'>'+label+' <b>→</b></button>'+
     '<div class="skyGrid"><button data-use="bag">'+tote+propLabel('bag')+'</button><button data-use="necklace">'+gem+propLabel('necklace',bear)+'</button></div>'+
     (canSit?'<button class="takeSeat" data-sky="rest">'+(seated?w('Stand up','起身'):w('Take a seat','坐下来','坐下來'))+'</button>':''))+

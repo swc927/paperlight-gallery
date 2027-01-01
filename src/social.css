@@ -9,6 +9,11 @@
 .propTarget,.propPanel details summary{display:flex;align-items:center;gap:12px;padding:10px 0;font-size:14px;color:#fbd79b;font-weight:800}
 .propTarget select{flex:1;min-width:0;background:#211624;color:#fff1e4;border:1px solid #f2cd9259;border-radius:12px;min-height:44px;font:700 16px Nunito,sans-serif;padding:0 8px}
 .propPanel svg{width:21px;flex-shrink:0}
+.artGestures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
+#artHeading{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:#ffda9f;font-size:12px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+#artHeading:after{content:"";height:1px;flex:1;background:#fcd39145}
+.propPanel .artGestures button{flex-direction:column;justify-content:flex-start;gap:4px;padding:7px 2px;font-size:12px;text-wrap:balance}
+.artGestures svg{width:19px;height:19px;color:#ffcf87}
 #overlay .propPanel button.useProp{color:#36172b;background:linear-gradient(120deg,#fff0c7,#f4b873);font-size:18px;font-weight:900;justify-content:space-between;padding:11px 18px;width:100%;margin:9px 0 0}
 .propPanel .useProp b{font:24px/1 sans-serif}
 .propPanel button:disabled{opacity:.55}

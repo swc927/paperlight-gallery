@@ -103,7 +103,7 @@ export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   grip.position.set(skate?.365:.335,skate?.334:.299,skate?-.16:.27);
   const prop=paw(grip,spec,kit);
   kit.finish();
-  jointsByBear.set(joints.root,{...joints,grip,u,type:spec.traits.Accessories,
+  jointsByBear.set(joints.root,{...joints,grip,u,pointer:finger,type:spec.traits.Accessories,
     headphones:spec.traits.Necklace==='HEADPHONE',
     held:grip.children.find(n=>n.isGroup),chain:body.getObjectByName('chain'),
     bag:body.getObjectByName('casework')});

@@ -20,7 +20,7 @@ const integer=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
 const pack=n=>Math.round(n*100);
 const proxy=(i,bears,x=0,z=0)=>({height:1.7,id:i,speed:0,root:{id:i,position:{x,y:0,z},
   rotation:{y:0},visible:i!=null,userData:{collection:true,bearNumber:bears[i]?.number}}});
-const prints=Array.from({length:12},(_,i)=>{
+export const prints=Array.from({length:12},(_,i)=>{
   const sign=i<6?-1:1;
   return {i,point:{x:sign*6.7,y:2.06,z:7.5-i%6*3},normal:{x:-sign,z:0}};
 });
@@ -124,12 +124,12 @@ export function readStage(packet,bears,key){
   }
   for(const a of packet.acts){
     if(!a||!ids.has(a.from)||!integer(a.to,count)||a.to===a.from||typeof a.kind!=='string'||
-       !Object.hasOwn(durations,a.kind)||!canPerform(bears[a.from],a.kind)||!integer(a.v,a.kind==='radio'?3:4)||
+       a.kind==='appraise'||!Object.hasOwn(durations,a.kind)||!canPerform(bears[a.from],a.kind)||!integer(a.v,a.kind==='radio'?3:4)||
        !integer(a.age,durations[a.kind]*1000+1))return;
   }
   for(const s of packet.shows)if(!s||!integer(s.bear,count)||!showKinds.includes(s.part)||!integer(s.age,showDuration*1000+1))return;
   const o=packet.offer;
-  if(o&&(typeof o.kind!=='string'||!integer(o.seq,65536)||!integer(o.to,count)||!ids.has(o.i)||!canPerform(bears[o.i],o.kind)||
+  if(o&&(o.kind==='appraise'||typeof o.kind!=='string'||!integer(o.seq,65536)||!integer(o.to,count)||!ids.has(o.i)||!canPerform(bears[o.i],o.kind)||
     !Object.hasOwn(durations,o.kind)||!integer(o.variant,o.kind==='radio'?3:4)||!integer(o.left,8100)))return;
   if(packet.arches!=null){
     const neighbors=salons[key]?.walls.filter(w=>w.door).map(w=>w.neighbor);

@@ -161,6 +161,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,con
         phase:'social',mood:respond?'laugh':'smile',lookX:0,lookY:.03,tilt:.04*sin(clock*3+i)
       }:{
         target,phase:attention===1&&speed<.001?'view':'walk',
+        artAge:mode==='quiet'?-1:goal.artAge,artStyle:goal.artStyle,
         tilt:attention*(.53+.12*sin(clock*1.5+i)),
         lookX:attention*.16*cos(clock*.91+i),lookY:.54*attention
       });

@@ -56,7 +56,7 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
     const targets=partners(c);
     menu(propMenu({bear:bears[c.me],bears,face,close,targets,tracks:music.tracks,
       wardrobe:c.wing!==9,claimed:i=>c.visit.taken(i),canSit:c.canSit,seated:c.seated,wet:!!c.root.userData.swimming,
-      playing:packet(c.me,c.wing)?.kind}));
+      art:!!c.art&&!c.seated,playing:packet(c.me,c.wing)?.kind}));
     variant=0;
     const box=document.querySelector('.propPanel');
     box.onclick=event=>{
@@ -67,6 +67,12 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       if(option!=null){
         variant=Number(option);
         for(const b of box.querySelectorAll('[data-variant]'))b.setAttribute('aria-pressed',String(b===button));
+        return;
+      }
+      if(button.dataset.artGesture!=null){
+        const frame=c.art?.();
+        if(!c.frames?.[frame]?.point)return notify(w('Face a print to react.','请先面向一幅画。','請先面向一幅畫。'));
+        exit();perform('appraise',-1,Number(button.dataset.artGesture),frame);
         return;
       }
       if(!use)return;
@@ -81,26 +87,29 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
     }
     return local.data;
   }
-  function perform(kind,index,v){
+  function perform(kind,index,v,frame){
     const c=context(),bear=bears[c.me];
     if(!canPerform(bear,kind)||c.root.userData.swimming)return;
     if(kind==='skate'&&packet(c.me,c.wing)?.kind===kind){local=null;return}
-    const hasPartner=!['skate','bag','necklace','spin'].includes(kind);
+    const hasPartner=!['appraise','skate','bag','necklace','spin'].includes(kind);
     const partner=hasPartner&&partners(c).find(o=>o.i===index);
     const target=partner?fxByBear.get(index):null;
     if(!target&&needsPartner(kind))return notify(w('Pick a nearby bear in Props.','请在道具中选择附近的小熊。','請在道具中選擇附近的小熊。'));
     if(kind==='bag')v=Math.floor(Math.random()*4);
     if(kind==='radio')music.tune(v);
     const data={kind,target:target?index:-1,variant:v,seq:seq=(seq+1)&65535};
+    if(kind==='appraise')data.frame=frame;
     local={data,me:c.me,wing:c.wing,start:now()};
-    stage(kind,target);
+    stage(kind,target,c.frames?.[frame]?.point,v);
     if(kind==='bag'){
       const draw=local;
       setTimeout(()=>{if(local===draw)notify(bear.name+'  ·  '+treasureName(v))},1450);
     }
   }
   function step(dt,time,ambient=[]){
-    const c=context(),clock=now(),mine=packet(c.me,c.wing);
+    const c=context(),clock=now();
+    if(local?.data.kind==='appraise'&&c.moving)local=null;
+    const mine=packet(c.me,c.wing);
     if(c.root.userData.swimming)local=null;
     if(offer&&(clock-offer.start>22||!c.visit.active||c.wing!==offer.wing)){offer=null;join.hidden=true}
     if(space&&space!==c.scene){clear();return}
@@ -116,7 +125,7 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       }
       let run=remote.get(row.bear);
       if(!run||run.data.seq!==data.seq){
-        if(run&&clock-run.start<.35)continue;
+        if(run&&clock-run.start<.35&&data.kind!=='appraise')continue;
         run={data,me:row.bear,start:clock};remote.set(row.bear,run);
         if(data.kind==='radio'&&data.target===c.me){
           offer={variant:data.variant,start:clock,wing:c.wing};
@@ -140,6 +149,11 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       const {kind,variant,target:id}=run.data,age=clock-run.start,duration=durations[kind];
       const source=fxByBear.get(run.me),target=fxByBear.get(id);
       if(!source||age>=duration)continue;
+      if(kind==='appraise'){
+        const art=c.frames?.[run.data.frame]?.point;
+        if(art&&c.art)actions.push({source,kind,age,duration,variant,art});
+        continue;
+      }
       // Only an idle spectator should turn to watch a trick. Leave both the
       // walking path and another player's heading under their own control.
       if(target&&target!==c.root&&!others.some(r=>r.bear===id)&&!sitting(target)){

@@ -181,15 +181,43 @@ function releaseViewer(){
   if(propViewer)delete propViewer.encounter;
   propViewer=null;
 }
-function stageProp(kind,target){
+function stageProp(kind,target,art,choice){
   releaseViewer();
   const a=actors[player],p=a.root.position;
   emote='';studyView=autowalk=aimDrag=meetView=null;
-  first=false;guide=-1;walkShow=null;updateView();
+  if(!art)first=false;
+  guide=-1;walkShow=null;updateView();
   if(kind==='skate'){pitch=.17;range=targetDistance=3.9;return}
   const q=target?.position;
   a.speed=0;
   if(!q){
+    if(art){
+      const facing=Math.atan2(art.x-p.x,art.z-p.z);
+      a.root.rotation.y=facing;
+      // Borrow a close-up, preserving the room camera and the selected print.
+      // For a detail, look past the pointing shoulder toward the work itself.
+      const detail=choice===3,side=detail?-pi+.43:choice===2?-.28:-.51;
+      const nearby=[...(patrons?.guests??[]),...(visit?.others()??[])];
+      for(const offset of [side,detail?-pi+.55:-side,-1.21,1.21,pi]){
+        const az=facing+offset;
+        const d=boom(p,Math.sin(az),Math.cos(az),2.56);
+        if(d<2.05)continue;
+        const eye=new V(p.x+Math.sin(az)*d,detail?1.67:1.24,p.z+Math.cos(az)*d);
+        if(offset!==pi&&nearby.some(g=>{
+          const pos=g.root?.position??g;
+          return separation(eye,pos)<1.15;
+        }))continue;
+        const focus=p.clone();
+        focus.y=detail?1.38:.94;
+        if(detail){
+          focus.x+=Math.sin(facing)*1.19;
+          focus.z+=Math.cos(facing)*1.19;
+        }
+        meetView={art,eye,focus,mid:p.clone(),weight:1,yaw,trick:true};
+        break;
+      }
+      return;
+    }
     a.root.rotation.y=yaw;
     pitch=.094;range=targetDistance=3.05;
     meetView={mid:p.clone(),weight:1,yaw,trick:true};
@@ -232,7 +260,8 @@ function stageProp(kind,target){
 }
 function propContext(){
   return {me:members[player],scene,visit,wing,root:actors[player].root,hiddenCast:wing===ARCADE||visit?.active?actors:null,
-    hiding:!!document.body.dataset.hideTags,
+    frames:room.frames,art:(wing===ARCADE&&!upper||wing===SALON)?()=>artFrame(true):null,
+    moving:actors[player].speed>.05,hiding:!!document.body.dataset.hideTags,
     canSit:wing===ARCADE&&!upper,seated:!!sharedSeat()};
 }
 function showAccessory(){
@@ -251,17 +280,25 @@ function showAccessory(){
 }
 // Aim at an actual visible frame. Keep a blocked view from selecting a
 // painting behind the wall or a painting hanging on the other side.
+function artFrame(nearby=false){
+  const p=actors[player].root.position;
+  if(nearby&&meetView?.art&&!meetView.releasing)return room.frames.findIndex(f=>f.point===meetView.art);
+  let target=-1,best=Infinity;
+  for(const [i,frame] of room.frames.entries()){
+    const q=frame.point,spot=screen(q,q.y),d=separation(p,q);
+    if((!nearby&&!spot.visible)||d<.4||wing===ARCADE&&(bayFor(q)!==bayFor(p)||!arcadeSight(p,q)))continue;
+    const score=Math.abs(spot.x/innerWidth-.5)+Math.abs(spot.y/innerHeight-.5)*.45+d*.028;
+    const occluded=nearby&&wing===ARCADE&&arcadeBoom(p,(q.x-p.x)/d,(q.z-p.z)/d,d)<d-.01;
+    const rank=(spot.visible?score:10+d)+(nearby?d*.084:0)+(occluded?100:0);
+    if(rank<best){best=rank;target=i}
+  }
+  return target;
+}
 function pointToArt(){
   pauseVisitors();
   const actor=actors[player],p=actor.root.position;
   if(mode||emerge||!actor.point||!inTribute())return;
-  let target,best=Infinity;
-  for(const frame of room.frames){
-    const q=frame.point,spot=screen(q,q.y),d=separation(p,q);
-    if(!spot.visible||d<.4||wing===ARCADE&&(bayFor(q)!==bayFor(p)||!arcadeSight(p,q)))continue;
-    const score=Math.abs(spot.x/innerWidth-.5)+Math.abs(spot.y/innerHeight-.5)*.45+d*.028;
-    if(score<best){best=score;target=frame}
-  }
+  const target=room.frames[artFrame()];
   if(!target)return notify('Turn towards a lightbox to point at it.');
   const q=target.point;
   autowalk=studyView=meetView=null;
@@ -1100,6 +1137,7 @@ function updateView(){
   $('view').querySelector('span').textContent=first?'Third person':'First person';
 }
 function changeView(){
+  if(meetView?.art){props.stop();meetView=null}
   studyView=null;first=!first;pitch=first?0:.125;updateView();notify(first?'First person':'Third person');
 }
 async function buildLobby(){
@@ -1428,7 +1466,7 @@ function look(dt=0){
     const dir=new V(Math.sin(yaw),0,Math.cos(yaw));
     const head=bearMode?1.265:actors[player].height-.18;
     if(meetView){
-      if(first||yaw!==meetView.yaw||actors[player].speed>.01||(meetView.trick?!props.packet(members[player],wing):!visit.rows.some(g=>g.id===meetView.id&&g.wing===wing)))meetView.releasing=true;
+      if(first&&!meetView.art||yaw!==meetView.yaw||actors[player].speed>.01||(meetView.trick?!props.packet(members[player],wing):!visit.rows.some(g=>g.id===meetView.id&&g.wing===wing)))meetView.releasing=true;
       if(meetView.releasing)meetView.weight*=Math.exp(-dt*7);
       if(meetView.weight<.01)meetView=null;
     }
@@ -1463,6 +1501,11 @@ function look(dt=0){
     if(studyView)actors.forEach(a=>a.root.visible=false);
     camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0);
     if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
+    if(meetView?.art&&!meetView.releasing){
+      actors[player].root.visible=true;
+      camera.position.copy(meetView.eye);camera.lookAt(meetView.focus);
+      fov=clamp(51+Math.max(0,1-aspect)*34,51,82);
+    }
     for(let i=0;i<6;i++){
       if(i===player)continue;
       if(wing===ARCADE||separation(actors[i].root.position,camera.position)<(patrons ? .79 : .44))actors[i].root.visible=false;
@@ -2367,7 +2410,7 @@ function tick(stamp){
   }
   const playerFocus=__PAGES__&&wing===ARCADE&&!upper&&!mode&&actors[player].root.visible&&
     !document.body.classList.contains('classic')&&(sharedSeat()?.eye||actors[player].root.position);
-  patrons?.step(visit?.active?shared.time??elapsed:elapsed,!mode,(!visit?.active||shared.controls(areaNow()))&&showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView());
+  patrons?.step(visit?.active?shared.time??elapsed:elapsed,!mode,(!visit?.active||shared.controls(areaNow()))&&showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView(),invites?.mode==='quiet');
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
@@ -2385,7 +2428,7 @@ function tick(stamp){
     a.shadow.visible=a.root.visible&&!a.root.userData.swimming&&!isSeated(a.root.userData.pose);
     a.shadow.material.opacity=.78*(upper||ride?1:clamp(1-p.y,0,1));
     const performance=sound.acting(i),speaking=!!performance.speaking;
-    if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit);
+    if(inTribute()&&i!==player&&a.visit&&(!mode||mode==='music'))Object.assign(performance,a.visit,{quiet:invites?.mode==='quiet'});
     if(mode==='duet'&&a.root.visible){
       const [left,right]=chats[episode],other=actors[i===left?right:left];
       performance.lookX=i===left?.23:-.23;

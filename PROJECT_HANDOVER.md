@@ -1,5 +1,13 @@
 # PhantaBear handover
 
+## 2.7.3 · Bear reactions to artwork
+
+Previous source `b6490cc`, previous Pages release `8032880`. Use the 2.6.0 fast build steps with the last approved player. Roll back the index alone if needed. The 93 works, media directories, photos, audio, services and payment settings are unchanged.
+
+1. `src/art-gesture.js` poses the free paw, head, torso and face. The feet and grip stay on their normal rig. `src/collection-actions.js` chooses an occasional gesture by time, bear seed and frame. Manual actions, encounters, drinks, walking, Quiet and reduced motion take priority. In VVIP the route clock separates snacks and responses. `src/room-life.js` resolves a shared reader's print from the host's heading, tilt and bay instead of reusing a local solo route.
+2. **Props → Art gestures** in both galleries and the theatre uses the regular social action channel. Only the four variant indices and a local frame index are accepted for the new action, with no partner target. Old builds skip unknown actions. Reload all peers. The stroke effect reuses the existing instanced pool. Gestures are separate from account, favourite and public reaction operations.
+3. Run `npm test`. Serve dist/pages on loopback and set PLAYER_URL. Run `node test/room-sync.mjs --art` with and without `--webkit`. Two local browser contexts use a simulated transport and verify all five strokes appear and clear for each player in both spaces. Run `node test/room-props.mjs` and `node test/room-salon.mjs` for real Friends signalling. Check `node test/mobile.mjs`, `node test/fast-player.mjs` and `node test/swipe.mjs` in Chromium and WebKit. Try all four actions on the live player after comparing the release bytes, including stop and camera return. No wallet is required.
+
 ## 2.7.2 · Swipe navigation, VVIP refreshments and concert photographs
 
 Previous source `d1bdc68`, previous Pages release `a5a4e8b`. The 2.6.0 fast build procedure still applies. Reuse the last approved public player, the 65 media files and all six credited photographs. Restore only the previous index for a rollback. The fast build puts the second stylesheet after the photo fallback link and includes both exact hashes in the page policy.

@@ -1,6 +1,7 @@
 // Local choreography for validated social actions. All attachment points
 // come from the live rigs, never a coordinate or a material sent by a peer.
 import * as T from 'three';
+import {artGesture,starProgress,starDirection} from './art-gesture.js';
 import {tools} from './social-actions.js';
 import {socialRig} from './collection-rig.js';
 import {propInstances} from './social-props.js';
@@ -440,14 +441,44 @@ export function createSocialFX(scene){
         break;
     }
   }
+  const from=new V(),end=new V(),mid=new V(),edge=new V(),align=new Q();
+  let reduced;
+  function trace(r,t){
+    if(t<=.64||t>3.8)return;
+    reduced??=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if(reduced?.matches)return;
+    const last=starProgress(t),fade=1-smoothstep(t,3.46,3.8);
+    // The stroke grows from the previous corner to the raised fingertip.
+    // Five cylinders and a glint use the existing instanced effect pool.
+    r.body.updateWorldMatrix(true,false);
+    for(let i=0;i<=Math.ceil(last);i++){
+      starDirection(end,Math.min(last,i)).normalize().multiplyScalar(.638);
+      end.add(r.arms[0].position).applyMatrix4(r.body.matrixWorld);
+      if(i){
+        edge.subVectors(end,from);
+        const length=edge.length();
+        if(length>.001)add('stream',mid.lerpVectors(from,end,.5),0xffd36c,1,.009*fade,length+.008,.009*fade,
+          align.setFromUnitVectors(up,edge.normalize()));
+      }
+      from.copy(end);
+    }
+    add('glint',end,cream,.059*fade,1,1,1,0,r.root.rotation.y,t*2.15);
+  }
   function reset(){restore();instances.reset()}
   function step(actions){
     reset();
-    for(const {source,target,kind,age,duration,variant=0,ambient,part} of actions){
+    for(const {source,target,kind,age,duration,variant=0,ambient,part,art} of actions){
       if(!(age>=0&&age<duration)||!Number.isFinite(duration))continue;
       const r=socialRig(source),b=socialRig(target);
       if(!r||source.userData.swimming&&kind!=='show')continue;
       const u=age/duration,w=pulse(u,0,.14,.84,1),choice=variant&3;
+      if(kind==='appraise'){
+        if(art){
+          artGesture(r,choice,age,art,hold,mouth);
+          if(choice===2)trace(r,age);
+        }
+        continue;
+      }
       if(kind==='show'){show(r,part,choice,age,u,w);continue}
       if(kind!=='skate'&&kind!=='necklace'&&kind!=='bag'){
         hold(r.arms[1]).rotation.y-=.56*w;

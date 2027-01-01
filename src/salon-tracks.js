@@ -47,7 +47,11 @@ export function salonPose(i,elapsed){
   const stride=clamp(Math.min((t-.27)/.14,(1-t)/.11));
   const weight=stride*stride*(3-2*stride);
   const yaw=looking+atan2(sin(travel-looking),cos(travel-looking))*weight;
-  return {x,z,yaw,attention:1-weight,target};
+  // Alternate between raising a snack and studying the picture. Conclude
+  // each reaction before the pivot away from the wall.
+  const stop=Math.floor(2*(offset+elapsed/period))+i;
+  const artAge=stop%2?-1:(t-.015)/.25*serviceSeconds;
+  return {x,z,yaw,attention:1-weight,target,artAge,artStyle:(Math.floor(stop/2)+i)%4};
 }
 
 // Take turns tasting the cart refreshments during a stop, never while
@@ -58,7 +62,8 @@ export function readerServing(i,clock){
   const turn=Math.floor(stop);
   // Finish before the reader pivots into the next aisle.
   const progress=(stop-turn)/.33;
-  return serving((turn+i)%2?'champagne':'macaron',progress*serviceSeconds);
+  if((turn+i)%2===0)return 0;
+  return serving(Math.floor((turn+i)/2)%2?'macaron':'champagne',progress*serviceSeconds);
 }
 
 // The same obstacle coordinates place the furniture in the renderer and

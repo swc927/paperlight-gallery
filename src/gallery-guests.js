@@ -138,9 +138,9 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     if(!fresh&&rate&&rate===g.rate&&tick===g.tick)return;
     g.rate=rate;g.tick=tick;
     const routed=!g.seated&&!pointing;
-    a.update(time,walking&&routed&&!g.encounter?.skate?g.speed:0,false,false,false,routed?g.visit:undefined);
+    a.update(time,walking&&routed&&!g.encounter?.skate?g.speed:0,false,false,false,routed&&!g.encounter?g.visit:undefined);
   }
-  function step(time,walking,show,camera,low=false,visitor,playing=false,focus=null,door=null){
+  function step(time,walking,show,camera,low=false,visitor,playing=false,focus=null,door=null,quiet=false){
     const here=large?bayFor(camera):-1;
     let next=-1,nextD2=0,rank=Infinity,lead=true,releases=0;
     for(let i=0;i<guests.length;i++){
@@ -157,6 +157,7 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
         }
         continue;
       }
+      if(g.visit)g.visit.quiet=quiet;
       // A teleport can expose two salons at once. Build just one new rig
       // per mobile frame, starting with the first guide, then near faces.
       if(low&&!g.rig){

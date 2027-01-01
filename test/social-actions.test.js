@@ -9,7 +9,7 @@ test('The 17 held items give a matching action, plus a bag and necklace',()=>{
   for(const [Accessories,kind] of Object.entries(tools)){
     const bear={traits:{Accessories}};
     for(const action of Object.keys(durations)){
-      assert.equal(canPerform(bear,action),[kind,'bag','necklace'].includes(action));
+      assert.equal(canPerform(bear,action),[kind,'bag','necklace','appraise'].includes(action));
     }
     const data={kind,variant:1,target:needsPartner(kind)?7:-1,seq:81};
     assert.deepEqual(propPose({...data,src:'ignored',number:20}),data);

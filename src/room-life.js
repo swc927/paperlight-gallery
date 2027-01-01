@@ -1,5 +1,7 @@
 import {roomTracks} from './room-tracks.js';
-import {sharedStage,readStage,areaKey,skies} from './shared-stage.js';
+import {sharedStage,readStage,areaKey,skies,prints} from './shared-stage.js';
+import {bayFor,placements,salons} from './arcade-plan.js';
+import {planWall} from './print-plan.js';
 import {showDuration} from './show-kinds.js';
 import {durations} from './social-actions.js';
 import {words as w} from './social-menu.js';
@@ -19,10 +21,44 @@ function savedSky(){
   return 0;
 }
 
+// The host sends heading and head tilt, while the solo route may be looking
+// at a different print. Resolve only a real hanging in the reader's own bay.
+const bays=salons.map(({first,count})=>placements.slice(first,first+count));
+export function sharedReading(count){
+  let theatre;
+  return function read(row,key){
+    const {x,z,yaw,speed,flag,lookX,lookY,tilt}=row;
+    const pose=row.visit??={};
+    pose.lookX=lookX;pose.lookY=lookY;pose.tilt=tilt;
+    pose.phase=speed?'walk':'turn';pose.target=null;pose.frame=-1;
+    if(speed||flag||row.turning||tilt<=0||key< -1)return pose;
+    if(key===-1&&!theatre){
+      theatre=prints.concat(planWall(count).slots.map(({x,y},i)=>({
+        i:prints.length+i,point:{x,y,z:9.78}
+      })));
+    }
+    const frames=key===-1?theatre:bays[bayFor(row)];
+    const dx=Math.sin(yaw),dz=Math.cos(yaw);
+    // Allow for centimetre rounding and the theatre's small vertical scan.
+    let best=key===-1?.062:.018;
+    for(const {point,i} of frames){
+      const a=point.x-x,b=point.z-z,depth=a*dx+b*dz;
+      // A pivot towards the far wall may momentarily line up with a tile.
+      if(depth<=0||depth>8.5||Math.abs(a*dz-b*dx)>.014*depth)continue;
+      const error=Math.abs(tilt-Math.atan2(point.y-1.4,depth));
+      if(error<best){
+        best=error;pose.target=point;pose.frame=i;pose.phase='view';
+      }
+    }
+    return pose;
+  };
+}
+
 // The leader simulates occupied areas without rendering distant rooms.
 // Everyone draws the same timestamped path, including the leader.
 export function roomLife({bears,visit,invites,tune,weather}){
   const ids=new Map(bears.map((b,i)=>[b.number,i])),roots=new Map(),tracks=roomTracks();
+  const reading=sharedReading(bears.length);
   const clock=()=>performance.now()/1000;
   let sky=savedSky(),sample,latest,received=0,offer,answered,companion,solo=[],localSky=sky;
   const fresh=()=>sample&&clock()-received<2;
@@ -103,10 +139,10 @@ export function roomLife({bears,visit,invites,tune,weather}){
       const row=tracks.actor(g.bear);
       g.offstage=key>=0&&!!sample.arches&&!row;
       if(!row){if(g.encounter?.shared)delete g.encounter;g.stride=null;continue}
-      const {x,z,yaw,speed,flag,lookX,lookY,tilt}=row;
+      const {x,z,yaw,speed,flag}=row;
       g.root.position.x=x;g.root.position.z=z;
       g.root.rotation.y=yaw;g.speed=speed;g.stride=row.stride;
-      if(g.visit)Object.assign(g.visit,{phase:speed>.05?'walk':'view',lookX,lookY,tilt});
+      if(g.visit)g.visit=reading(row,key);
       if(flag)g.encounter={shared:true,pose:flag===2?'wave':'',skate:flag===3};
       else if(g.encounter?.shared)delete g.encounter;
     }

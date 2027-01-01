@@ -10,6 +10,14 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## PhantaBear 2.7.3 · React to the art
+
+Stand near a print and choose **Props → Art gestures** in a gallery, the theatre or VVIP. Try **Bravo** for a paw over the heart and two nods. **Look closer** rests a paw under the chin while the bear studies both sides. **Trace a star** draws a short gold line in the air. **Show a detail** turns toward a companion and points out the work. Walk to interrupt a gesture. These are silent gestures and do not submit a vote or a favourite.
+
+Other bears react on their own while looking at a work. In VVIP they alternate looking and tasting refreshments. Select **Menu → Gallery visitors → Quiet** for quiet browsing. Reload the game on both devices before joining Friends to see the same new gestures.
+
+**赏画动作** · 在画作旁点「道具 → 赏画动作」，选择「真棒」「凑近看」「画星星」或「指给你看」。小熊会用动作表达对作品的喜爱。走动即可停止。贵宾厅也可以使用。
+
 ## PhantaBear 2.7.2 · Swipe through the gallery
 
 Swipe left for the next work and right for the previous one. The viewer stays open. A search keeps its filtered order and an enlarged print stays large. You can also use the arrow keys. In VVIP the arrows beside the title move between the current exhibits. Tap outside the artwork to go back.

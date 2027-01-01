@@ -31,6 +31,7 @@ export function roomTracks(){
       if(kind==='patrol'){
         p.stride=value(5);p.pivot=value(6);p.gaze=value(7);p.attention=value(8);
       }else{
+        p.turning=row[3]!==q[3];
         p.flag=row[5];p.stride=row.length>6?value(6):null;
         p.lookX=row.length>7?value(7):0;p.lookY=row.length>7?value(8):0;p.tilt=row.length>7?value(9):0;
       }
