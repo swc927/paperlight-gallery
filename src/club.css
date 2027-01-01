@@ -98,3 +98,23 @@ body[data-pool] #interact:before{content:'≈';font:700 22px/1 Nunito;color:#a5f
   #skyTag [data-sky=roof] svg{display:none}
   .clubReady:not(.classic) header{max-width:calc(100vw - 184px)}
 }
+
+/* Keep the artwork and walking controls free on narrow phones. */
+#tourDock{position:absolute;right:calc(var(--space) + env(safe-area-inset-right));top:calc(94px + env(safe-area-inset-top))}
+.classic #tourDock{display:none}
+#tourDock button{background:#28182af5;color:#ffedca;border-color:#e4be81;min-height:42px;gap:6px;padding:0 14px}
+#tourDock button:hover{background:#543247}
+#tourRail{display:flex;align-items:center;gap:5px}
+#tourRail #tourProgress{font-variant-numeric:tabular-nums;background:#104645;white-space:nowrap}
+#tourProgress[data-step=view]{color:#ffe0a6;box-shadow:inset 0 0 0 3px #d5af773b}
+@media(max-width:900px),(pointer:coarse){
+  #tourDock{right:calc(12px + env(safe-area-inset-right));top:calc(63px + env(safe-area-inset-top))}
+  #tourDock button{min-height:40px;font-size:12px;padding:0 11px}
+  #tourDock svg{width:17px}
+  :root:has(#tourDock:not([hidden])){--invite-top:111px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #tourRail{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  #tourRail #tourProgress{grid-column:1/-1}
+  #tourRail button{min-height:38px;padding:0 9px}
+}

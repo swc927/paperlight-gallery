@@ -22,6 +22,12 @@ Splash|泼水|潑水
 Passport|参观护照|參觀護照
 Gallery passport|画廊护照|畫廊護照
 Play together|一起玩
+Auto tour|自动逛展|自動逛展
+Auto tour visits every lightbox. Tap the number to inspect a work, or move to take over.|小熊会自动走遍所有灯箱。点编号欣赏作品，移动小熊即可结束导览。|小熊會自動走遍所有燈箱。點編號欣賞作品，移動小熊即可結束導覽。
+View artwork|查看作品
+Tour complete|导览结束|導覽結束
+Path blocked. Resume to try again.|前方暂时受阻。点「继续」重试。|前方暫時受阻。點「繼續」重試。
+Finish the game before starting a tour.|请先结束游戏再开始逛展。|請先結束遊戲再開始逛展。
 Curator tour|策展人导览|策展人導覽
 Golden bears|金熊寻宝|金熊尋寶
 Favourites|我的收藏

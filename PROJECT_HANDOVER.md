@@ -1,5 +1,13 @@
 # PhantaBear handover
 
+## 2.7.5 · Walk the whole gallery
+
+Previous source `517a291`, approved public index `aa8d77e`. Follow the 2.6.0 fast build procedure using that index. Release and rollback affect only the player index. The collection, media, admission, wallet and booking services stay unchanged.
+
+1. `src/auto-tour.js` orders actual frame placements from the current salon, wraps through the hanging and calls the existing floor planner on each leg. Allow 3.7 seconds per work plus walking and turning time. Occupied approaches retry from either side. A persistent blockage pauses on that target.
+2. `src/main.js` feeds those waypoints to ordinary player movement and Friends updates. Keep directions, camera easing and interrupt behaviour together. Viewing or enlarging a print suspends progress. Opening another activity or manual movement ends it. No synthetic views, purchases, room invitations or automatic VVIP admission.
+3. Run `npm test` for route coverage and stalls. Serve dist/pages locally, set PLAYER_URL and run `node test/auto-tour.mjs` and `node test/auto-tour.mjs --webkit`. Check the short landscape layout, camera clearance, pause, resume and takeover by joystick. Repeat from Lotus Garden to test the last-to-first leg and with two players to confirm that movement stays independent.
+
 ## 2.7.4 · OpenSea offers
 
 Start from source `4141247` and approved Pages player `fee9ec1` for the 2.6.0 fast build procedure. Publish the index only. Restore the previous index for rollback. The 93 works, media files, booking service, payment settings and wallet operations are unchanged.

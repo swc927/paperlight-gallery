@@ -1,6 +1,7 @@
 import {walkTarget,playerStep} from './walk-traffic.js';
 import {clearSpace,steer} from './crowd.js';
-import {turnForVisit,walkYaw} from './walk-direction.js';
+import {createTour} from './auto-tour.js';
+import {pivotFirst,turnForVisit,walkYaw} from './walk-direction.js';
 import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
 import {waterDepth,waterActor,dryActor,poolTarget,splash} from './swimming.js';
 import {poolCompany,deckSeats} from './pool-company.js';
@@ -103,7 +104,7 @@ const face=i=>'<span class="face" data-face="'+i+'"></span>';
 const closeButton='<button class="round x" aria-label="Close" data-cmd="close">'+svg('close')+'</button>';
 const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'+cmd+'">'+label+'</button>';
 let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
-let aimDrag=null;
+let aimDrag=null,tour=null;
 let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0;
 let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
 let studio,pose,spring=false,alternate,replay,storedPanel;
@@ -129,7 +130,7 @@ let visitors,patrons,visit,remote,meetView,gesture=0;
 let props,life,invites,shared,deckCrowd,gate,gateRequest,propSwitch=false,companionFrame=0,companionSide=0;
 const skating=()=>props?.packet(members[player],wing)?.kind==='skate';
 const sharedSeat=()=>wing===ARCADE&&studyView?.seat;
-const canLounge=()=>__PAGES__&&wing===ARCADE&&bearMode&&!upper&&!ride&&guide<0&&!hunting&&
+const canLounge=()=>__PAGES__&&!tour&&wing===ARCADE&&bearMode&&!upper&&!ride&&guide<0&&!hunting&&
   !walkShow&&!games.state(visit)&&!document.body.classList.contains('classic');
 const seatPose=()=>studyView?.drink||'sit';
 function usedLounge(){
@@ -182,6 +183,7 @@ function releaseViewer(){
   propViewer=null;
 }
 function stageProp(kind,target,art,choice){
+  endTour();
   releaseViewer();
   const a=actors[player],p=a.root.position;
   emote='';studyView=autowalk=aimDrag=meetView=null;
@@ -372,7 +374,7 @@ function changeCompany(indices){
 // conversations never move a visitor on another person's screen.
 function canWelcome(){
   return invites?.mode==='lively'&&bearMode&&inTribute()&&!mode&&!document.hidden&&!guestSalon&&
-    !emerge&&!autowalk&&!ride&&!upper&&guide<0&&!hunting&&!walkShow&&!studioSession&&!emote&&!entranceView()&&
+    !emerge&&!tour&&!autowalk&&!ride&&!upper&&guide<0&&!hunting&&!walkShow&&!studioSession&&!emote&&!entranceView()&&
     !actors[player].root.userData.swimming&&(!studyView||studyView.relax)&&!games.state(visit)&&
     !document.body.classList.contains('classic')&&!!$('chatPanel')?.hidden;
 }
@@ -452,6 +454,7 @@ function arrivalSpot(row,rows,seat=rows.length-1){
   return p;
 }
 async function meetFriend(id,arrival=false){
+  endTour();
   if(!visit?.active)return;
   if(id===visit.mine().id)return bearBook();
   if(!arrival&&games.state(visit)?.game==='seek')return notify('Find your friends on foot during hide and seek.');
@@ -588,12 +591,14 @@ function enterGuest(exhibit=null){
   }
 }
 function openPanel(type,html){
+  // Browsing a work holds the current leg and its timer until the viewer closes.
+  if(tour&&type!=='printView'&&type!=='printZoom')endTour();
   pauseVisitors();
   if(guestSalon){guestSalon.dispose();guestSalon=null}
   reaction.stop();
   disposeDrawing();
   still=false;mode=type;overlay.className=type;overlay.innerHTML=html;overlay.hidden=false;hud.hidden=true;
-  keys.clear();stick.set(0,0);autowalk=null;sound.stop();
+  keys.clear();stick.set(0,0);if(!tour)autowalk=null;sound.stop();
   musicState();overlay.scrollTop=0;fillFaces(overlay);
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
@@ -617,6 +622,7 @@ function exit(){
 function help(){
   openPanel('help','<section class="panel">'+closeButton+'<div class="caps">Marina Bay Gallery</div><h2>How to play</h2>'+
     '<p>Explore as a bear or an artist. Find all six portraits to unlock a group photo.</p>'+
+    (__PAGES__&&fullHouse?'<p>Auto tour visits every lightbox. Tap the number to inspect a work, or move to take over.</p>':'')+
     (__PAGES__?'<p><a href="https://phantabear.com/prints.php" target="_blank" rel="noopener noreferrer">Browse photos and find your original PNG ↗</a></p>':'')+
     '<div class="guide"><b>Move</b><span>W A S D, arrow keys, or the touch stick. Hold Shift to run. Click the floor to walk.</span>'+
     (visit?'<b>Friends</b><span>Create a room and copy its link. Use K to change bears. Select a friend’s face to meet them.</span>':'')+
@@ -642,6 +648,7 @@ function locationLabel(){
   document.body.dataset.level=wing===ROOF?'roof':wing===ARCADE?'salons':wing===SALON?'theatre':'art';
 }
 function moveTo(next,number){
+  endTour();
   pauseVisitors();
   props?.clear();
   if(wing===ROOF){
@@ -664,6 +671,7 @@ function moveTo(next,number){
   }
 }
 function standAt(x,z,heading,tilt,eyes=true){
+  endTour();
   aimDrag=null;
   const root=actors[player].root;
   drift.set(0,0,0);
@@ -975,6 +983,7 @@ async function visitArtwork(i){
   else notify('Select a pencil drawing, then choose See in colour');
 }
 function switchTo(i,fromArt=false){
+  endTour();
   pauseVisitors();
   if(visit?.active){
     if(fromArt)return notify('Leave the room to play as an artist.');
@@ -1277,7 +1286,11 @@ function movePlayer(dt) {
   if(studyView?.seat)studyView.yaw+=spin;
   else yaw+=spin;
   const v=new V(right*Math.cos(yaw)-forward*Math.sin(yaw),0,-forward*Math.cos(yaw)-right*Math.sin(yaw));
-  if(v.lengthSq()>.0025){autowalk=null;emote='';guide=-1}
+  if(v.lengthSq()>.0025){endTour();autowalk=null;emote='';guide=-1}
+  if(tour){
+    if(wing!==ARCADE||upper)endTour();
+    else if(advanceTour(a,dt))return;
+  }
   let traffic=wing===ROOF?deckSeats:null;
   if(__PAGES__&&bearMode&&visit?.active&&!sharedSeat()&&(autowalk||v.lengthSq()||drift.lengthSq())){
     // Steer only around players sharing this floor. The sender still owns
@@ -1320,7 +1333,7 @@ function movePlayer(dt) {
   else constrain(p);
   if(__PAGES__&&wing===ARCADE&&!upper){
     clearGuards(p,.63);
-    if(p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
+    if(!tour&&p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
   }
   a.speed=dt?Math.hypot(p.x-ox,p.z-oz)/dt:0;
   if(v.lengthSq()>.005){
@@ -1504,6 +1517,12 @@ function look(dt=0){
     if(studyView==='piano')camera.position.y=2.35;
     if(studyView)actors.forEach(a=>a.root.visible=false);
     camera.rotation.order='YXZ';camera.rotation.set(-pitch,yaw,0);
+    if(tour&&!hidden){
+      // Lift the eye over the hat as the bear stops. Aim slightly above its
+      // shoulders to keep the complete lightbox in the clear part of the view.
+      camera.rotation.x+=clamp((pitch-.18)*.46,0,.12);
+      fov=Math.max(fov,innerHeight<=550?69:63);
+    }
     if(!hidden&&y===.31)camera.lookAt(p.x,1.54,p.z);
     if(meetView?.art&&!meetView.releasing){
       actors[player].root.visible=true;
@@ -1550,7 +1569,7 @@ function chatBubbles(){
   if(currentLine!==activeLine){currentLine=activeLine;if(toSay)sound.say(...toSay);else sound.stop()}
 }
 function proximity(){
-  if(mode||emerge||ride||walkShow){$('interact').hidden=true;nearest=null;return}
+  if(mode||emerge||ride||walkShow||tour){$('interact').hidden=true;nearest=null;return}
   const position=actors[player].root.position;
   let best=Infinity,found=null;
   function consider(type,i,p,y,range,source){
@@ -1686,6 +1705,7 @@ function pick(x,y,hover=false){
     if(pt&&(wing===ROOF||upper)){autowalk=constrain(pt);return false}
     if(pt&&wing===ARCADE){
       if(Math.abs(pt.x)<arcadeWidth&&pt.z<0&&pt.z>-arcadeLength&&arcadeSight(camera.position,pt)){
+        endTour();
         const path=arcadePath(actors[player].root.position,constrain(pt));
         autowalk=path.reduceRight((next,p)=>Object.assign(new V(p.x,0,p.z),{next}),null);
       }
@@ -1710,9 +1730,13 @@ function bind(){
   const pad=$('pad'),knob=pad.firstElementChild;
   let drag=null,stickId=null,tap=null;
   function release(){drag=null;stickId=null;tap=null;knob.style.transform='';stick.set(0,0);keys.clear()}
-  hud.addEventListener('roomtyping',()=>{release();autowalk=null;drift.set(0,0,0)});
+  hud.addEventListener('roomtyping',()=>{
+    release();drift.set(0,0,0);
+    if(tour){tour.paused=true;paintTour()}
+    else autowalk=null;
+  });
   bindFitView(()=>{
-    release();autowalk=null;
+    release();if(!tour)autowalk=null;
     if(pose){
       pose.zoom=pose.preview?9:bearMode?12:22;
       $('lens').value=pose.zoom;
@@ -1780,6 +1804,7 @@ function bind(){
       if(mode==='printZoom')inspect(currentPrint(),false,false);
       else if(mode==='zoom')returnToArt();
       else if(mode)exit();
+      else if(tour)endTour();
       else autowalk=null;
       return;
     }
@@ -1820,6 +1845,7 @@ function bind(){
       return;
     }
     if(emerge)return;
+    if(tour&&/^(Key[WASDXZ]|Arrow(Up|Down|Left|Right))$/.test(code))endTour();
     keys.add(code);
     if(e.repeat)return;
     if(/^Digit[1-6]$/.test(code))switchTo(+code[5]-1);
@@ -2054,6 +2080,64 @@ function advanceRunway(dt){
   if(k>11.8){walkShow=null;a.root.position.y=0;a.speed=0;first=false;updateView();yaw=0;pitch=.075;notify('Take a bow!')}
 }
 function menu(markup){exit();openPanel('club',markup)}
+function endTour(){
+  if(!tour)return;
+  tour=autowalk=null;
+  drift.set(0,0,0);actors[player].speed=0;
+  $('tourRail').hidden=true;
+  $('tourDock').querySelector('[data-sky=autoTour]').hidden=false;
+}
+function paintTour(){
+  const button=$('tourProgress'),i=tour.target.i;
+  button.dataset.step=tour.viewing?'view':'walk';
+  button.dataset.index=i;
+  button.textContent=tour.number+' / '+tour.count+'  ·  #'+(printNumbers[i]??volume.ids[i-printCount]);
+  $('tourRail').querySelector('[data-sky=pauseTour]').textContent=tour.paused?'Resume':'Pause';
+}
+async function startTour(){
+  if(games.state(visit))return notify('Finish the game before starting a tour.');
+  if(wing!==ARCADE||upper)await enterArcade();
+  if(wing!==ARCADE||upper)return;
+  exit();pauseVisitors();props.stop();
+  if(curator)curator.pointTime=undefined;
+  guide=-1;curator=autowalk=studyView=meetView=aimDrag=null;hunting=false;
+  emote='';drift.set(0,0,0);keys.clear();stick.set(0,0);
+  first=false;updateView();document.body.classList.remove('classic');
+  tour=createTour(actors[player].root.position);
+  $('tourDock').querySelector('[data-sky=autoTour]').hidden=true;
+  $('tourRail').hidden=false;
+  paintTour();
+}
+function advanceTour(a,dt){
+  const p=a.root.position;
+  if(document.hidden||tour.paused){a.speed=0;return true}
+  const i=tour.number,view=tour.viewing;
+  const path=tour.step(p,dt,!!autowalk);
+  if(path==='done'){endTour();notify('Tour complete');return true}
+  if(path==='blocked'){
+    paintTour();notify('Path blocked. Resume to try again.');a.speed=0;return true;
+  }
+  if(path)autowalk=path.reduceRight((next,q)=>Object.assign(new V(q.x,0,q.z),{next}),null);
+  if(view!==tour.viewing||i!==tour.number)paintTour();
+  const art=tour.target.point,goal=autowalk??art;
+  const dx=goal.x-p.x,dz=goal.z-p.z;
+  const facing=Math.atan2(dx,dz),distance=Math.hypot(dx,dz);
+  if(distance>.13){
+    // Look ahead into the turn, then settle on the lightbox with the bear.
+    const pathYaw=facing+pi,artYaw=Math.atan2(p.x-art.x,p.z-art.z);
+    const remaining=autowalk?distance:0;
+    const aim=autowalk?.next?pathYaw:turn(pathYaw,artYaw,Math.max(0,1-remaining/3.5));
+    yaw=turn(yaw,aim,1-Math.exp(-dt*3.45));
+    const settle=autowalk?.next?0:Math.max(0,1-remaining/2.7);
+    pitch+=((first?-.16:.18+.245*settle)-pitch)*(1-Math.exp(-dt*4));
+    const pivot=pivotFirst(a.root.rotation.y,dx,dz,dt);
+    if(!autowalk||pivot!=null){
+      a.root.rotation.y=pivot??turn(a.root.rotation.y,facing,1-Math.exp(-dt*9));
+      a.speed=0;return true;
+    }
+  }
+  return false;
+}
 async function curatorTour(index){
   await enterArcade(index);
   guide=index;curator=null;hunting=false;
@@ -2072,6 +2156,10 @@ function whereNow(){
 }
 async function command(cmd,button){
   if(ride||emerge||guestSalon||mode==='building')return;
+  if(cmd==='autoTour')return startTour();
+  if(cmd==='endTour')return endTour();
+  if(cmd==='pauseTour'&&tour){tour.paused=!tour.paused;paintTour();return}
+  if(cmd==='tourArt'&&tour)return inspect(tour.target.i,true);
   if(cmd==='snap'){snapPhoto();button.textContent='Saved ✓';return}
   if(cmd==='close')return exit();
   if(cmd==='cycle'&&studioSession){light=(light+1)%3;notify(phases[light]);return}
@@ -2314,6 +2402,8 @@ function clubTick(dt){
   else if(document.body.dataset.hideTags)delete document.body.dataset.hideTags;
   const msg=tool('vvip',glyph('crown')+'VVIP')+
     (wing===ROOF?tool('lift','↓ &nbsp;Glass lift'):tool('roof',glyph('roof')+'Infinity pool'));
+  const dock=$('tourDock'),hideTour=wing!==ARCADE||upper||!!(state||hunting||guide>=0||ride||emerge);
+  if(dock.hidden!==hideTour)dock.hidden=hideTour;
   if(tagText!==msg){$('skyTag').innerHTML=tagText=msg}
   let prompt='';
   if(walkShow)prompt=tool('endShow','Leave runway');
@@ -2358,7 +2448,7 @@ function stepVisitors(dt){
     return;
   }
   if(invites.mode==='quiet'||!bearMode||!inTribute()||document.hidden||ride||upper||
-    guide>=0||hunting||walkShow||studioSession||emerge||cinema||pose||observer||me.root.userData.swimming||
+    tour||guide>=0||hunting||walkShow||studioSession||emerge||cinema||pose||observer||me.root.userData.swimming||
     entranceView()||studyView&&!studyView.relax||props.packet(members[player],wing))return pauseVisitors();
   const center=wing===ARCADE?salons[bayFor(me.root.position)]:null;
   life.step({dt,area:center|| (wing===ROOF?'deck':'theatre'),center,player:me.root,
@@ -2393,6 +2483,7 @@ function tick(stamp){
   still=desk;
   elapsed+=dt;
   if(!mode){
+    if(tour&&games.state(visit))endTour();
     if(!document.body.classList.contains('counting'))movePlayer(dt);
     if(wing===ARCADE)updateBay();
     if(wing>=0&&wing<SALON){

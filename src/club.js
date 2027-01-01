@@ -13,6 +13,7 @@ const symbols={
   camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 11-8 0 4 4 0 018 0z',
   crown:'M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12',
   roof:'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M5 12V4q2-3 4 0m3 8V4q2-3 4 0M5 7h7m-7 4h7',
+  tour:'M5 17a3 3 0 1 0 .01 0M8 20h9a4 4 0 0 0 0-8H7a4 4 0 0 1 0-8h8m-2-2 3 2-3 2M21 5a2 2 0 1 0-.01 0',
   walk:'M4 12h16m-6-6 6 6-6 6'
 };
 export const glyph=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+symbols[k]+'"/></svg>';
@@ -24,6 +25,9 @@ export const poses=['wave','highfive','glasses','coffee','camera','cheer'];
 const caption=['Wave','High five','Shades','Coffee','Snapshot','Cheer'];
 export function mountClub(hud,run){
   hud.insertAdjacentHTML('beforeend','<div id="skyBar">'+['menu','map','bears','props','friends','camera'].map(k=>tool(k,glyph(k)+'<span>'+k[0].toUpperCase()+k.slice(1)+'</span>')).join('')+'</div><div id="skyTag"></div><div id="skyHint"></div>');
+  hud.insertAdjacentHTML('beforeend','<div id="tourDock">'+tool('autoTour',glyph('tour')+'Auto tour')+
+    '<div id="tourRail" hidden><button id="tourProgress" data-sky="tourArt" title="View artwork"></button>'+
+    tool('pauseTour','Pause')+tool('endTour','End')+'</div></div>');
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-sky]');
     if(!b)return;
@@ -42,7 +46,8 @@ export function clubMenu(close,light,quality,online,theatre,visitors='',sky='',p
   return card(close,'Your visit',
     '<div class="clubFeature">'+tool('roof',glyph('roof')+'Infinity pool&nbsp; ↗','bayButton')+
     tool('lift','Glass lift')+'</div>'+
-    row(['jay','Jay Collection'],['passport','Passport · '+progress('room')+'/'+salons.length],['play','Play together'],['walk','Curator tour'],['treasure','Golden bears · '+progress('gold')+'/9'],['favs','Favourites'],['new','New arrivals'],['theatre','Theatre'],['balcony','Box seats'],['vvip','VVIP salon'],['catalogue','All prints'],['runway','Fashion runway'],['action','Bear actions'])+
+    row(['autoTour',glyph('tour')+'Auto tour','lit'],['walk','Curator tour'])+
+    row(['jay','Jay Collection'],['passport','Passport · '+progress('room')+'/'+salons.length],['play','Play together'],['treasure','Golden bears · '+progress('gold')+'/9'],['favs','Favourites'],['new','New arrivals'],['theatre','Theatre'],['balcony','Box seats'],['vvip','VVIP salon'],['catalogue','All prints'],['runway','Fashion runway'],['action','Bear actions'])+
     sky+'<h3>Salon light</h3><div class="skyOptions">'+phases.map((x,i)=>tool('light'+i,x,light===i?'lit':'')).join('')+'</div>'+
     '<h3>Graphics</h3><div class="skyOptions">'+effects.map((x,i)=>tool('quality'+i,x,quality===i?'lit':'')).join('')+'</div>'+
     visitors+'<h3>More controls</h3>'+row(['music','Music'],['show','Light show'],['concert',theatre?'Curtain call':'Concert mode'],['shine','Glass finish'],['fit','Fit view'],['extras','Full controls'],['portrait','Portrait studio'],['help','How to play'])+

@@ -10,6 +10,16 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## PhantaBear 2.7.5 · Auto tour
+
+Tap **Auto tour** below the VVIP and pool shortcuts, or use **Menu → Auto tour**. Your bear starts in the current salon and walks through the arches to see every lightbox in this volume once. Allow about 10–11 minutes for 93 works. From another level, the menu brings you back to Sakura Court first. The tour stays in the public lightbox salons.
+
+- Tap the numbered button to inspect the target work. Close it to continue. **Pause** keeps your place until you choose **Resume**.
+- Choose **End**, press Escape, use the movement keys or joystick, or tap a walkable floor to take over. Switching activities ends the tour. The separate **Curator tour** still lets you advance one salon at a time.
+- Friends see you walking. Their controls stay independent. If the route stays blocked, wait for space and choose **Resume**.
+
+**自动逛展** · 点「自动逛展」，让小熊走遍所有展厅，逐幅欣赏灯箱作品。点编号查看大图，关闭后接着走。可以随时暂停、继续或结束。移动小熊即可接管。
+
 ## PhantaBear 2.7.4 · Making an offer
 
 Open a PhantaBear in the gallery, enlarged viewer or VVIP and choose **Make an offer on OpenSea**. The teal button opens that bear's item page in a new tab. Choose **Make Offer** there if available, set the amount and duration, then review and sign in your wallet. The gallery cannot submit an offer. **Exhibit here** books a VVIP frame and its monthly fee is separate from any price for the bear.
