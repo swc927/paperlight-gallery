@@ -9,6 +9,10 @@ Previous source `ac93bc3` and player `38ed58b`. Use the 2.6.0 public build and d
 3. Run `npm test`, then serve the fast public build and run `node test/walk-direction.mjs` and `node test/walk-direction.mjs --webkit` with a localhost PLAYER_URL. Compare torso orientation with displacement for visitors, guards, keyboard, tap and the Chromium touch stick. The planted foot should sweep toward local -Z. Exclude camera cuts, respawns and submillimetre jitter. Keep checking both physical phones and crowded rooms on slower connections.
 4. The previous build showed a continuous 3.70 m reverse walk by a desktop reader and 0.60 m by a guard. Both browser engines on the corrected build reported zero sustained reverse distance in the opening sequence on desktop and 390 × 844 emulation. The full 205-test suite passed including 60-second shared walking samples in the gallery, theatre and pool deck. These checks measure the tested paths only.
 
+### Walking checks on 1 January 2027
+
+Source `6248982` reproduced the 8,383,967-byte player published at `bd1e9f6`. The root domain, www and GitHub Pages matched the reviewed release. Both live Chromium and WebKit checks reported 0 m of sustained reverse walking for readers, bouncers and the controlled bear on desktop and phone layouts. Chromium exercised the touch stick. A local solo paint demonstration held the partner in place before a 1.62 m forward departure. The multiplayer, VVIP, lounge, invitations and swim checks passed. No payment was made.
+
 ## 2.6.1 · Gallery patrols
 
 The public player adds ten roaming bouncers while keeping both VVIP doormen at the door. Source is on `feature/portrait-bears`, the static player on `gh-pages`. Previous known good commits are `60e5c6b` and `01c862f`. For rollback restore that index in a new publish commit. Keep the existing 65 media files, server settings, artwork, analytics and payment services.
