@@ -9,6 +9,14 @@ Previous source `d1bdc68`, previous Pages release `a5a4e8b`. The 2.6.0 fast buil
 3. `src/jay-gallery.js` hangs six static photographs in the main gallery. Each room loads its image on demand after startup and reuses the archive for attribution and browsing. This needs HTTP or HTTPS with working photo paths. Existing theatre sleeves, bear lightboxes, wallet handling and guest service remain in place.
 4. Run `npm test`, build, serve dist/pages on loopback and export PLAYER_URL. Run `node test/swipe.mjs`, `node test/jay-gallery.mjs`, `node test/print-fit.mjs`, `node test/mobile.mjs`, `node test/fast-player.mjs` and `node test/language.mjs` with Chromium and again with `--webkit`. Chromium uses browser touch input. WebKit swipe drags use dispatched touch pointer events. Use `node test/room-salon.mjs` for two clients and `node test/guest-checkout.mjs` for simulated payments. Confirm the public player and both Hostinger addresses independently.
 
+### Release checks on 1 January 2027
+
+Source `84c9767` was published on `gh-pages` as `8032880`. The 8,462,589-byte player matched phantabear.com, www and the Pages mirror byte for byte. Both Hostinger addresses passed the response header and read-only VVIP feed checks for all six prices.
+
+All 253 unit tests passed. Local Chromium and WebKit covered 11 phone and tablet dimensions. Two clients saw each other's refreshments and retained chat when the host left. The local checkout simulation passed. No wallet was connected and no payment was sent.
+
+On phantabear.com both engines completed 15 consecutive swipes, cycled through all six VVIP frames in both directions and opened every concert photo from its room on phone and desktop layouts. The main and VVIP viewers passed audio, replay, mute, fit and close tests. Both engines also tested the crown, admission and both refreshments. Mobile checks used browser emulation with Chromium touch input and simulated WebKit drags. Physical phone performance remains unmeasured.
+
 ## 2.7.1 · Artwork viewing and camera feedback
 
 Prior source `c68a617`, prior public release `0be7259`. Roll back the index only if needed. Keep the existing media and Jay exhibit directories. Use the public fast build in the 2.6.0 procedure with the reviewed 93-print input.
