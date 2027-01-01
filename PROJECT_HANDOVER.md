@@ -9,6 +9,12 @@ The public player adds ten roaming bouncers while keeping both VVIP doormen at t
 3. Follow the 2.6.0 fast build and deployment below. Run `npm test` and the localhost checks in README, especially `node test/guard-patrol.mjs` with and without `--webkit`. Verify a full opening shot at 390 × 844, head turns, footsteps, a seated player and a distinct officer in the Sunroom. Test VVIP, shared rooms, the media checksums and both public domains. No server installation is required for this update.
 4. Local checks passed 203 tests including simulated patrol clearance, map changes, late joining and growth to 216 displays. At 12 Mbps with 80 ms initial delay, phone emulation took 5.01 s in WebKit and 4.45 s in Chromium. Compare with 5.08 s and 4.96 s respectively on the preceding player in this run. Single runs vary. Physical devices and low-memory conditions remain separate checks.
 
+### Release verified on 1 January 2027
+
+Source `950e577` rebuilt the exact `gh-pages` release `38ed58b`. All three hosts served the same 8,381,869-byte HTML. The uncompressed GitHub file briefly lagged the mirror. Allow the raw file cache and the next two-minute Hostinger check to complete before troubleshooting. All 65 media paths responded on the main domain. The player preserved the 93-print manifest and checkout settings.
+
+Live desktop and emulated phone tests observed both Sakura patrols, checked head and boot motion, used a sofa and found a different officer in the Sunroom. Mobile WebKit entered and left VVIP without a payment request. On the local release, two connected browsers measured the same two officer IDs across 76 position comparisons, with a maximum separation of 0.023 m in that run. Local seating, multilingual chat, handoff, props, analytics and checkout fixtures passed.
+
 ## 2.6.0 · Mobile startup, lounge and player report
 
 Source `feature/portrait-bears`, published files `gh-pages`. Rollback points are source `b10c8ac` and self-contained player `8d04e5b`. Keep the 2.5.1 checkout protections, artwork manifest, inventory receiver and updater. Restore the previous index in a new release commit if needed. The PHP report and separate media can coexist with either player.
