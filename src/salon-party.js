@@ -1,3 +1,4 @@
+import {served,serving,serveBear} from './salon-service.js';
 import {clearSpace} from './crowd.js';
 import {walkYaw,sampleYaw} from './walk-direction.js';
 import {CircleGeometry,Mesh,MeshBasicMaterial,Vector3} from 'three';
@@ -28,7 +29,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   Object.assign(eye,first);
   const motion={x:eye.x,z:eye.z,yaw:Math.PI,speed:0};
   const positions=[motion];
-  let frame=0,forced=0,bubble;
+  let frame=0,forced=0,bubble,service;
   function spawn(i,id){
     const actor=makeBear(bears[i]),shadow=new Mesh(shape,material);
     actor.root.userData.salonMember=id||'self';
@@ -57,16 +58,34 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   const props=makeProps({bears,hud,face,music,notify,menu:openTools,close:'',exit:closeTools,
     change:()=>{},context:()=>({scene,root,me,visit,wing:9}),
     stage(kind,target){
+      cancelService();
       walk();
       if(target){
         forced=performance.now()+2900;
         motion.yaw=Math.atan2(target.position.x-eye.x,target.position.z-eye.z);
       }
     }});
+  function cancelService(){
+    service=null;
+    delete motion.serve;
+    delete hud.dataset.serving;
+  }
+  function serve(kind){
+    if(!served(kind)||!wealthTrait(bears[me]))return false;
+    props.stop();walk();
+    // Frame the free paw from the front. When near a wall, turn toward
+    // the clearer side. The short cutaway never moves the bear's feet.
+    let yaw=eye.yaw;
+    if(eye.x*Math.sin(yaw)+eye.z*Math.cos(yaw)>2.7)yaw=Math.atan2(-eye.x,-eye.z);
+    service={kind,yaw,start:performance.now()};
+    motion.serve=serving(kind,0);
+    hud.dataset.serving=kind;
+    return true;
+  }
   const button=hud.querySelector('#gProps');
   button.onclick=()=>props.open();
   button.textContent=w('Props','道具');
-  hud.querySelector('#gCamera').onclick=()=>{third=!third;walk();label()};
+  hud.querySelector('#gCamera').onclick=()=>{cancelService();third=!third;walk();label()};
   let third=visit.active;
   function label(){
     const b=hud.querySelector('#gCamera');
@@ -79,24 +98,31 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   function position(index,dt,walking){
     frame++;
     props.reset();
+    if(service){
+      const n=serving(service.kind,(performance.now()-service.start)/1000);
+      if(!n||index>=0||walking)cancelService();
+      else motion.serve=n;
+    }
     const speed=Math.hypot(eye.x-motion.x,eye.z-motion.z)/Math.max(.001,dt);
     motion.speed=walking?Math.min(2.88,speed):0;
     if(motion.speed>.04){
       forced=0;motion.yaw=Math.atan2(eye.x-motion.x,eye.z-motion.z);
-    }else if(performance.now()>forced)motion.yaw=eye.yaw+Math.PI;
+    }else if(service)motion.yaw=service.yaw;
+    else if(performance.now()>forced)motion.yaw=eye.yaw+Math.PI;
     // A frame close-up only moves the camera. Keep one physical position
     // for the other visitors and the pose broadcast to the room.
     if(index<0){motion.x=eye.x;motion.z=eye.z}
-    const s=Math.sin(eye.yaw),c=Math.cos(eye.yaw);
-    let d=third&&index<0?3.16:0;
+    const yaw=service?.yaw??eye.yaw;
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    let d=service?2.14:third&&index<0?3.16:0;
     for(let j=0;j<8&&d>0;j++){
       const x=Math.sin(j*Math.PI/4),z=Math.cos(j*Math.PI/4),along=x*s+z*c;
       if(along>.01)d=Math.min(d,Math.max(0,(5.81-x*eye.x-z*eye.z)/along));
     }
     if(d<1.42)d=0;
-    const pitch=d?Math.min(.45,eye.pitch):eye.pitch;
-    camera.position.set(eye.x+d*s,d?Math.max(.8,Math.min(4.8,2.05-d*Math.sin(pitch))):1.62,eye.z+d*c);
-    camera.rotation.set(pitch,eye.yaw,0,'YXZ');
+    const pitch=service?-.13:d?Math.min(.45,eye.pitch):eye.pitch;
+    camera.position.set(eye.x+d*s,service?1.21:d?Math.max(.8,Math.min(4.8,2.05-d*Math.sin(pitch))):1.62,eye.z+d*c);
+    camera.rotation.set(pitch,yaw,0,'YXZ');
     camera.updateMatrixWorld();
     draw(self,motion,dt,index,!!d);
     const others=visit.others();
@@ -145,10 +171,11 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
       if(!hide)tag.style.transform='translate('+Math.round((1+anchor.x)*canvas.clientWidth/2)+'px,'+
         Math.round((1-anchor.y)*canvas.clientHeight/2)+'px) translate(-50%,-100%)';
     }
+    serveBear(body,p.serve);
     if(!mobile||!tag||inFrame&&distance<29||(frame+g.i)%(inFrame?2:4)===0)
       actor.update(performance.now()/1000,speed/.86);
   }
-  return {root,motion,first,position,positions,reset:()=>{motion.speed=0},get action(){return props.packet(me,9)},
+  return {root,motion,first,position,positions,serve,reset:()=>{cancelService();motion.speed=0},get action(){return props.packet(me,9)},
     apply:(dt,time,actions)=>props.step(dt,time,actions),
     dispose(){
       clearTimeout(bubble);props.clear();release(self);peers.forEach(release);

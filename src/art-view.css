@@ -134,3 +134,12 @@ body:has(.gViewing,#overlay.printView:not([hidden])) #toast{visibility:hidden}
   animation:cameraShutter .28s ease-out both
 }
 @keyframes cameraShutter{0%{opacity:0}12%{opacity:.85}100%{opacity:0}}
+.collector,.plaqueImage,.fullPrint,.gViewing #gCard,#jayScroll{touch-action:pan-y pinch-zoom}
+#gCard .gTitle{display:flex;justify-content:space-between;align-items:center}
+#gCard .gTitle button{width:36px;height:36px;min-height:0;padding:0}
+.gTitle button:first-child svg{transform:rotate(180deg)}
+@media(max-height:510px) and (min-width:526px){
+  .gViewing .gTitle{margin-right:42px}
+  .gViewing #gCard .gTitle h2{font-size:clamp(19px,3.5vw,24px)}
+  #gCard .gTitle button{width:31px;height:31px}
+}

@@ -9,6 +9,7 @@ import {openSeaItem} from './opensea.js';
 import {printControls} from './print-voice.js';
 import {recordPlay} from './player-stats.js';
 
+const arrow='<svg aria-hidden="true"><use href="#arrow"/></svg>';
 const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12"/></svg>';
 export function addGuestButton(open){
   const button=document.createElement('button');
@@ -21,6 +22,9 @@ const markup='<section class="gSalon" aria-label="VVIP Collectors’ Salon">'+
   '<div class="gTools"><div class="gTop"><button id="gExit">‹ &nbsp; Gallery</button>'+
   '<button id="gProps" data-no-translate></button>'+
   '<button id="gApply" class="gGold">'+crown+' Exhibit your bear</button></div>'+
+  '<div id="gTreats" data-no-translate>'+
+  '<button data-serve="champagne"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8l-.6 8a3.4 3.4 0 01-6.8 0zM9 7h6m-3 7v7m-4 0h8"/></svg><span></span></button>'+
+  '<button data-serve="macaron"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10c0-8 18-8 18 0zm0 4c0 8 18 8 18 0zm1-4v4m16-4v4"/></svg><span></span></button></div>'+
   '<div class="gBottom"><p id="gHint" role="status"></p><div class="gNav">'+
   '<button id="gPrev" aria-label="Previous frame">‹</button><button id="gHome">Salon view</button>'+
   '<button id="gNext" aria-label="Next frame">›</button></div>'+
@@ -42,6 +46,11 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
   const room=createGuestRoom({renderer,canvas,bears,exclude,shared,onInspect:inspect,onApply:exhibitHere,
     frameBottom:()=>get('.gBottom').offsetTop-10,
     club:visit?{visit,me,face,music,openTools:show,closeTools:back}:null});
+  get('[data-serve=champagne] span').textContent=w('Champagne','香槟','香檳');
+  get('[data-serve=macaron] span').textContent=w('Macaron','马卡龙','馬卡龍');
+  for(const b of root.querySelectorAll('[data-serve]')){
+    b.onclick=()=>{if(!done&&curtain.hidden)room.serve(b.dataset.serve)};
+  }
   const flow=checkout({card,show,refresh});
   function exhibitHere(slot){
     flow.start(slot);
@@ -62,6 +71,16 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     artId=null;flow.clear();card.replaceChildren();curtain.hidden=true;
     room.setPaused(false);get('.gTools').inert=false;get('#gApply').focus({preventScroll:true});
   }
+  function turnArt(delta){
+    if(!artId||flow.locked||!curtain.classList.contains('gViewing'))return;
+    const available=display.filter(e=>e&&(e.house||e.expires>now()));
+    const i=available.findIndex(e=>e.id===artId);
+    if(i<0){update();return}
+    if(available.length<2)return;
+    const next=available[(i+delta+available.length)%available.length];
+    room.focus(next.slot);
+    inspect(next);
+  }
   function inspect(entry){
     if(!entry.house&&entry.expires<=now()){update();return}
     artId=entry.id;
@@ -69,7 +88,10 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     const title=entry.house?w('Curator’s selection','馆藏精选','館藏精選'):w('Guest exhibition','嘉宾展览','嘉賓展覽');
     const link='<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>';
     show('<img alt="PhantaBear #'+entry.number+'"><div class="gStory">'+
-      '<div class="gHeading"><small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small><h2>PhantaBear #'+entry.number+'</h2></div>'+
+      '<div class="gHeading"><small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small>'+
+      '<div class="gTitle"><button data-gdir="-1" aria-label="Previous print">'+arrow+'</button>'+
+      '<h2 aria-live="polite">PhantaBear #'+entry.number+'</h2>'+
+      '<button data-gdir="1" aria-label="Next print">'+arrow+'</button></div></div>'+
       (rank?'<p class="gRank" data-no-translate>'+w('OpenSea rarity','OpenSea 稀有度')+' <b>#'+rank+' / 10,000</b> · Top '+(rank/100).toFixed(2)+'%</p>':'')+
       (entry.house?'':'<div class="gDates"><p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p></div>')+
       printControls(link)+
@@ -78,11 +100,13 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
       '<div class="gShareRow"><button id="gShare">Share exhibition</button>'+
       (entry.house?'':'<button id="gCert" disabled>Exhibition certificate</button>')+'</div></div>',true);
     const pic=get('#gCard img');
-    pic.onload=()=>get('#gCert')&&(get('#gCert').disabled=false);
+    for(const b of card.querySelectorAll('[data-gdir]'))b.onclick=()=>turnArt(Number(b.dataset.gdir));
+    const cert=get('#gCert');
+    if(cert)pic.onload=()=>{cert.disabled=false};
     pic.crossOrigin='anonymous';pic.src=entry.image;
     get('#gBook').onclick=()=>{reaction.stop();artId=null;exhibitHere(entry.slot)};
     get('#gShare').onclick=e=>shareLink(entry.house?'bear-'+entry.number:'exhibition-'+entry.id,e.currentTarget);
-    if(!entry.house)get('#gCert').onclick=()=>certificate(entry.number,pic,true,entry.expires);
+    if(cert)cert.onclick=()=>certificate(entry.number,pic,true,entry.expires);
     engagement(get('.gStory'),entry.number,true);
     reaction.show(true);
     remaining();
@@ -189,7 +213,7 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     const focused=room.index>=0;
     if(touch&&pad.hidden!==focused){pad.hidden=focused;updateHint()}
   }
-  return {back,get busy(){return !curtain.hidden},get motion(){return room.motion},get action(){return room.action},get locked(){return flow.locked},step,dispose(){
+  return {back,turnArt,get busy(){return !curtain.hidden},get motion(){return room.motion},get action(){return room.action},get locked(){return flow.locked},step,dispose(){
     done=true;clearInterval(countdown);clearInterval(poll);clearTimeout(expiry);flow.clear();
     window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',resume);
     room.dispose();renderer.dispose();renderer.forceContextLoss();

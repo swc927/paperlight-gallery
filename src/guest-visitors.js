@@ -3,7 +3,8 @@ import {makeBear} from './bear-rig.js';
 import {handheld,durations} from './social-actions.js';
 import {createSocialFX} from './social-fx.js';
 import {visitorMode} from './visitor-invites.js';
-import {salonReaders,salonPose,salonMeeting,salonClock,walkSalon} from './salon-tracks.js';
+import {serveBear} from './salon-service.js';
+import {salonReaders,salonPose,readerServing,salonMeeting,salonClock,walkSalon} from './salon-tracks.js';
 export {salonReaders,salonPose};
 
 const {PI,sin,cos,hypot}=Math;
@@ -151,8 +152,12 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,con
       const visible=hypot(dx,dz)>1.07&&!(index>=0&&forward>0&&Math.abs(across)<1.77);
       actor.root.visible=shadow.visible=visible;
       const respond=person===play?.target&&play.action.age>play.action.duration*.64;
-      actor.root.userData.pose=respond&&['mic','cards','radio'].includes(play.action.kind)?'cheer':'';
-      actor.update(clock,speed/.86,false,false,false,partner?{
+      const snack=!partner&&speed<.045&&mode!=='quiet'&&readerServing(i,person.clock);
+      serveBear(actor.root,snack);
+      if(!snack)actor.root.userData.pose=respond&&['mic','cards','radio'].includes(play.action.kind)?'cheer':'';
+      actor.update(clock,speed/.86,false,false,false,snack?{
+        phase:'refreshment',mood:'smile',lookX:-.18,lookY:-.12
+      }:partner?{
         phase:'social',mood:respond?'laugh':'smile',lookX:0,lookY:.03,tilt:.04*sin(clock*3+i)
       }:{
         target,phase:attention===1&&speed<.001?'view':'walk',

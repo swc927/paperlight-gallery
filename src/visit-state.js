@@ -1,4 +1,5 @@
 import {arcadeWidth,arcadeLength} from './arcade-plan.js';
+import {validServing} from './salon-service.js';
 import {propPose} from './social-actions.js';
 export const capacity=12;
 import {exhibitCount as bearCount} from './edition.js';
@@ -31,6 +32,7 @@ export function pose(value){
     state.privateSalon=value.privateSalon===true;
     state.salon=state.privateSalon&&q&&[q.x,q.z,q.yaw,q.speed].every(Number.isFinite)
       ?{x:clamp(q.x,-5.1,5.1),z:clamp(q.z,-5.1,5.1),yaw:q.yaw%turn,speed:clamp(q.speed,0,3.2)}:null;
+    if(state.salon&&validServing(q.serve))state.salon.serve=q.serve;
   }
   if('view' in value)state.view=Number.isFinite(value.view)?value.view%turn:0;
   if('action' in value)state.action=propPose(value.action);

@@ -100,6 +100,10 @@ try{
   assert.deepEqual(await page.locator('#skyBar button:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.sky)),
     ['menu','map','bears','props','friends','camera']);
   await check('gallery · compact controls',hud);
+  await tap('#skyTag [data-sky=vvip]');
+  await page.locator('#wealthGate [data-wealth]').first().waitFor();
+  await tap('#wealthGate .x');
+  assert.equal(await activePanel(),'gallery');
   await size(390,844);
   if(cdp)await pinch();
   await sky('map');

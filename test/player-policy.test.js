@@ -55,3 +55,11 @@ test('The server sends anti-framing headers while retaining per-page policies',(
   assert.match(conf,/Header always set Referrer-Policy "no-referrer"/);
   assert.doesNotMatch(conf,/Header\s+unset|unsafe-inline|unsafe-eval/);
 });
+
+test('The early loading screen and the later controls each have an exact style hash',()=>{
+  const css='button{min-width:42px}';
+  const split=protectPlayer(sample+'<style>'+css+'</style>');
+  const hashes=split.match(/style-src-elem ([^;]+)/)[1];
+  assert.equal(hashes,['body{color:red}',css].map(s=>"'sha256-"+createHash('sha256').update(s).digest('base64')+"'").join(' '));
+  assert.throws(()=>protectPlayer(sample+'<style></style>'.repeat(2)),/Review/);
+});

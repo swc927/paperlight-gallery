@@ -34,7 +34,9 @@ async function visitor(link,touch){
         if(renderer.getRenderTarget())return;
         const bears=world.children.filter(o=>o.userData.salonMember||o.userData.spectator);
         if(!bears.some(o=>o.userData.salonMember==='self'))return;
-        const body=o=>({number:String(o.userData.bearNumber),x:o.position.x,z:o.position.z,visible:o.visible});
+        const body=o=>({number:String(o.userData.bearNumber),x:o.position.x,z:o.position.z,visible:o.visible,
+          sip:!!o.getObjectByName('Champagne flute')?.visible,bite:!!o.getObjectByName('Raspberry macaron')?.visible,
+          age:o.userData.serveAge});
         const players=bears.filter(o=>o.userData.salonMember);
         const me=players.find(o=>o.userData.salonMember==='self');
         const other=players.find(o=>o!==me);
@@ -118,6 +120,23 @@ try{
   await b.page.waitForFunction(()=>document.querySelector('#cast [data-friend-id=host]')?.getAttribute('aria-label')?.includes('#2559'));
   await b.enter(8);
   await together();pass();
+  stage='VVIP champagne and macaron gestures follow both players without moving their feet';
+  const pos=await both();
+  await a.hit('[data-serve=champagne]');
+  await b.hit('[data-serve=macaron]');
+  await until(async()=>{
+    const [l,r]=await both();
+    return l.self.sip&&r.friend?.sip&&r.self.bite&&l.friend?.bite&&
+      l.self.age>.6&&r.self.age>.6&&Math.abs(l.self.age-r.friend.age)<.55&&Math.abs(r.self.age-l.friend.age)<.55;
+  },4100);
+  await Promise.all([a.snap('champagne'),b.snap('macaron')]);
+  await until(async()=>{
+    const [l,r]=await both();
+    return !l.self.sip&&!r.friend.sip&&!r.self.bite&&!l.friend.bite;
+  },5400);
+  const after=await both();
+  for(let i=0;i<2;i++)assert.ok(distance(pos[i].self,after[i].self)<.015);
+  pass();
   stage='desktop walk reaches the touch view and the friend tag follows the player';
   const initial=(await b.state()).friend;
   await a.page.keyboard.down('KeyW');

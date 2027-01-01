@@ -58,15 +58,15 @@ export function protectPlayer(html){
     hashes.push("'"+scriptHash(body)+"'");
     return '<script>'+body+'</script>';
   });
-  const styles=guarded.match(/<style>([\s\S]*?)<\/style>/);
+  const styles=[...guarded.matchAll(/<style>([\s\S]*?)<\/style>/g)];
   const peer=guarded.match(/\.integrity="(sha384-[A-Za-z0-9+/]{64})"/);
-  if(hashes.length!==7||!styles||!peer||!guarded.includes('<meta charset="utf-8">'))
+  if(hashes.length!==7||styles.length<1||styles.length>2||!peer||!guarded.includes('<meta charset="utf-8">'))
     throw Error('Review the player scripts, stylesheet and PeerJS integrity before publishing');
   const policy=[
     "default-src 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'none'",
     "script-src "+hashes.join(' ')+" '"+peer[1]+"'", "script-src-attr 'none'",
     // The renderer and touch controls position elements with style attributes.
-    "style-src 'unsafe-inline'", "style-src-elem '"+scriptHash(styles[1])+"'",
+    "style-src 'unsafe-inline'", "style-src-elem "+styles.map(m=>"'"+scriptHash(m[1])+"'").join(' '),
     "font-src data:", "media-src data: blob:",
     "img-src 'self' data: blob: https://swc927.github.io/paperlight-gallery/jay-exhibit/ https://phantabear.com https://raw2.seadn.io/ethereum/",
     "connect-src 'self' https://phantabear.com https://0.peerjs.com wss://0.peerjs.com wss://ethereum-rpc.publicnode.com"

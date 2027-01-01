@@ -1,3 +1,4 @@
+import {serving,serviceSeconds} from './salon-service.js';
 import {steer} from './crowd.js';
 import {walkYaw} from './walk-direction.js';
 import {wealthTrait} from './wealth.js';
@@ -47,6 +48,17 @@ export function salonPose(i,elapsed){
   const weight=stride*stride*(3-2*stride);
   const yaw=looking+atan2(sin(travel-looking),cos(travel-looking))*weight;
   return {x,z,yaw,attention:1-weight,target};
+}
+
+// Take turns tasting the cart refreshments during a stop, never while
+// detouring around a player. Use the route clock, independent of the camera.
+export function readerServing(i,clock){
+  const {offset,period}=routes[i];
+  const stop=2*(offset+clock/period);
+  const turn=Math.floor(stop);
+  // Finish before the reader pivots into the next aisle.
+  const progress=(stop-turn)/.33;
+  return serving((turn+i)%2?'champagne':'macaron',progress*serviceSeconds);
 }
 
 // The same obstacle coordinates place the furniture in the renderer and

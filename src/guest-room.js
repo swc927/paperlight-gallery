@@ -609,5 +609,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
     textureSet.clear();scene.clear();
   }
   resize();reset();
-  return {setEntries,step,resize,dispose,focus,next,move,setPaused,get motion(){return crew?.motion},get action(){return crew?.action??null},get index(){return index}};
+  return {setEntries,step,resize,dispose,focus,next,move,setPaused,
+    serve:kind=>!disposed&&!paused&&!!crew?.serve(kind),
+    get motion(){return crew?.motion},get action(){return crew?.action??null},get index(){return index}};
 }

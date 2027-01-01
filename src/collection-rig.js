@@ -61,7 +61,7 @@ export const socialRig=root=>jointsByBear.get(root);
 export function dressCollection(joints,spec,{shell,probe,lipSurface,u}){
   const {head,body,arms,paws,legs,shoes,chin}=joints;
   const {fur,coat,accent}=spec;
-  joints.root.userData.perform=gestures(joints,spec.seed);
+  joints.root.userData.perform=gestures(joints,spec.seed,u);
   const kit=collectionKit(probe,shell);
   const {box,oval,tube}=kit;
   const skate=spec.traits.Accessories==='SKATEBOARD';

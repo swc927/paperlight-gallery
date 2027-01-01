@@ -83,7 +83,8 @@ export async function hang(room,to){
 export const changeFrames=(room,delta)=>hang(room,requested+delta);
 export const slotName=i=>escape(items[slots[i]].title);
 export const slotIndex=i=>slots[i];
-export function zoomPrint(){
+export function zoomPrint(i=active){
+  active=i;
   const item=displayed[active],link=marketplace(item);
   const photo=`<img class="fullPrint" alt="${escape(item.title)}" src="${item.image}">`;
   return link?`<div class="enlargedPrint">${photo}${link}</div>`:photo;
@@ -119,7 +120,7 @@ export function browse(open,close,overlay,reset=false){
   };
 }
 export function showPrint(i,open,close,fromWall=false){
-  if(fromWall){query='';order=full;scroll=0}
+  if(fromWall||!order.includes(i)){query='';order=full;scroll=0}
   active=i;
   const item=displayed[i],title=escape(item.title);
   if(item.photo){

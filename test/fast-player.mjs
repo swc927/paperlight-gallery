@@ -32,6 +32,13 @@ const server=createServer((req,res)=>{
     const {contentType,body}=files.get(req.url);
     return res.writeHead(200,{'Content-Type':contentType}).end(body);
   }
+  if(/^\/jay-exhibit\/stage-[1-6]\.webp$/.test(req.url)){
+    // A photograph on the current salon's rail can arrive after startup.
+    return readFile(new URL('../dist/pages'+req.url,import.meta.url)).then(body=>
+      res.writeHead(200,{'Content-Type':'image/webp'}).end(body),()=>{
+        errors.push('Missing portrait');res.writeHead(404).end();
+      });
+  }
   if(req.url==='/favicon.ico')return res.writeHead(204).end();
   errors.push('Unexpected request');res.writeHead(404).end();
 });
@@ -43,8 +50,13 @@ try{
   p.on('pageerror',error=>errors.push(error.message));
   p.on('console',log=>{if(log.type()==='error')errors.push(log.text().slice(0,130))});
   const origin='http://127.0.0.1:'+server.address().port;
-  await p.route('**/*',r=>{
-    if(new URL(r.request().url()).origin===origin)return r.continue();
+  await p.route('**/*',async r=>{
+    const u=new URL(r.request().url());
+    if(u.origin===origin){
+      if(u.pathname.startsWith('/jay-exhibit/')&&!await p.locator('body[data-ready=yes]').count())
+        errors.push('Early portrait request');
+      return r.continue();
+    }
     errors.push('Unexpected external request');return r.abort();
   });
   p.setDefaultTimeout(25000);

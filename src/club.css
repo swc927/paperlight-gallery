@@ -87,3 +87,14 @@ body[data-pool] #interact:before{content:'≈';font:700 22px/1 Nunito;color:#a5f
 #climate .skyOptions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:6px 0}
 #climate button{min-height:42px;justify-content:center}
 #climate p{font-size:13px;margin:7px 0}
+#skyTag [data-sky=vvip]{background:linear-gradient(#fff3cf,#efba68);color:#451e28;border-color:#fff0bd}
+@media(max-width:490px){
+  .clubReady:not(.classic) header{max-width:calc(100vw - 215px)}
+  .clubReady:not(.classic) header h1{font-size:clamp(18px,5.8vw,24px)}
+  #skyTag button{padding-inline:8px;gap:4px}
+}
+@media(max-width:370px){
+  #skyTag button{padding-inline:7px;font-size:11px}
+  #skyTag [data-sky=roof] svg{display:none}
+  .clubReady:not(.classic) header{max-width:calc(100vw - 184px)}
+}

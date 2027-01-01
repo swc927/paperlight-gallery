@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.7.2 · Swipe navigation, VVIP refreshments and concert photographs
+
+Previous source `d1bdc68`, previous Pages release `a5a4e8b`. The 2.6.0 fast build procedure still applies. Reuse the last approved public player, the 65 media files and all six credited photographs. Restore only the previous index for a rollback. The fast build puts the second stylesheet after the photo fallback link and includes both exact hashes in the page policy.
+
+1. `src/art-swipe.js` handles one horizontal gesture at a time on the main print, enlarged print, Jay detail or VVIP art. It keeps native zoom, skips unrelated controls and blocks a trailing click. The regular viewer uses the existing filtered order. VVIP reads the latest occupied slots, skips expired works and rebuilds the price, queue, share link and booking target when the work changes. The visitor returns to the selected frame.
+2. The crown beside the pool shortcut uses the original free character gate. In `src/salon-party.js`, refreshments briefly bring the camera in front of the bear without moving it. Walking or switching view cancels the gesture. `src/salon-service.js` validates the optional signed elapsed time shared with friends. Positive means champagne and negative means macaron. Refresh all peers to see both. Readers pause for their own refreshments on the salon clock.
+3. `src/jay-gallery.js` hangs six static photographs in the main gallery. Each room loads its image on demand after startup and reuses the archive for attribution and browsing. This needs HTTP or HTTPS with working photo paths. Existing theatre sleeves, bear lightboxes, wallet handling and guest service remain in place.
+4. Run `npm test`, build, serve dist/pages on loopback and export PLAYER_URL. Run `node test/swipe.mjs`, `node test/jay-gallery.mjs`, `node test/print-fit.mjs`, `node test/mobile.mjs`, `node test/fast-player.mjs` and `node test/language.mjs` with Chromium and again with `--webkit`. Chromium uses browser touch input. WebKit swipe drags use dispatched touch pointer events. Use `node test/room-salon.mjs` for two clients and `node test/guest-checkout.mjs` for simulated payments. Confirm the public player and both Hostinger addresses independently.
+
 ## 2.7.1 · Artwork viewing and camera feedback
 
 Prior source `c68a617`, prior public release `0be7259`. Roll back the index only if needed. Keep the existing media and Jay exhibit directories. Use the public fast build in the 2.6.0 procedure with the reviewed 93-print input.

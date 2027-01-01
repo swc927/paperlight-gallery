@@ -47,8 +47,10 @@ import {galleryGuests,makeAudience} from './gallery-guests.js';
 import {makeVisitorRoutes} from './visitor-route.js';
 import {glassFinish} from './print-glass.js';
 import {galleryMusic} from './gallery-music.js';
+import {artSwipe} from './art-swipe.js';
 import {printVoice} from './print-voice.js';
 import {openShow} from './show-controls.js';
+import {jayGallery} from './jay-gallery.js';
 import {jayBalcony} from './jay-balcony.js';
 import {jayArchive} from './jay-archive.js';
 import {makeSalon} from './salon.js';
@@ -539,6 +541,7 @@ function enterGuest(exhibit=null){
     }
     const exclude=visit?.active?visit.rows.map(r=>r.bear):members;
     props?.clear();
+    clearTimeout(toastTimer);$('toast').style.display='none';
     guestSalon=openGuest({openPanel,exit,bears,exclude,shared,visit,me:members[player],face:printImage,music,reaction,exhibit:typeof exhibit==='string'?exhibit:null});
     recordPlay('salon');
   }
@@ -666,16 +669,18 @@ function entranceView(){
 }
 async function buildArcade(){
   const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
+  const portraits=__PAGES__?jayGallery(hall):null;
   const radios=__PAGES__?guardRadios():null;
   const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall,radios):null;
   const patrols=__PAGES__?createPatrols(hall,ARCADE,radios):null;
   treasures=miniTreasures(hall);
-  arcade={scene:hall,room:{...space,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
+  arcade={scene:hall,room:{...space,portraits,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
     const focus=actors[player].root.position;
     door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time,shared);
     if(patrols&&(!visit?.active||shared.controls(bayFor(focus)))&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
       patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView(),visit?.active?remote.ground:[]);
     }else patrols?.hide();
+    portraits?.step(camera);
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
     treasures.step(time,actors[player].root.position,hunting&&!upper);
   }}};
@@ -722,6 +727,17 @@ function inspect(i,wall=false,announce=true){
   reaction.show(announce);
   if(printNumbers[i])engagement(overlay.querySelector('.labelText'),printNumbers[i]);
 }
+function turnArt(delta){
+  if(mode==='vvip')return guestSalon?.turnArt(delta);
+  if(mode==='jay')return overlay.querySelector('[data-jdir="'+delta+'"]')?.click();
+  if(mode!=='printView'&&mode!=='printZoom')return;
+  const i=offsetPrint(delta);
+  if(i==null||i===currentPrint())return;
+  if(mode==='printView')return inspect(i);
+  openPanel('printZoom',closeButton+zoomPrint(i));
+  if(printNumbers[i])recordPlay('art');
+}
+artSwipe(overlay,turnArt);
 function openCollection(){
   $('toast').style.display='none';browse(openPanel,closeButton,overlay,true);
 }
@@ -1138,7 +1154,7 @@ overlay.addEventListener('click',e=>{
   if(cmd==='shelves')return browse(openPanel,closeButton,overlay);
   if(cmd==='magnify')return openPanel('printZoom',closeButton+zoomPrint());
   if(cmd.startsWith('collect-'))return inspect(Number(cmd.slice(8)),mode==='salonMap');
-  if(cmd==='older'||cmd==='newer')return inspect(offsetPrint(cmd==='older'?-1:1));
+  if(cmd==='older'||cmd==='newer')return turnArt(cmd==='older'?-1:1);
   if(cmd==='home'||cmd==='lobby')return home();
   if(cmd.startsWith('warp')||cmd==='tour')return travel(cmd==='tour'?0:+cmd.at(-1));
   if(cmd==='artNext'||cmd==='artPrev'){
@@ -1545,6 +1561,7 @@ function pick(x,y,hover=false){
   if(wing===ARCADE&&hunting&&treasures?.finds[bay]?.visible&&ray.intersectObject(treasures.finds[bay],true).length){
     if(!hover)command('found');return true;
   }
+  const portrait=wing===ARCADE&&!upper&&room.portraits?.pick(ray);
   if(!hover&&shared&&bearMode&&inTribute()&&!games.state(visit)){
     const hit=pickShowOff(ray,scene,actors[player].root,22);
     if(__PAGES__&&wing===ARCADE&&!upper&&!hunting&&room.radios.tap(ray.ray,elapsed,Math.min(12,hit?.distance??Infinity),shared)){
@@ -1555,7 +1572,7 @@ function pick(x,y,hover=false){
       const frames=room.frames.map(f=>f.mesh);
       if(wing===SALON)frames.push(room.wall);
       const wall=ray.intersectObjects(frames,false)[0];
-      if(!wall||hit.distance<wall.distance){
+      if((!wall||hit.distance<wall.distance)&&(!portrait||hit.distance<portrait.distance)){
         shared.show(hit.root,hit.kind);return true;
       }
     }
@@ -1563,7 +1580,7 @@ function pick(x,y,hover=false){
   if(__PAGES__&&wing===ARCADE&&bay===0&&ray.ray.direction.z>.05){
     const t=(threshold.z-camera.position.z)/ray.ray.direction.z;
     const q=ray.ray.at(t,new V());
-    if(t>0&&Math.abs(q.x-threshold.x)<2.34&&q.y>0&&q.y<4.81&&arcadeSight(camera.position,q,true)){
+    if(t>0&&(!portrait||t<portrait.distance)&&Math.abs(q.x-threshold.x)<2.34&&q.y>0&&q.y<4.81&&arcadeSight(camera.position,q,true)){
       if(!hover)throughDoor();
       return true;
     }
@@ -1594,6 +1611,10 @@ function pick(x,y,hover=false){
     }
   }
   const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||inTribute()||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
+  if(portrait&&(!hit||portrait.distance<hit.distance)){
+    if(!hover)jayArchive({openPanel,closeButton,overlay},portrait.tab,portrait.index);
+    return true;
+  }
   if(canLounge()){
     const furniture=furnitureHit(ray.ray,room,bay,hit?.distance);
     if(furniture){
@@ -1727,7 +1748,8 @@ function bind(){
       if(mode==='music'&&code==='KeyU')return exit();
       if(mode==='bears'&&code==='KeyK')return exit();
       if(mode==='catalogue'&&code==='KeyJ')return exit();
-      if(mode==='printView'&&['ArrowLeft','ArrowRight'].includes(code))return inspect(offsetPrint(code==='ArrowLeft'?-1:1));
+      if((mode==='printView'||mode==='printZoom'||mode==='jay'||mode==='vvip'&&overlay.querySelector('.gViewing'))&&
+          ['ArrowLeft','ArrowRight'].includes(code))return turnArt(code==='ArrowLeft'?-1:1);
       if(mode==='art')replay?.key(e);
       if(code==='Tab'){
         const tab=[...overlay.querySelectorAll('button,input,select,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
@@ -2243,7 +2265,8 @@ function clubTick(dt){
   }
   if(state?.game==='seek')document.body.dataset.hideTags='1';
   else if(document.body.dataset.hideTags)delete document.body.dataset.hideTags;
-  const msg=wing===ROOF?tool('lift','↓ &nbsp;Glass lift'):tool('roof',glyph('roof')+'Infinity pool');
+  const msg=tool('vvip',glyph('crown')+'VVIP')+
+    (wing===ROOF?tool('lift','↓ &nbsp;Glass lift'):tool('roof',glyph('roof')+'Infinity pool'));
   if(tagText!==msg){$('skyTag').innerHTML=tagText=msg}
   let prompt='';
   if(walkShow)prompt=tool('endShow','Leave runway');

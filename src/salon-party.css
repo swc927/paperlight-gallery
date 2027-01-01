@@ -28,3 +28,17 @@
   .gSalon #gHint{display:none}
   .gSalon .gBottom{padding-bottom:0}
 }
+#gTreats{position:absolute;top:calc(68px + env(safe-area-inset-top));right:var(--right-edge,var(--space));display:flex;gap:6px}
+#gTreats button{background:#321b23ef;border-color:#ffdd9fb5;padding:0 13px}
+#gTreats svg{color:#ffd37c}
+#gTreats button:hover{background:#623343;color:white}
+.gSalon #gNotice{top:max(22%,calc(121px + env(safe-area-inset-top)))}
+@media(max-width:560px),(max-height:480px){
+  #gTreats{top:calc(60px + env(safe-area-inset-top))}
+  #gTreats button{font-size:12px;padding:0 10px;min-height:38px}
+}
+
+.gSalon[data-serving=champagne] #gTreats [data-serve=champagne],.gSalon[data-serving=macaron] #gTreats [data-serve=macaron]{
+  background:#ffdfa0;color:#361423
+}
+.gSalon[data-serving] #gTreats button svg{color:inherit}

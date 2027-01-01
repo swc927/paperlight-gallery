@@ -10,6 +10,16 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## PhantaBear 2.7.2 · Swipe through the gallery
+
+Swipe left for the next work and right for the previous one. The viewer stays open. A search keeps its filtered order and an enlarged print stays large. You can also use the arrow keys. In VVIP the arrows beside the title move between the current exhibits. Tap outside the artwork to go back.
+
+Look above the sofa in Sakura Court for a framed Jay Chou concert photograph. Tap it for the full photo and credits. Find five more in Ink Studio, Sunroom, Clay Studio, Tea Room and Moon Garden.
+
+Tap the gold **VVIP** crown beside **Infinity pool** or **Glass lift**. If needed, pick an available gold or money bear to enter for free. Choose **Champagne** or **Macaron** for a close-up. Friends can see your gesture. Walk to resume exploring. Refresh every connected player for the latest actions.
+
+**滑动看展** · 左滑看下一幅，右滑看上一幅。轻点樱花庭院沙发上方的周杰伦演唱会照片，查看大图。点金色 VVIP 皇冠，选择符合条件的小熊免费入场。点「香槟」或「马卡龙」和朋友一起享用。
+
 ## Visit PhantaBear 2.7.1
 
 Tap a PhantaBear in the gallery or VVIP salon to hear “哎哟，不错哦”. Replay the line with its waveform button or use the speaker to mute it in both rooms. Tap the dim area outside a print to return to the room. The booking form stays open if you tap outside it.

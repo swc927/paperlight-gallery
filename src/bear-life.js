@@ -1,3 +1,4 @@
+import {served,serviceSeconds} from './salon-service.js';
 import {isSeated} from './lounge-life.js';
 // Extra hand props are scratch-built, shared and made only when first seen.
 // Each finished prop is a single draw and follows the free paw in body space.
@@ -49,7 +50,33 @@ function prop(type){
     geo.setAttribute('color',new T.BufferAttribute(values,3));
     pieces.push(geo);
   }
-  if(type==='tea'){
+  if(type==='champagne'){
+    // A turned foot, gold stem, crystal bead, gilt rim and etched stripes.
+    add(new T.CylinderGeometry(.057,.071,.014,20),gold,0,-.119,0);
+    add(new T.CylinderGeometry(.013,.015,.173,10),cream,0,-.036,0);
+    add(new T.OctahedronGeometry(.029),gold,0,.038,0);
+    add(new T.TorusGeometry(.068,.0045,5,22).rotateX(PI/2),gold,0,.268,0);
+    for(const s of [-1,1]){
+      add(new T.CylinderGeometry(.0026,.001,.105,5),cream,s*.039,.206,.057);
+      add(new T.OctahedronGeometry(.009),cream,s*.039,.243,.057);
+    }
+  }else if(type==='macaron'){
+    // A raspberry macaron with two crinkled shells and a vanilla filling.
+    const pink=0xeb537d;
+    add(new T.CylinderGeometry(.109,.109,.03,22),cream,0,0,0);
+    add(new T.CylinderGeometry(.106,.106,.013,22),0x9f1535,0,-.014,0);
+    for(const s of [-1,1]){
+      add(new T.SphereGeometry(1,20,10).scale(.115,.047,.115),pink,0,s*.054,0);
+      for(let i=0;i<20;i++){
+        const a=PI*i/10;
+        add(new T.OctahedronGeometry(.015+.002*sin(i*2)),0xff93ac,.1*sin(a),s*.031,.1*cos(a));
+      }
+    }
+    for(let i=0;i<8;i++){
+      const r=.023+.007*i;
+      add(new T.OctahedronGeometry(.008),i%2?cream:gold,r*sin(i*4),.102-r*r*1.88,r*cos(i*4));
+    }
+  }else if(type==='tea'){
     // Celadon glaze, turned foot, gilt lip and a tiny blossom on the bowl.
     const jade=0x258579;
     const round=(c,y,a,b,h)=>add(new T.CylinderGeometry(b,a,h,24),c,0,y,0);
@@ -96,14 +123,30 @@ function prop(type){
   const material=new T.MeshPhongMaterial({vertexColors:true,specular:0x91836d,shininess:44});
   const mesh=new T.Mesh(mergeGeometries(pieces),material);
   mesh.name=type==='tea'?'Tea bowl':type==='coffee'?'Coffee cup':'Gallery camera';
-  material.userData.keep=mesh.geometry.userData.keep=true;
+  if(type==='macaron')mesh.name='Raspberry macaron';
+  if(type==='champagne'){
+    mesh.name='Champagne flute';
+    const bowl=(points,options)=>{
+      const geo=new T.LatheGeometry(points.map(([r,y])=>new T.Vector2(r,y)),18);
+      const child=new T.Mesh(geo,new T.MeshPhongMaterial({shininess:105,specular:0xfff4db,...options}));
+      mesh.add(child);return child;
+    };
+    const wine=bowl([[.001,0],[.038,.037],[.059,.078],[.062,.142],[0,.142]],{color:0xffab22});
+    wine.position.y=.055;
+    bowl([[0,.046],[.043,.088],[.066,.13],[.069,.256],[.068,.269]],
+      {color:0xe2f5ff,transparent:true,opacity:.31,depthWrite:false,side:T.DoubleSide});
+    const bubbles=Array.from({length:8},(_,i)=>new T.OctahedronGeometry(.004+i%3*.001)
+      .translate(.049*sin(i*2),i*.012,.035*cos(i*2)));
+    mesh.add(new T.Mesh(mergeGeometries(bubbles),new T.MeshBasicMaterial({color:0xfff5cc})));
+  }
+  mesh.traverse(m=>{m.material.userData.keep=m.geometry.userData.keep=true});
   samples[type]=mesh;
   return mesh.clone();
 }
 
 const down=new T.Vector3(0,-.39,.018).normalize();
 const items=['camera','glasses','coffee','wave','hat','lapel'];
-export function gestures({root,body,head,arms,paws,legs,shoes},seed){
+export function gestures({root,body,head,arms,paws,legs,shoes},seed,face){
   const angle=new T.Quaternion(),aim=new T.Vector3();
   const arm=arms[0],hand=paws[0],extras={};
   let kind='',amount=0,liftedAt=0;
@@ -126,6 +169,9 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
   }
   return (t,dt,acting,close,speaking,pace,at,watchStart,turn,manual)=>{
     if(light)light.visible=false;
+    arm.position.z=0;
+    if(extras.champagne)extras.champagne.visible=false;
+    if(extras.macaron)extras.macaron.visible=false;
     if(root.userData.pose!=='camera')pending=false;
     if(root.userData.swimming&&(!root.userData.pose||root.userData.swim.pace>.2)){
       if(extras.camera)extras.camera.visible=false;
@@ -141,6 +187,10 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     if(specified){
       next=specified==='sitCoffee'?'coffee':specified==='sitTea'?'tea':specified;
       weight=1;
+      if(served(specified)){
+        const age=root.userData.serveAge;
+        weight=smooth(age/.49)*smooth((serviceSeconds-age)/.43);
+      }
     }else if(root.parent&&!close&&!speaking&&pace<.12&&!manual){
       if(at&&concert?.cheer>.001){
         next='cheer';weight=concert.cheer;
@@ -184,7 +234,24 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
     if(amount<=0||!kind||kind==='sit')return amount;
     const wave=sin(8.4*t+seed*.02),phase=(t-liftedAt)%4.9;
     const sip=smooth((phase-.22)/.71)*smooth((2.18-phase)/.73);
+    const tasting=served(kind),age=root.userData.serveAge??0;
+    const taste=tasting?smooth((age-.62)/.71)*smooth((2.59-age)/.71):0;
+    const second=kind==='macaron'?smooth((age-2.49)/.52)*smooth((3.77-age)/.48):0;
     switch(kind){
+      case 'champagne':
+      case 'macaron':{
+        const sip=kind==='champagne',raise=taste+second;
+        const chew=smooth((age-1.4)/.22)*smooth((3.94-age)/.26)*(.5+.5*cos(14*age));
+        arm.position.z=.049*raise;
+        aim.set(-.066+.18*raise,-.135+(sip?.166:.254)*raise,.366);
+        head.rotation.y+=(-.27-head.rotation.y)*amount;
+        head.rotation.x+=amount*(.16-(sip?.198:.105)*raise+(sip?0:.044*chew));
+        head.rotation.z+=.052*amount*sin(age*2.1);
+        face.jaw.value=amount*(sip?.31*raise:.36*raise+.29*chew);
+        face.rounding.value=sip?.91:.24;
+        face.smile.value=.41+.45*amount;
+        break;
+      }
       case 'camera':
         aim.set(.079,.207,.411);
         head.rotation.x+=.114*amount;
@@ -258,6 +325,19 @@ export function gestures({root,body,head,arms,paws,legs,shoes},seed){
           light.scale.setScalar(1.04*(1-smooth((age-.068)/.212)));
         }
       }
+    }else if(kind==='champagne'){
+      const flute=held(kind,.083,.012,.123+.016*taste);
+      flute.rotation.set(-.35*taste-body.rotation.x,0,-.026*wave);
+      const [wine,,bubbles]=flute.children;
+      const level=1-.38*smooth((age-1.38)/.67);
+      wine.scale.y=level;
+      bubbles.position.y=.074+level*(age*.061%.04);bubbles.scale.y=level;
+      bubbles.rotation.y=age*2;
+    }else if(kind==='macaron'){
+      const cake=held(kind,.083,.094,.12-.013*second);
+      cake.rotation.set(.31-.15*(taste+second),.09*wave,-.046*wave);
+      // Each bite shrinks the cake while it is against the muzzle.
+      cake.scale.multiplyScalar((1-.34*smooth((age-1.48)/.24))*(1-smooth((age-3.04)/.24)));
     }else if(kind==='coffee'||kind==='tea'){
       const cup=held(kind,.112,.046,.126);
       cup.rotation.set(-.59*sip-body.rotation.x,0,-.03*wave);

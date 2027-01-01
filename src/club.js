@@ -11,6 +11,7 @@ const symbols={
   friends:'M15 20v-2a6 6 0 10-12 0v2zm-2-13a4 4 0 11-8 0 4 4 0 018 0zm4-4q7 4 0 8m1 2q4 1 4 7',
   props:'M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4M12 11v6m-3-3h6',
   camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 11-8 0 4 4 0 018 0z',
+  crown:'M3 7l5 5 4-8 4 8 5-5-2 10H5zM6 20h12',
   roof:'M2 16q3-3 5 0t5 0 5 0 5 0M2 20q3-3 5 0t5 0 5 0 5 0M5 12V4q2-3 4 0m3 8V4q2-3 4 0M5 7h7m-7 4h7',
   walk:'M4 12h16m-6-6 6 6-6 6'
 };

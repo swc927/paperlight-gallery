@@ -17,11 +17,14 @@ const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts,...(pages?['@noble/hashes']:[])].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
 const result=await build({entryPoints:[pages?'src/public-entry.js':'src/main.js'],bundle:true,
   define:{__PAGES__:String(pages),__PRINT_REVISION__:JSON.stringify(expected.slice(0,16))},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
-const stylesheet=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/booking.css')+'\n'+text('src/salon-party.css')+'\n'+text('src/boot.css'):'')+'\n'+text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css')+'\n'+text('src/jay.css')+'\n'+text('src/art-view.css'):''))
+const stylesheet=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/booking.css')+'\n'+text('src/salon-party.css')+'\n'+text('src/boot.css'):''))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
+const controls=text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css')+'\n'+text('src/jay.css')+'\n'+text('src/art-view.css'):'');
 // Keep the fallback link in the early part of the mobile download.
-const css=fast?(await transform(stylesheet,{loader:'css',minify:true,target:['safari14','chrome91']})).code:stylesheet;
+const compact=async css=>(await transform(css,{loader:'css',minify:true,target:['safari14','chrome91']})).code;
+const css=fast?await compact(stylesheet):stylesheet+'\n'+controls;
+const late=fast?'<style>'+await compact(controls)+'</style>':'';
 // Only the reviewed, regenerable public media belongs here. The print manifest
 // remains embedded, with its exact fingerprint, for the server and collection sync.
 const media=new Map();
@@ -39,7 +42,7 @@ const piano=['Morning Light','A Table by the Window','Blue Hour'].map(title=>({
   title,audio:asset('piano/'+title.replaceAll(' ','-')+'.mp3')
 }));
 const cues=JSON.parse(text('voice/timing.json'));
-const template=text('src/index.html');
+const template=text('src/index.html').replace('<!--CONTROLS-->',()=>late);
 const page=(pages?pagesTemplate(template,fast).replace('/*BOOT*/',()=>text('src/language-loader.js')+'\n;'+text('src/boot.js')+'\n;'+text('deploy/transfer-events.js')):template).replace('ASSET_DATA',()=>JSON.stringify(textures)).replace('/*STYLE*/',()=>css)
 .replace('WING_DATA',()=>JSON.stringify(wing)).replace('CAST_DATA',()=>JSON.stringify({tracks,cues}))
 .replace('PRINT_VOICE',()=>url('voice/print.wav','audio/wav'))
