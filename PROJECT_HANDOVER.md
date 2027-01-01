@@ -8,6 +8,8 @@ Start from source `4141247` and approved Pages player `fee9ec1` for the 2.6.0 fa
 2. `src/language.js` supplies English and both Chinese scripts. The link has a title and an accessible name with the token number. `src/salon.css` uses a compact two-line default since short landscape layouts have no label container.
 3. Run `npm test`, serve the fast build locally and set PLAYER_URL. Run `node test/swipe.mjs`, `node test/print-fit.mjs` and both with `--webkit`. Check number, artwork, link, voice, traits and slot together after swiping. Test mobile fit at 568 × 320, plus the regular mobile and guest fixtures. Intercept outbound taps in a clean test browser. Never submit a real offer or payment in tests.
 
+Source `90b85e2` shipped as `aa8d77e` on gh-pages. The 8,471,632-byte clean build matched phantabear.com, www and the Pages mirror. All 261 unit tests and the offline booking fixture passed. Chromium and WebKit checked all 93 item links and six VVIP frames on the live site, including swipe navigation. A signed-out tap on #8734 opened its matching OpenSea item page with Make Offer available. No wallet was connected, payment sent or offer submitted. Phone tests used browser emulation.
+
 ## 2.7.3 · Bear reactions to artwork
 
 Previous source `b6490cc`, previous Pages release `8032880`. Use the 2.6.0 fast build steps with the last approved player. Roll back the index alone if needed. The 93 works, media directories, photos, audio, services and payment settings are unchanged.
