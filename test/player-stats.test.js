@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // Fake browser, monotonic clock and transport. No connections, persistent IDs,
 // analytics writes, real accounts or wallet prompts.
 async function simulate(t,privacy={}){
-  const listeners={},requests=[],storage=new Map();
+  const listeners={},requests=[],headers=[],storage=new Map();
   const handle=(key,fn)=>{listeners[key]=fn};
   const target={closest:()=>false};
   let timer,now=100;
@@ -14,7 +14,7 @@ async function simulate(t,privacy={}){
     window:{addEventListener:handle},localStorage:{getItem:k=>storage.get(k),removeItem:k=>storage.delete(k),setItem:(k,v)=>storage.set(k,v)},
     setInterval:fn=>{timer=fn},fetch:async(url,options)=>{
       assert.equal(url,'/players.php');assert.equal(options.credentials,'omit');
-      requests.push(JSON.parse(options.body));return {status:204};
+      headers.push(options.headers);requests.push(JSON.parse(options.body));return {status:204};
     }
   })){
     const old=Object.getOwnPropertyDescriptor(globalThis,name);
@@ -23,7 +23,7 @@ async function simulate(t,privacy={}){
   }
   const stats=await import('../src/player-stats.js?fixture='+encodeURIComponent(t.name));
   stats.startPlayerStats();
-  return {stats,requests,storage,
+  return {stats,requests,headers,storage,
     input:opts=>listeners.pointerdown?.({type:'pointerdown',button:0,target,isTrusted:true,...opts}),
     visibility:hidden=>{
       document.hidden=hidden;document.visibilityState=hidden?'hidden':'visible';listeners.visibilitychange?.();
@@ -59,3 +59,31 @@ for(const preference of [{webdriver:true},{globalPrivacyControl:true},{doNotTrac
     assert.equal(storage.size,0);
   });
 }
+
+
+for(const [label,userAgent,points,device] of [
+  ['iPadOS','Macintosh Safari',5,'tablet'],['Android tablet','Android Chrome',2,'tablet'],
+  ['iOS','iPhone Mobile',5,'phone'],['Android phone','Android Mobile',2,'phone'],
+  ['desktop','X11 Linux',0,'desktop'],['other','',0,'unknown']
+]){
+  test('Coarse '+label+' and language headers use no model, locale region or screen details',async t=>{
+    const {stats,headers,requests,input,advance}=await simulate(t,{userAgent,maxTouchPoints:points,language:'ms-MY'});
+    input();
+    assert.equal(headers[0]['X-Gallery-Device'],undefined);
+    document.documentElement.lang='zh-Hant';
+    advance(6);
+    assert.deepEqual(headers[1],{'Content-Type':'application/json','X-Gallery':'Play',
+      'X-Gallery-Device':device,'X-Gallery-Language':'zh-Hant','X-Gallery-Browser-Language':'ms'});
+    assert.equal(Object.keys(requests[1]).length,7);
+    assert.match(stats.privacyMenu(),/裝置類型/);
+    document.documentElement.lang='en';
+    assert.match(stats.privacyMenu(),/approximate country/);
+  });
+}
+test('Unexpected language strings never leave the browser',async t=>{
+  const {headers,input,advance}=await simulate(t,{language:'private-example'});
+  document.documentElement.lang='personal';
+  input();advance(6);
+  assert.equal(headers[1]['X-Gallery-Browser-Language'],'unknown');
+  assert.equal(headers[1]['X-Gallery-Language'],'unknown');
+});

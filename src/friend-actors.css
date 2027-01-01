@@ -6,7 +6,6 @@
   border:1px solid #ffdfa79c;border-radius:30px;
   box-shadow:0 2px 8px #1a0b2240,inset 0 1px #ffefd619
 }
-.friend-tag span{color:#ffda99;font-size:11px;font-weight:800}
 .friend-tag:before{
   content:'';width:7px;height:7px;border-radius:50%;background:#83ead0;
   box-shadow:0 0 6px #61daba80
@@ -27,3 +26,23 @@
 
 .friend-tag.flourish{border-color:#fff1bc;box-shadow:0 0 13px #ffbf60b8;background:#793746}
 .friend-tag.flourish:after{content:"✦";color:#fff0bf}
+
+.friend-tag .tagName{display:block;overflow:hidden;text-overflow:ellipsis;max-width:min(36vw,146px)}
+.friend-tag em{font:800 11px Nunito,sans-serif;color:#ffda99}
+.friend-tag.is-self{background:linear-gradient(135deg,#194844,#102c33);border-color:#b1eede}
+.friend-tag.is-self:after{background:#152e35;border-color:#b1eede}
+.friendSpeech bdi{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.friendSpeech{
+  position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);
+  width:max-content;max-width:min(220px,60vw);white-space:normal;overflow-wrap:anywhere;
+  color:#392438;background:linear-gradient(#fffdf5,#ffefd4);border:1px solid #fbce84;
+  box-shadow:0 4px 13px #1d0f2540,inset 0 1px 0 white;
+  font:800 15px/1.32 Nunito,sans-serif;padding:8px 13px;border-radius:16px;text-align:start;
+  transform-origin:bottom center;animation:friendSpeak .2s ease-out both
+}
+.friend-tag.is-self .friendSpeech{background:linear-gradient(#effffb,#cfefe6);border-color:#88d8cb;color:#163f3b}
+@keyframes friendSpeak{from{opacity:.25;transform:translate(-50%,4px) scale(.9)}}
+@media(max-width:640px),(max-height:480px){
+  .friendSpeech{max-width:min(185px,58vw);font-size:14px;padding:7px 11px;border-radius:14px}
+}
+@media(prefers-reduced-motion:reduce){.friendSpeech{animation:none}}

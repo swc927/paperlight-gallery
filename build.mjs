@@ -20,7 +20,7 @@ const result=await build({entryPoints:[pages?'src/public-entry.js':'src/main.js'
 const stylesheet=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/booking.css')+'\n'+text('src/salon-party.css')+'\n'+text('src/boot.css'):''))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
-const controls=text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css')+'\n'+text('src/jay.css')+'\n'+text('src/art-view.css'):'');
+const controls=text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/photo-booth.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css')+'\n'+text('src/jay.css')+'\n'+text('src/art-view.css'):'');
 // Keep the fallback link in the early part of the mobile download.
 const compact=async css=>(await transform(css,{loader:'css',minify:true,target:['safari14','chrome91']})).code;
 const css=fast?await compact(stylesheet):stylesheet+'\n'+controls;

@@ -14,4 +14,6 @@
     Require all denied
   </FilesMatch>
 </IfModule>
+# Hostinger exposes a coarse country code. Only the aggregate player report reads it.
+GeoIPEnable On
 # END PhantaBear gallery response headers

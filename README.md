@@ -10,6 +10,18 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## PhantaBear 2.8 · Photo booth and Friends
+
+1. In **Camera → Visit the booth**, tap the brass camera on the west wall of Sakura Court. [Go to the booth](https://phantabear.com/#photo-booth) or choose **Camera → Photo booth** to open the studio from anywhere in the public gallery.
+2. Choose Sakura, Marina Bay or Velvet. Pose solo, with a pair of gallery bears, or with up to two Friends avatars. Cycle through the group with **Next pair**. **Save photo** captures the current pose. **Take 3 photos** counts down, changes poses and previews a strip. Choose **Save strip** or **Retake**. Each visitor stages their own copy using the bears in the room when they opened the booth. It never moves another player. The pictures stay on your device, without chat, nicknames or webcam access.
+3. In **Friends**, enter a nickname before you create or join a room, or leave it blank for the bear’s name. Change it later under **Friends → Save name**. Each player keeps their bear number beside their name. Nearby messages appear above visible bears in the gallery and VVIP. **Chat** keeps the full text for the visit. Share your invite only with people you trust.
+
+**大头贴摄影亭** · 点「拍照」→「大头贴摄影亭」，选场景和伙伴，点「连拍三张」保存合照。「好友」里可修改昵称，发言时小熊头顶会出现聊天气泡。
+
+### Private player report
+
+Use the existing private shortcut, then **View player report → Player mix**. Today, 7 days and 30 days show network country, device type, gallery language and browser language. Each chart counts the first qualifying visit per browser per Singapore day. Multi-day totals sum these daily counts. Earlier play has no audience breakdown. Unknown readings are shown separately. Country can reflect a VPN. Device type is an estimate. The report keeps separate totals for each category and never stores IP addresses, exact location, nicknames, room codes, chat or photos. **Menu → Privacy** controls participation.
+
 ## PhantaBear 2.7.5 · Auto tour
 
 Tap **Auto tour** below the VVIP and pool shortcuts, or use **Menu → Auto tour**. Your bear starts in the current salon and walks through the arches to see every lightbox in this volume once. Allow about 10–11 minutes for 93 works. From another level, the menu brings you back to Sakura Court first. The tour stays in the public lightbox salons.

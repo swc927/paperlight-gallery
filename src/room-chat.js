@@ -20,6 +20,15 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
   const input=get('#chatText'),alert=get('#chatAlert'),artButton=get('#chatArt'),count=get('.chatHeading span');
   input.maxLength=maxLength;
   let roster=[],me='',unread=0;
+  // At most one short-lived bubble per joined speaker. The scrollback keeps
+  // the complete message, including any shared print, independently.
+  const bubbles=new Map();
+  function speech(id){
+    const bubble=bubbles.get(id);
+    if(bubble&&bubble.until>performance.now())return bubble;
+    if(bubble)bubbles.delete(id);
+    return null;
+  }
   function mark(n){
     unread=n;badge.textContent=n>9?'9+':String(n);badge.hidden=!n;
     toggle.setAttribute('aria-label',n?'Room chat, '+n+' unread':'Room chat');
@@ -56,6 +65,10 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
   const observer=new MutationObserver(place);
   function members(rows,self){
     const previous=me;
+    if(self!==previous)bubbles.clear();
+    else for(const [id,b] of bubbles){
+      if(!rows.some(r=>r.id===id&&r.bear===b.bear&&r.nick===b.nick))bubbles.delete(id);
+    }
     me=self;roster=rows;root.hidden=!me;
     if(!me){
       observer.disconnect();close();hud.append(root);mark(0);
@@ -68,11 +81,18 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
     }
   }
   function receive({sender,bear,text,art}){
-    if(!me||!roster.some(row=>row.id===sender&&row.bear===bear))return;
+    const member=roster.find(row=>row.id===sender&&row.bear===bear);
+    if(!me||!member)return;
     const own=sender===me;
+    const message=(art!=null&&bears[art]?'#'+bears[art].number+'  ':'')+text;
+    bubbles.set(sender,{bear,nick:member.nick,message,until:performance.now()+Math.min(10000,5600+message.length*55)});
     const line=document.createElement('div'),label=document.createElement('strong');
     line.className=own?'chatMine':'chatTheir';
-    label.textContent=(own?'You':bears[bear].name)+' · #'+bears[bear].number;
+    const name=document.createElement('span');
+    name.dataset.noTranslate='';name.dir='auto';
+    name.textContent=member.nick||bears[bear].name;
+    if(own)label.append('You',' · ');
+    label.append(name,' · #'+bears[bear].number);
     line.append(label);
     if(text){
       const body=document.createElement('bdi');
@@ -114,5 +134,5 @@ export function roomChat({bears,print,viewPrint,canOpen,send}){
   });
   window.visualViewport?.addEventListener('resize',fit);
   window.visualViewport?.addEventListener('scroll',fit);
-  return {open,members,receive};
+  return {open,members,receive,speech};
 }

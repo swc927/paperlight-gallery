@@ -1,3 +1,4 @@
+import {friendTag,projectTag,arrangeTags} from './friend-labels.js';
 import {clearSpace} from './crowd.js';
 import {sampleYaw} from './walk-direction.js';
 import {isSeated} from './lounge-life.js';
@@ -21,13 +22,7 @@ function spawn(guest,spec,studio,scene,shadow){
   contact.material=shadow.material.clone();
   contact.material.opacity=.78;
   scene.add(actor.root,contact);
-  const tag=document.createElement('span'),number=document.createElement('span');
-  tag.className='friend-tag';
-  tag.dataset.friend=guest.id;
-  tag.hidden=true;
-  number.textContent='#'+spec.number;
-  tag.append(spec.name+' ',number);
-  document.getElementById('hud').prepend(tag);
+  const tag=friendTag(document.getElementById('hud'),guest.id);
   return {actor,contact,tag,bear:guest.bear,gesture:guest.gesture,glow:0,snap:true};
 }
 function dispose({actor,contact,tag}){
@@ -101,14 +96,24 @@ function animate(friend,guest,dt,elapsed,frames,occupied,limit){
 export function friendActors(bears,studio){
   const friends=new Map(),anchor=new Vector3(),labels=[];
   const ground=[],bridge=[];
-  let frame=0;
+  let frame=0,selfTag;
   function clear(){
     for(const friend of friends.values())dispose(friend);
+    selfTag?.remove();selfTag=null;
     friends.clear();labels.length=ground.length=bridge.length=0;
   }
-  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host,frames,local,groundLimit,bridgeLimit}){
+  function step({me,actor:localActor,speech,guests,scene,wing,camera,dt,elapsed,show,shadow,frames,local,groundLimit,bridgeLimit}){
     frame++;labels.length=ground.length=bridge.length=0;
     if(local)(wing===7&&local.y>1.5?bridge:ground).push(local);
+    const spoken=me&&speech?.(me.id);
+    if(spoken&&show&&localActor?.root.visible&&!document.body.dataset.hideTags){
+      const p=localActor.root.position;
+      anchor.set(p.x,p.y+localActor.height+.19,p.z).project(camera);
+      if(Math.abs(anchor.x)<1&&Math.abs(anchor.y)<1&&Math.abs(anchor.z)<1){
+        selfTag??=friendTag(document.getElementById('hud'));
+        projectTag(selfTag,me,bears[me.bear],anchor,spoken,labels);
+      }else if(selfTag)selfTag.hidden=true;
+    }else if(selfTag){selfTag.remove();selfTag=null}
     for(const g of guests){
       if(typeof g?.id!=='string'||!Number.isInteger(g.bear)||!bears[g.bear]||
          !Number.isInteger(g.wing)||!sameRoom(g.wing,wing)||
@@ -145,31 +150,13 @@ export function friendActors(bears,studio){
         tag.hidden=true;
         continue;
       }
-      if(f.host!==(host===g.id)){
-        f.host=host===g.id;
-        tag.classList.toggle('is-host',f.host);
-        tag.setAttribute('aria-label',(f.host?'Host, ':'')+tag.textContent);
-      }
-      f.x=clamp((anchor.x+1)*innerWidth*.5,66,innerWidth-66);
-      f.y=(1-anchor.y)*innerHeight*.5-6;
-      labels.push(f);
+      projectTag(tag,g,bears[g.bear],anchor,speech?.(g.id),labels);
     }
     for(const [id,f] of friends){
       if(f.frame===frame)continue;
       dispose(f);friends.delete(id);
     }
-    // If friends gather together, stack the markers above their heads.
-    // Use fixed clearance to avoid forcing a layout read every frame.
-    labels.sort((a,b)=>b.y-a.y);
-    for(let i=0;i<labels.length;i++){
-      const f=labels[i];
-      for(let j=0;j<i;j++){
-        const other=labels[j];
-        if(Math.abs(f.x-other.x)<124&&Math.abs(f.y-other.y)<31)f.y=other.y-31;
-      }
-      f.tag.hidden=f.y<28;
-      f.tag.style.transform=`translate3d(${Math.round(f.x)}px,${Math.round(f.y)}px,0) translate(-50%,-100%)`;
-    }
+    arrangeTags(labels);
   }
   return {step,clear,ground,bridge};
 }

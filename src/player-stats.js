@@ -1,4 +1,4 @@
-// First-party estimates only. No player names, room codes, wallet or browser details.
+// First-party estimates only. Never send names, room codes or wallet data.
 import {words} from './social-menu.js';
 
 const dailyKey='phanta.daily', offKey='phanta.privacy';
@@ -23,6 +23,23 @@ export function recordPlay(kind){
     visit.data[kind]=Math.min(9999,visit.data[kind]+1);
 }
 
+// Only broad categories enter the report. No screen size, model, full locale
+// or location permission. The existing seven-field POST stays backwards compatible.
+function audienceHeaders(){
+  const ua=navigator.userAgent||'';
+  const tablet=/iPad|Tablet|Kindle|Silk\//i.test(ua)||
+    (/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)||(/Android/i.test(ua)&&!/Mobile/i.test(ua));
+  const phone=/iPhone|iPod|Mobile|Windows Phone/i.test(ua)||navigator.userAgentData?.mobile;
+  const desktop=/Windows NT|Macintosh|X11|CrOS/i.test(ua);
+  const lang=document.documentElement.lang;
+  const primary=navigator.language?.split('-')[0]?.toLowerCase();
+  return {
+    'X-Gallery-Device':tablet?'tablet':phone?'phone':desktop?'desktop':'unknown',
+    'X-Gallery-Language':['en','zh-Hans','zh-Hant'].includes(lang)?lang:'unknown',
+    'X-Gallery-Browser-Language':/^[a-z]{2}$/.test(primary)?primary:'unknown'
+  };
+}
+
 function send(now){
   const v=visit;
   if(!v||!enabled||blocked())return;
@@ -32,7 +49,8 @@ function send(now){
   try{
     fetch('/players.php',{method:'POST',body:JSON.stringify(v.data),keepalive:true,
       credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
-      headers:{'Content-Type':'application/json','X-Gallery':'Play'}}).then(r=>{
+      headers:{'Content-Type':'application/json','X-Gallery':'Play',
+        ...(v.data.seconds>=5?audienceHeaders():{})}}).then(r=>{
         // A page aged out, or its initial message never arrived. Start anew
         // on the next interaction. Never resend a string of old actions.
         if(r.status===409&&v===visit&&v.data.seconds>=15)visit=null;
@@ -107,8 +125,8 @@ export function privacyMenu(){
   if(!host())return '';
   const label=enabled?words('Play statistics · On','游玩统计 · 开','遊玩統計 · 開'):words('Play statistics · Off','游玩统计 · 关','遊玩統計 · 關');
   return '<div data-play-privacy data-no-translate><h3>'+words('Privacy','隐私','隱私')+'</h3><p>'+
-    words('This site counts active play, time and actions using a random daily browser ID. Records expire after 30 days. No chat or wallet data is included.',
-      '本站用每日更换的随机浏览器编号统计活跃玩家、时长与互动。记录保留 30 天，不包含聊天或钱包信息。',
-      '本站用每日更換的隨機瀏覽器編號統計活躍玩家、時長與互動。記錄保留 30 天，不包含聊天或錢包資訊。')+
+    words('A random daily browser ID measures play time and actions. We count approximate country from your network, device type, and browser and gallery languages separately. Statistics expire after 30 days and exclude IP addresses, precise locations, names, chats and wallet data.',
+      '本站用每日更换的随机浏览器编号统计游玩时长与互动，另按网络估算的国家或地区、设备类型、浏览器语言及画廊语言分别计数。统计保留 30 天，不记录 IP 地址、精确位置、昵称、聊天或钱包信息。',
+      '本站用每日更換的隨機瀏覽器編號統計遊玩時長與互動，另按網路估算的國家或地區、裝置類型、瀏覽器語言及畫廊語言分別計數。統計保留 30 天，不記錄 IP 位址、精確位置、暱稱、聊天或錢包資訊。')+
     '</p><div class="skyOptions"><button data-sky="privacy" aria-pressed="'+enabled+'" '+(started?'':'disabled')+'>'+label+'</button></div></div>';
 }

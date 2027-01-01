@@ -1,5 +1,5 @@
 // PeerJS introduces browsers. The host alone assigns seats and accepts bear changes.
-import {chatPayload,chatLimit} from './room-chat-protocol.js';
+import {chatPayload,chatLimit,nickname,nameError} from './room-chat-protocol.js';
 import {editionKey} from './edition.js';
 import {capacity,visitState,pose,snapshot} from './visit-state.js';
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,11 +31,34 @@ function send(c,msg){
   if(!c?.open||c.dataChannel?.bufferedAmount>65536)return false;
   try{c.send(msg);return true}catch{return false}
 }
-export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receive,notice,stage}){
+export function linkRoom({joinCode,preferred,start,nick,changed,stopped,denied,receive,notice,stage}){
   const code=joinCode||randomCode(),hostId='pl-v3-'+editionKey+'-'+code;
   const visitorId='pl-visitor-v'+randomCode().toLowerCase().slice(1);
   const guests=new Map(),pending=new Set(),reserved=new Set();
   let hosting=!joinCode,room=hosting?visitState(stage?.admits):null;
+  // Only the channel's own seat can be renamed. Send the optional, aligned
+  // list once at join and on changes, never in the continuous pose stream.
+  const names=new Map(),allowRename=chatLimit();
+  let nameVersion=0,nameSupport=hosting,myName=nickname(nick)||'';
+  function setName(id,name){
+    if(name)names.set(id,name);
+    else names.delete(id);
+    nameVersion++;
+  }
+  function withNames(rows){
+    for(const r of rows)if(names.has(r.id))r.nick=names.get(r.id);
+    return rows;
+  }
+  function rename(raw){
+    if(closed||!connected)return 'Reconnect to change your name.';
+    if(!nameSupport)return 'Ask the host to refresh the gallery to enable nicknames.';
+    const nick=nickname(raw);
+    if(nick==null)return nameError;
+    if(!allowRename())return 'Please wait before changing your name again.';
+    if(hosting){setName('host',nick);publish()}
+    else if(!send(upstream,{type:'rename',nick}))return 'Connection busy. Try again.';
+    return '';
+  }
   let roster=[],self='',recovering=false,claim,election,release,watchdog;
   let PeerClass,closed=false,peer,upstream,connected=false,sequence=0;
   let dirty=true,poseNow,previous='',lastSend=0,lastHeard=Date.now(),retryTimer;
@@ -60,8 +83,13 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
   function publish(promoted=false){
     if(closed)return;
     const list=room.list().filter(row=>!reserved.has(row.id));
-    changed(list,'host',promoted);
-    for(const [id,g] of guests)if(g.ready)send(g.conn,{type:'state',id,list,chat:true});
+    let nicks;
+    for(const [id,g] of guests)if(g.ready){
+      const msg={type:'state',id,list,chat:true};
+      if(g.names!==nameVersion)msg.names=nicks??=list.map(r=>names.get(r.id)||'');
+      if(send(g.conn,msg))g.names=nameVersion;
+    }
+    changed(withNames(list.map(r=>({...r}))),'host',promoted);
     dirty=false;lastSend=Date.now();
   }
   let leader,lastStage=0,echo=0,latency=0;
@@ -151,14 +179,14 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
     // seat, so slow handshakes cannot lock everyone else out of the room.
     if(pending.size>=capacity*4){conn.close();return}
     // Use the channel's signalling ID to match returning seats. Ignore
-    // names and identity fields supplied in the join payload.
+    // claimed IDs in the join payload. Nicknames are cosmetic only.
     const id=/^pl-visitor-v[a-z0-9]{15}$/.test(conn.peer)?conn.peer.slice(-16):'p'+(++sequence);
-    const g={conn,ready:false,allowChat:chatLimit(),allowSky:chatLimit(),last:Date.now(),count:0,window:Date.now()};
+    const g={conn,ready:false,rename:chatLimit(),allowChat:chatLimit(),allowSky:chatLimit(),last:Date.now(),count:0,window:Date.now()};
     pending.add(g);
     g.drop=()=>{
       if(!pending.delete(g)){
         if(guests.get(id)!==g)return;
-        guests.delete(id);room.remove(id);dirty=true;
+        guests.delete(id);names.delete(id);room.remove(id);dirty=true;
       }
       conn.close();
     };
@@ -187,6 +215,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
           const landing=stage?.arrival?.(host,list);
           if(!room.add(id,msg.bear,{...host,...landing,privateSalon:false,salon:null,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
         }
+        setName(id,nickname(msg.nick));
         pending.delete(g);guests.set(id,g);g.ready=true;g.last=now;publish();return;
       }
       if(msg.type==='ping'&&Number.isSafeInteger(msg.stamp)&&now-(g.echo||0)>1000){
@@ -196,6 +225,11 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
         // Show-offs have a per-bear cooldown. Answers require a matching
         // live offer and seat. Neither spends the weather or chat budget.
         if(leader&&(msg.data?.op!=='sky'||g.allowSky()))leader.request(id,msg.data,room.list());
+        return;
+      }
+      if(msg.type==='rename'){
+        const nick=nickname(msg.nick);
+        if(nick!=null&&g.rename()){setName(id,nick);publish()}
         return;
       }
       if(msg.type==='say'){
@@ -245,6 +279,8 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
         const old=peer;peer=candidate;hosting=connected=chatEnabled=true;recovering=false;
         old.destroy();listen(peer);
         room=visitState(stage?.admits);
+        names.clear();nameSupport=true;
+        setName('host',mine.nick||myName);
         if(!room.add('host',mine.bear,{...(poseNow||mine),round}))return stop(ended);
         for(const r of roster){
           if(r.id===self||r.id==='host')continue;
@@ -285,7 +321,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       for(const other of dialing)if(other!==conn)other.close();
       dialing.clear();
       const bear=recovering?roster.find(r=>r.id===self).bear:preferred;
-      send(conn,{type:'join',bear});
+      send(conn,myName?{type:'join',bear,nick:myName}:{type:'join',bear});
     });
     conn.on('data',msg=>{
       if(!msg||closed||conn!==upstream)return;
@@ -309,6 +345,13 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       chatEnabled=msg.chat===true;
       const rows=snapshot(msg.list);
       if(!rows||rows[0].id!=='host'||msg.id==='host'||!rows.some(r=>r.id===msg.id))return stop(unavailable);
+      if(!connected){names.clear();nameSupport=false}
+      if(Array.isArray(msg.names)&&msg.names.length===rows.length){
+        names.clear();nameSupport=true;
+        for(const [i,r] of rows.entries())setName(r.id,nickname(msg.names[i]));
+        myName=names.get(msg.id)||'';
+      }else for(const id of names.keys())if(!rows.some(r=>r.id===id))names.delete(id);
+      withNames(rows);
       if(!self)poseNow=pose(rows.find(r=>r.id===msg.id));
       if(!connected)dirty=true;
       const restored=recovering;
@@ -359,8 +402,9 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       if(closed||connected||upstream||dialing.size||recovering)return;
       if(!hosting)return connect();
       if(!room.add('host',preferred,start))return stop('Choose a bear and try again.');
+      setName('host',myName);
       connected=true;clearTimeout(timeout);publish();
     });
   }).catch(()=>stop('The room service is unavailable. Check your connection and try again.'));
-  return {code,signal,get hosting(){return hosting},stop,choose,applyPose,say,holding:id=>reserved.has(id)};
+  return {code,signal,rename,get nameSupport(){return nameSupport},get hosting(){return hosting},stop,choose,applyPose,say,holding:id=>reserved.has(id)};
 }

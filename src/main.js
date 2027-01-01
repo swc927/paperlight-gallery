@@ -1,5 +1,7 @@
 import {walkTarget,playerStep} from './walk-traffic.js';
 import {clearSpace,steer} from './crowd.js';
+import {boothDoor,boothSpot} from './booth-door.js';
+import {photoBooth} from './photo-booth.js';
 import {createTour} from './auto-tour.js';
 import {pivotFirst,turnForVisit,walkYaw} from './walk-direction.js';
 import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
@@ -104,7 +106,7 @@ const face=i=>'<span class="face" data-face="'+i+'"></span>';
 const closeButton='<button class="round x" aria-label="Close" data-cmd="close">'+svg('close')+'</button>';
 const action=(cmd,label,style='primary')=>'<button class="'+style+'" data-cmd="'+cmd+'">'+label+'</button>';
 let scene,room,camera,renderer,actors,player=0,nearest=null,mode='',elapsed=0,first=false;
-let aimDrag=null,tour=null;
+let aimDrag=null,tour=null,booth=null;
 let yaw=0,pitch=.125,range=3.75,targetDistance=3.75,social=0,round=0,seats,plan=[],currentLine='',focusId=0;
 let observer=null,painting=null,photoRestore=null,flash=0,emerge=null,autowalk=null;
 let studio,pose,spring=false,alternate,replay,storedPanel;
@@ -394,13 +396,17 @@ function nextBear(){
 function partyFaces(){
   const self=visit.mine();
   $('cast').innerHTML=visit.rows.map(r=>{
-    const {name,number}=bears[r.bear],me=r.id===self.id;
+    const {number}=bears[r.bear],name=bears[r.bear].name,me=r.id===self.id;
     const label=(me?'Change bear · ':'Meet ')+name+' #'+number;
     return '<button data-friend-id="'+r.id+'" aria-label="'+label+'" title="'+label+'" aria-pressed="'+me+'">'+
-      '<span class="face"></span>'+name+'</button>';
+      '<span class="face"></span><span data-no-translate></span></button>';
   }).join('');
   for(const [i,el] of [...$('cast').querySelectorAll('.face')].entries()){
-    el.style.backgroundImage='url('+album.take(visit.rows[i].bear)+')';
+    const r=visit.rows[i],name=r.nick||bears[r.bear].name;
+    el.nextElementSibling.textContent=name;
+    el.parentElement.title=(r.id===self.id?'Change bear · ':'Meet ')+name+' #'+bears[r.bear].number;
+    el.parentElement.setAttribute('aria-label',el.parentElement.title);
+    el.style.backgroundImage='url('+album.take(r.bear)+')';
     el.style.backgroundSize='cover';el.style.backgroundPosition='center';
   }
   const artists=$('company').querySelector('[data-team=artists]');
@@ -507,7 +513,7 @@ function syncWalk(dt){
   visit.move(walkState());
   const privateView=pose||observer||cinema||mode==='photo'||mode==='duet';
   if(!privateView)actors.forEach((a,i)=>{if(i!==player)a.root.visible=false});
-  remote.step({frames:room.frames,guests:visit.others().filter(r=>!r.privateSalon),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
+  remote.step({me:visit.mine(),actor:actors[player],speech:visit.speech,frames:room.frames,guests:visit.others().filter(r=>!r.privateSalon),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
     shadow:actors[player].shadow,host:'host',groundLimit,bridgeLimit,
     local:sharedSeat()?.eye||actors[player].root.position});
 }
@@ -590,7 +596,11 @@ function enterGuest(exhibit=null){
     recordPlay('salon');
   }
 }
+function closeBooth(){
+  if(booth){booth.dispose();booth=null;resize()}
+}
 function openPanel(type,html){
+  closeBooth();
   // Browsing a work holds the current leg and its timer until the viewer closes.
   if(tour&&type!=='printView'&&type!=='printZoom')endTour();
   pauseVisitors();
@@ -603,6 +613,7 @@ function openPanel(type,html){
   overlay.querySelector('button')?.focus({preventScroll:true});
 }
 function exit(){
+  closeBooth();
   gate=gateRequest=null;
   if(studioSession)releaseSession();
   if(guestSalon){guestSalon.dispose();guestSalon=null}
@@ -719,16 +730,18 @@ function entranceView(){
 async function buildArcade(){
   const hall=new T.Scene(),space=makeArcade(hall),lounge=furnishSalons(hall);
   const portraits=__PAGES__?jayGallery(hall):null;
+  const boothSign=__PAGES__?boothDoor(hall):null;
   const radios=__PAGES__?guardRadios():null;
   const pictures=await fillArcade(hall),door=__PAGES__?velvetDoor(hall,radios):null;
   const patrols=__PAGES__?createPatrols(hall,ARCADE,radios):null;
   treasures=miniTreasures(hall);
-  arcade={scene:hall,room:{...space,portraits,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
+  arcade={scene:hall,room:{...space,portraits,boothSign,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
     const focus=actors[player].root.position;
     door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time,shared);
     if(patrols&&(!visit?.active||shared.controls(bayFor(focus)))&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
       patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView(),visit?.active?remote.ground:[]);
     }else patrols?.hide();
+    if(boothSign)boothSign.root.visible=bayFor(focus)===0;
     portraits?.step(camera);
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
     treasures.step(time,actors[player].root.position,hunting&&!upper);
@@ -1628,6 +1641,7 @@ function pick(x,y,hover=false){
     if(!hover)command('found');return true;
   }
   const portrait=wing===ARCADE&&!upper&&room.portraits?.pick(ray);
+  const sign=wing===ARCADE&&!upper&&room.boothSign?.pick(ray);
   if(!hover&&shared&&bearMode&&inTribute()&&!games.state(visit)){
     const hit=pickShowOff(ray,scene,actors[player].root,22);
     if(__PAGES__&&wing===ARCADE&&!upper&&!hunting&&room.radios.tap(ray.ray,elapsed,Math.min(12,hit?.distance??Infinity),shared)){
@@ -1677,6 +1691,10 @@ function pick(x,y,hover=false){
     }
   }
   const hit=ray.intersectObjects(room.frames.filter(f=>wing<0||inTribute()||works[f.i].bay===wing).map(f=>f.mesh),false)[0];
+  if(sign&&(!hit||sign.distance<hit.distance)&&(!portrait||sign.distance<portrait.distance)&&arcadeSight(camera.position,sign.point)){
+    if(!hover)command('booth');
+    return true;
+  }
   if(portrait&&(!hit||portrait.distance<hit.distance)){
     if(!hover)jayArchive({openPanel,closeButton,overlay},portrait.tab,portrait.index);
     return true;
@@ -1714,6 +1732,7 @@ function pick(x,y,hover=false){
   return false;
 }
 function resize(){
+  if(booth)return booth.resize();
   still=false;
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   if(observer)frameDialogue();
@@ -1929,6 +1948,7 @@ async function enterRoof(){
 }
 async function deepLink(key){
   if(!fullHouse||guestSalon?.locked||ride||emerge||mode==='building')return;
+  if(key==='#photo-booth')return command('findBooth');
   if(key==='#rooftop')return enterRoof();
   if(key==='#bridge')return command('bridge');
   if(key==='#passport')return command('passport');
@@ -2001,6 +2021,7 @@ function nearCue(p){
     return;
   }
   if(hunting&&treasures?.finds[bay]?.visible&&separation(p,treasures.finds[bay].position)<2.15)return ['found','Collect gold bear'];
+  if(bay===0&&room.boothSign&&separation(p,boothSpot)<6.12&&screen(boothSpot,1.9).visible)return ['booth','Photo booth'];
   if(bay===4&&Math.hypot(p.x,p.z+29.5)<2.9)return ['lift','Glass lift'];
   if(bay===3&&Math.hypot(p.x-22,p.z+29.5)<3.6)return ['stairs','Climb spiral stairs'];
   if(bay===6&&Math.hypot(p.x+22,p.z+51.6)<3.1)return ['coffee','Coffee break'];
@@ -2156,6 +2177,24 @@ function whereNow(){
 }
 async function command(cmd,button){
   if(ride||emerge||guestSalon||mode==='building')return;
+  if(cmd==='findBooth'){
+    await enterArcade();
+    if(wing===ARCADE)standAt(boothSpot.x+(camera.aspect<.62?5.78:4.25),boothSpot.z,pi/2,-.10);
+    return;
+  }
+  if(cmd==='booth'){
+    if(games.state(visit))return notify('Finish the game before taking photos.');
+    exit();walkShow=null;
+    const online=!!visit?.active;
+    const others=online?visit.others().map(r=>r.bear):[];
+    openPanel('booth','<section class="pbBox" data-no-translate></section>');
+    try{
+      booth=photoBooth({overlay,renderer,studio,bears,owner:members[player],
+        company:others.length?others:members,online:!!others.length,shutter:shutterFeedback});
+      overlay.querySelector('.pbShoot').focus({preventScroll:true});
+    }catch(error){console.error(error);exit();resize();notify('Could not open the photo booth.')}
+    return;
+  }
   if(cmd==='autoTour')return startTour();
   if(cmd==='endTour')return endTour();
   if(cmd==='pauseTour'&&tour){tour.paused=!tour.paused;paintTour();return}
@@ -2468,6 +2507,10 @@ function tick(stamp){
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
   if(visit?.active)shared.frame();
+  if(booth){
+    if(visit?.active){clubTick(0);visit.move(walkState())}
+    booth.step(dt);requestAnimationFrame(tick);return;
+  }
   if(guestSalon){
     guestSalon.step(stamp/1000,dt);
     if(visit?.active)visit.move(walkState());

@@ -113,3 +113,22 @@
   #chatPanel{left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 208px))}
 }
 #overlay #roomChat{--chat-foot:calc(13px + env(safe-area-inset-bottom))}
+
+.visitName{margin:12px 0 15px;text-align:left}
+.visitName label{display:block;margin:0 0 4px;color:#452839;font-size:14px;font-weight:850}
+.visitName div{display:flex;gap:8px;align-items:center}
+.visitName input{user-select:text;flex:1;min-width:0;min-height:44px;border-radius:13px;padding:0 11px;font:750 16px Nunito,sans-serif;background:#fffcf6;color:#372338;border:1px solid #b98b787d}
+.visitName input:focus{outline:2px solid #276156}
+.visitName button{white-space:nowrap}
+.visitName .fine{margin:5px 0 0;max-width:none}
+#visitRoster [data-guest]>div{min-width:0;overflow-wrap:anywhere}
+#chatThread strong{overflow-wrap:anywhere}
+#cast [data-friend-id] [data-no-translate]{max-width:min(11.5vw,86px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:680px){
+  .welcomeFaces img{width:42px;height:42px}
+  .welcomeFaces img:nth-child(2){width:52px;height:52px}
+  .welcomeFaces{margin:7px 0}
+  .friendsPanel p{margin-bottom:9px;font-size:13px}
+  .friendsPanel .fine{font-size:11px}
+  .visitName,.divide{margin:8px 0}
+}

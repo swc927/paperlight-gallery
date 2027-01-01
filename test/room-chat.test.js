@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {chatPayload,chatLimit,maxLength} from '../src/room-chat-protocol.js';
+import {chatPayload,chatLimit,maxLength,nickname} from '../src/room-chat-protocol.js';
 import {linkRoom} from '../src/friend-link.js';
 
 test('Chat accepts bounded plain text or a valid gallery selection only',()=>{
@@ -65,4 +65,12 @@ test('Host assigns the speaker, relays only to joined channels and handles switc
   link.stop();
   assert(link.say({text:'after closing'}));
   assert.equal(received.length,7);
+});
+
+test('Room nicknames are optional, normalized, bounded and never markup',()=>{
+  assert.equal(nickname('   '),'');
+  assert.equal(nickname('  小熊   １２  '),'小熊 12');
+  assert.equal(nickname('Nai_Cha-茶'),'Nai_Cha-茶');
+  for(const bad of ['---','A\u200bB','X\u202e','A\u3164B','<em>abc</em>','x" onclick="abc',{},false,'熊'.repeat(17)])
+    assert.equal(nickname(bad),null);
 });

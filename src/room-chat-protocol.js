@@ -23,3 +23,15 @@ export function chatLimit(){
     times.push(now);return true;
   };
 }
+
+// Nicknames identify a seat only while connected. Empty uses the bear's name.
+// Validate on both peers: a legacy or invalid sender still gets a normal tag.
+export const nameLength=16;
+export const nameError='Use up to 16 letters or numbers. Spaces, hyphens and underscores are OK.';
+export function nickname(value){
+  if(typeof value!=='string'||value.length>64)return null;
+  const name=value.normalize('NFKC').replace(/ +/g,' ').trim();
+  if(!name)return '';
+  if(name.length>nameLength||/\p{Default_Ignorable_Code_Point}/u.test(name))return null;
+  return /^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd} _-]*$/u.test(name)?name:null;
+}

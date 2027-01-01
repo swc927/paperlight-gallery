@@ -1,3 +1,4 @@
+import {friendTag,projectTag,arrangeTags} from './friend-labels.js';
 import {served,serving,serveBear} from './salon-service.js';
 import {clearSpace} from './crowd.js';
 import {walkYaw,sampleYaw} from './walk-direction.js';
@@ -29,20 +30,15 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   Object.assign(eye,first);
   const motion={x:eye.x,z:eye.z,yaw:Math.PI,speed:0};
   const positions=[motion];
-  let frame=0,forced=0,bubble,service,artView;
+  let frame=0,forced=0,bubble,service,artView,selfTag;
+  const labels=[];
   function spawn(i,id){
     const actor=makeBear(bears[i]),shadow=new Mesh(shape,material);
     actor.root.userData.salonMember=id||'self';
     actor.root.scale.setScalar(.86);
     shadow.rotation.x=-Math.PI/2;
     scene.add(actor.root,shadow);
-    let tag;
-    if(id){
-      tag=document.createElement('span');
-      tag.dataset.salonFriend=id;
-      tag.textContent=bears[i].name+'  #'+bears[i].number;
-      layer.append(tag);
-    }
+    const tag=id?friendTag(layer,id):null;
     return {actor,shadow,tag,i,placed:false};
   }
   function release({actor,shadow,tag}){
@@ -141,7 +137,8 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
       camera.lookAt(eye.x+Math.sin(motion.yaw)*lead,1.34,eye.z+Math.cos(motion.yaw)*lead);
     }
     camera.updateMatrixWorld();
-    draw(self,motion,dt,index,!!d);
+    labels.length=0;
+    draw(self,motion,dt,index,!!d,visit.mine());
     const others=visit.others();
     for(const [id,g] of peers)if(!others.some(r=>r.id===id&&r.bear===g.i&&r.privateSalon&&r.salon)){
       release(g);peers.delete(id);
@@ -155,13 +152,14 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
         if(builds--<=0)continue;
         peers.set(r.id,g=spawn(r.bear,r.id));
       }
-      draw(g,r.salon,dt,index,true);
+      draw(g,r.salon,dt,index,true,r);
       positions.push(g.actor.root.position);
     }
+    arrangeTags(labels);
     const count=String(peers.size+1);
     if(hud.dataset.players!==count)hud.dataset.players=count;
   }
-  function draw(g,p,dt,index,show){
+  function draw(g,p,dt,index,show,player){
     const {actor,tag,shadow}=g,body=actor.root,q=body.position;
     const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz),snap=!g.placed||d>2.1;
     const k=snap||!tag?1:1-Math.exp(-dt*13);
@@ -182,12 +180,11 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     body.visible=shadow.visible=visible;
     shadow.position.set(q.x,.014,q.z);
     const inFrame=visible&&anchor.z>0&&anchor.z<1&&Math.abs(anchor.x)<1.18&&Math.abs(anchor.y)<1.2;
-    if(tag){
-      const hide=!inFrame||index>=0||Math.abs(anchor.x)>.93||Math.abs(anchor.y)>.82;
-      if(tag.hidden!==hide)tag.hidden=hide;
-      if(!hide)tag.style.transform='translate('+Math.round((1+anchor.x)*canvas.clientWidth/2)+'px,'+
-        Math.round((1-anchor.y)*canvas.clientHeight/2)+'px) translate(-50%,-100%)';
-    }
+    const spoken=player&&visit.speech?.(player.id);
+    if(inFrame&&index<0&&Math.abs(anchor.x)<1&&Math.abs(anchor.y)<1&&(tag||spoken)){
+      projectTag(tag||(selfTag??=friendTag(layer)),player,bears[g.i],anchor,spoken,labels);
+    }else if(tag)tag.hidden=true;
+    else if(selfTag){selfTag.remove();selfTag=null}
     serveBear(body,p.serve);
     if(!mobile||!tag||inFrame&&distance<29||(frame+g.i)%(inFrame?2:4)===0)
       actor.update(performance.now()/1000,speed/.86);
@@ -195,7 +192,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   return {root,motion,first,position,positions,serve,reset:()=>{cancelService();motion.speed=0},get action(){return props.packet(me,9)},
     apply:(dt,time,actions)=>props.step(dt,time,actions),
     dispose(){
-      clearTimeout(bubble);props.clear();release(self);peers.forEach(release);
+      clearTimeout(bubble);props.clear();release(self);selfTag?.remove();peers.forEach(release);
       shape.dispose();material.dispose();
     }};
 }

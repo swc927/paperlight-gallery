@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.8.0 · Photo booth, room identities and player mix
+
+Previous source `0884f29` and Pages `df3608d`. Reproduce with the 2.6.0 fast build from that public index. Only publish the reviewed index on gh-pages. Existing media, collection, wallet service and database locations remain unchanged.
+
+1. `src/booth-door.js` places the cabinet in Sakura Court’s west window recess. `#photo-booth` takes a visitor to the cabinet. `photo-booth.js` reuses the renderer with up to three temporary rigs. `booth-set.js` has painted scenic backdrops, 3D trim, moving particles and lights. Restore the gallery canvas and size on every exit. Photo sessions use a local copy of the current avatar selection. A single PNG is 1050 × 840 and a strip is 1134 × 2902. No media or profile leaves the player for these exports.
+2. `friend-link.js` assigns optional validated names to room seats on join, rename and handoff. Legacy hosts keep the default identities. `room-chat.js` and `friend-labels.js` draw temporary, plain-text speech using the projected player rigs in both scenes. Long messages remain in Chat. Names are display labels only. Preserve the seat and bear checks when changing this.
+3. Report updates require a separate Hostinger publication. Follow the 2.6.0 private launcher procedure and upload only the staged players.php. Compare the live .htaccess first and preserve existing settings. Hostinger required `GeoIPEnable On` at the site level. An initial Files block did not resolve country. Confirm availability from the authenticated private report. Never use a visitor-provided country header. The existing play request accepts clients with and without category headers. The first qualifying update atomically increments four independent daily totals. No dimensions are added to the session rows. Existing counts cannot be retroactively classified. Roll back to the prior report and settings if needed and leave SQLite intact.
+4. Run `npm test` and `npm run stats`. Serve dist/pages locally and set PLAYER_URL. Run `node test/photo-booth.mjs` and `node test/room-sync.mjs --chat`, then repeat both with `--webkit`. Run `node test/room-salon.mjs` and `node test/room-chat.mjs` for real signalling. Keep room IDs, report credentials, live report screenshots and any user data out of release files.
+
 ## 2.7.5 · Walk the whole gallery
 
 Previous source `517a291`, approved public index `aa8d77e`. Follow the 2.6.0 fast build procedure using that index. Release and rollback affect only the player index. The collection, media, admission, wallet and booking services stay unchanged.

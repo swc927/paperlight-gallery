@@ -1,4 +1,4 @@
-// PLAYER_URL=http://127.0.0.1:PORT/ node test/room-sync.mjs [--webkit] [--radio | --floors | --art]
+// PLAYER_URL=http://127.0.0.1:PORT/ node test/room-sync.mjs [--webkit] [--radio | --floors | --art | --chat]
 // Measure rendered positions, independently of the protocol being tested.
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
@@ -7,6 +7,7 @@ const url=process.env.PLAYER_URL;
 assert(url&&['127.0.0.1','localhost'].includes(new URL(url).hostname),'Use a local preview');
 const origin=new URL(url).origin,engine=process.argv.includes('--webkit')?webkit:chromium;
 const browser=await engine.launch(engine===chromium?{executablePath:process.env.CHROME}:undefined);
+const chat=process.argv.includes('--chat');
 const faults=[],radio=process.argv.includes('--radio'),art=process.argv.includes('--art');
 
 function observe({door,art}){
@@ -258,6 +259,31 @@ async function trace(p,both,level){
   console.log('PASS',level,'both players saw the five-point trace and release');
 }
 
+async function speak(a,b,both,level){
+  const vvip=level==='vvip',text=vvip?'一起喝茶吗？':'<b>一起拍照吗？</b>';
+  await b.tap('#chatToggle');
+  await b.fill('#chatText',text);
+  await b.tap('#chatSend');
+  await b.tap('#chatHide');
+  const layer=vvip?'#gLabels ':'#hud ';
+  await both(async p=>{
+    const tag=p.locator(layer+(p===a?'.friend-tag:not(.is-self)':'.friend-tag.is-self'));
+    const bubble=tag.locator('.friendSpeech');
+    await bubble.waitFor({timeout:5000});
+    assert.equal(await tag.locator('.tagName').textContent(),'小茶');
+    assert.equal(await bubble.textContent(),text);
+    assert.equal(await bubble.locator('b').count(),0);
+    const box=await bubble.boundingBox();
+    assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=p.viewportSize().width);
+    assert.ok((await p.locator('#chatThread strong').last().textContent()).includes('小茶'));
+  });
+  if(vvip){
+    await both(p=>p.locator('.friendSpeech:visible').first().waitFor({state:'hidden',timeout:12000}));
+    await both(async p=>assert.equal(await p.locator('#chatThread bdi').last().textContent(),text));
+  }
+  console.log('PASS',level,'nickname, literal speech on both screens and chat log');
+}
+
 async function floors(a,b,both){
   const hit=(p,s)=>p===a?p.click(s):p.tap(s);
   async function enter(p){
@@ -281,6 +307,7 @@ async function floors(a,b,both){
   await b.waitForFunction(n=>document.querySelector('#cast [data-friend-id=host]')?.getAttribute('aria-label')?.endsWith('#'+n),number);
   await enter(b);
   await both(p=>p.locator('.gSalon[data-players="2"]').waitFor());
+  if(chat)return speak(a,b,both,'vvip');
   if(art)return trace(a,both,'vvip');
   await record('vvip',async()=>{
     await a.keyboard.down('KeyW');await a.waitForTimeout(980);await a.keyboard.up('KeyW');
@@ -299,12 +326,26 @@ async function floors(a,b,both){
 try{
   let a,b;
   a=await open(false,url,()=>b);
-  await a.click('#skyBar [data-sky=friends]');await a.click('#hostVisit');
+  await a.click('#skyBar [data-sky=friends]');
+  if(chat)await a.fill('#roomNick','Moon');
+  await a.click('#hostVisit');
   b=await open(true,await a.locator('#inviteLink').inputValue(),()=>a);
+  if(chat)await b.fill('#roomNick','Tea');
   await b.tap('#joinVisit');await b.locator('#inviteLink').waitFor();
+  if(chat){
+    await b.locator('#visitRoster bdi:text-is("Moon")').waitFor();
+    await a.locator('#visitRoster bdi:text-is("Tea")').waitFor();
+    await b.fill('#roomNick','小茶');await b.tap('#saveNick');
+    await a.locator('#visitRoster bdi:text-is("小茶")').waitFor();
+  }
   await b.tap('#closeFriends');await a.click('#closeFriends');
   const both=fn=>Promise.all([a,b].map(fn));
-  if(art){
+  if(chat){
+    await both(p=>p.waitForFunction(()=>document.querySelectorAll('#cast [data-friend-id]').length===2));
+    await a.waitForTimeout(900);
+    await speak(a,b,both,'salons');
+    await floors(a,b,both);
+  }else if(art){
     await both(p=>p.waitForFunction(()=>document.querySelectorAll('#cast [data-friend-id]').length===2));
     await a.waitForTimeout(800);
     await trace(b,both,'salons');

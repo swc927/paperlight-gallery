@@ -1,0 +1,68 @@
+#overlay.booth{background:radial-gradient(ellipse at 35% 45%,#834053 0%,#30162b 60%,#160f19 100%);backdrop-filter:none;overflow:auto;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.pbBox{width:min(100%,1090px);margin:auto;color:#fff2dd;--soft:#f6cb93;--border:#ffcf9266}
+.pbHeading,.pbBody,.pbPose,.pbSet,.pbGroup,.pbProgress{display:flex;align-items:center;gap:8px}
+.pbHeading{justify-content:space-between;margin-bottom:18px}
+.pbHeading h2{font-size:clamp(28px,4.6vw,46px);margin-top:3px}
+.pbHeading small{color:var(--soft)}
+.pbBody{gap:clamp(16px,3vw,44px);justify-content:center}
+.pbBox button{box-shadow:none;color:inherit;background:#250f22aa;border:1px solid var(--border);font-size:14px;min-height:44px;line-height:1.18;padding:6px 12px;white-space:normal;touch-action:manipulation}
+.pbBox button:hover{background:#743649}
+.pbBox button[aria-pressed=true]{background:#ffe7bf;color:#461932;border-color:#fff7df}
+.pbBox button:disabled,.pbSettings[inert]{opacity:.55}
+.pbStage{flex:1;min-width:0;max-width:calc((100dvh - 154px)*1.25)}
+.pbFrame{position:relative;aspect-ratio:5/4;padding:4px;border:1px solid var(--soft);background:#ffe9bd24;box-shadow:0 15px 44px #12041477;border-radius:25px;overflow:hidden}
+#overlay.booth #world{display:block;position:absolute!important;inset:4px!important;width:calc(100% - 8px)!important;height:calc(100% - 8px)!important;aspect-ratio:5/4;border-radius:20px;pointer-events:none}
+.pbFrame span:not(:empty){position:absolute;inset:auto 0 7%;margin:auto;border-radius:50%;height:60px;width:60px;display:grid;place-items:center;text-align:center;font:42px/1 Display,serif;color:#fff2ce;background:#43152ed9;border:2px solid var(--soft)}
+.pbProgress{justify-content:center;margin-top:13px}
+.pbProgress b{width:24px;height:4px;border-radius:8px;background:#ffc78144}
+.pbProgress b.taken{background:#ffd394}
+.pbControls,.pbReview{flex:0 1 324px;display:grid;text-align:center;gap:12px}
+.pbSettings{display:grid;gap:12px}
+.pbSet button,.pbGroup button{flex:1;font-size:13px;padding:5px;min-width:0}
+.pbSet button{flex-direction:column;gap:5px;border-radius:15px;padding:9px 3px}
+.pbSet button:before{content:"";width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 30% 20%,#ffebd0,#fa96b4 46%,#85284d)}
+.pbSet button:nth-child(2):before{background:linear-gradient(160deg,#051435,#3557ad 45%,#86f7ff 65%,#8533ac)}
+.pbSet button:nth-child(3):before{background:linear-gradient(120deg,#5b0420,#fa6765,#6a0616 76%)}
+.pbPose{justify-content:space-between;border-block:1px solid #ecd1b337;padding:7px 0}
+.pbPose button{font-size:24px;min-width:44px}
+.pbCaption{font:800 13px/1.2 Nunito,sans-serif;letter-spacing:.04em;color:var(--soft)}
+.pbBox .pbShoot,.pbBox .pbSave{min-height:50px;font-size:16px;background:linear-gradient(115deg,#fff2c9,#ffbf75);color:#42152a}
+.pbBox .pbShoot:hover,.pbBox .pbSave:hover{background:#fff2c9}
+.pbBox .pbSingle{background:none}
+.pbBox .pbSingle:before{content:"↓";margin-right:5px}
+.pbStrip{min-width:0;height:min(74vh,760px);height:min(74dvh,760px);width:auto;box-shadow:0 8px 40px #10081466;transform:rotate(-2deg);margin:5px}
+.pbReview h3{font-size:clamp(24px,3vw,36px);margin:0 0 14px}
+@media(max-width:760px) and (orientation:portrait){
+ .pbBox{max-width:500px}
+ .pbBody{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+ .pbStage{width:100%;margin:auto;max-width:max(200px,calc((100dvh - 425px)*1.25))}
+ .pbSettings,.pbControls{gap:9px}
+ .pbHeading{margin-bottom:12px}
+ .pbBox.pbReady .pbBody{display:flex;flex-direction:column}
+ .pbReview{width:100%;flex:auto;gap:10px}
+ .pbReview h3{font-size:23px;margin:0}
+ .pbStrip{height:min(56dvh,620px)}
+ .pbProgress{margin-top:9px}
+}
+@media(max-height:690px) and (orientation:portrait){
+ .pbSettings,.pbControls,.pbBody{gap:5px}
+ .pbSet button:before{display:none}
+ .pbPose{padding:2px 0}
+ .pbHeading{margin-bottom:5px}
+ .pbStage{max-width:max(162px,calc((100dvh - 355px)*1.25))}
+ .pbBox button{min-height:38px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .pbHeading{margin-bottom:6px}
+ .pbHeading h2{font-size:24px;margin:0}
+ .pbHeading small,.pbSet button:before{display:none}
+ .pbBody{gap:13px}
+ .pbControls,.pbSettings{gap:6px}
+ .pbControls{flex-basis:42%;max-width:320px}
+ .pbBox button{min-height:36px;font-size:12px;padding:4px}
+ .pbBox .pbExit{padding-inline:12px}
+ .pbPose{padding:2px}
+ .pbPose button{font-size:19px}
+ .pbCaption{font-size:11px}
+ .pbStage{max-width:calc((100dvh - 90px)*1.25)}
+}

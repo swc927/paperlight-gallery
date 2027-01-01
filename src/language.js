@@ -5,6 +5,19 @@ Menu|菜单|選單
 Map|地图|地圖
 Bears|选熊|選熊
 Camera|拍照
+Nickname|昵称|暱稱
+Use my bear’s name|使用小熊的名字|使用小熊的名字
+Visible to everyone in this room. Leave blank to use your bear’s name.|房间里的所有人都能看到。留空将使用小熊的名字。|房間裡的所有人都能看到。留空將使用小熊的名字。
+Save name|保存昵称|儲存暱稱
+Name updated.|昵称已更新。|暱稱已更新。
+Use up to 16 letters or numbers. Spaces, hyphens and underscores are OK.|最多 16 个字，可用中英文、数字、空格、连字符和下划线。|最多 16 個字，可用中英文、數字、空格、連字號和底線。
+Ask the host to refresh the gallery to enable nicknames.|请房主刷新画廊以启用昵称。|請房主重新整理畫廊以啟用暱稱。
+Reconnect to change your name.|请重新连接后再修改昵称。|請重新連線後再修改暱稱。
+Please wait before changing your name again.|请稍等一下再修改昵称。|請稍等一下再修改暱稱。
+Photo booth|大头贴摄影亭|大頭貼攝影亭
+Visit the booth|前往摄影亭|前往攝影亭
+Finish the game before taking photos.|请先结束游戏再拍照。|請先結束遊戲再拍照。
+Could not open the photo booth.|摄影亭暂时无法使用。|攝影亭暫時無法使用。
 Friends|好友
 Your visit|畅游画廊|暢遊畫廊
 PhantaBear / Marina Bay|PhantaBear / 滨海湾|PhantaBear / 濱海灣
