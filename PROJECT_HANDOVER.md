@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.7.0 · Shared patrols and Jay Collection
+
+Previous source `4fe80db` and public player `c9183e2`. Keep the existing 93-print collection as the fast build input. See the 2.6.0 publication procedure. The release includes six additional WebP files under `jay-exhibit/` on gh-pages. Keep that directory available through a rollback. Restore the prior index from the public commit if necessary.
+
+1. `src/shared-stage.js` advances one room simulation in bounded steps for the gallery, theatre, roof and VVIP. It also sends rooms visible through nearby arches without nested invitations. The host validates handset requests and sends a common caller and start time. Seat collisions use the Tea Room stool. If a delayed player update closes both lanes, patrols pick a reachable sidestep within 3.8 metres per second. A performance continues behind the camera's clear view of the VVIP handsets.
+2. `src/friend-link.js` sends poses less often above four guests. `src/room-tracks.js` draws between validated samples on a shared clock, using a 105 or 175 ms buffer. A delayed sample holds at its last pose. Local input stays immediate. Joining a room with an older build can miss new fields, so refresh all clients. A host change can briefly interrupt a performance.
+3. Run `npm test` and use the local fast player with PLAYER_URL. Run `node test/room-sync.mjs` alone, with `--radio`, and with `--floors`. Repeat with `--webkit`. This checks rendered paths and actions using two clients and a simulated 30 ms delay each way. Separately run the room-capacity, room-visitors, room-salon, room-swim, room-props and room-chat scripts for transport and host succession. Repeat crowd checks from 2.6.5.
+4. `src/jay-catalog.json` feeds the theatre atlas and the multilingual archive. See [sources, credits and image delivery](JAY-COLLECTION.md). Run `node test/jay.mjs` on both engines. Confirm the theatre and archive on the public domain, including photo requests from Pages. The updater copies the HTML only. No changes to the host service, payments, art, music or reporting credentials.
+
 ## 2.6.5 · Stable walking in a crowd
 
 Previous source `26a4369` and player `32d38ff`. Use the fast public build and release instructions under 2.6.0. For rollback restore the previous reviewed index in a new release commit. The gallery uses the same 93 prints, 65 external assets, packet format and server configuration.

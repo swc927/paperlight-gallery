@@ -19,12 +19,18 @@ export function entranceRadio(time,side){
   return exchange((time-cycle*16-.68)*.87,Boolean((cycle+side)%2));
 }
 
-// Scheduled calls follow room time. A tap requests a local demonstration
-// on that channel without changing the patrol path or sending chat packets.
+// A room tap names a handset. Only the host starts the exchange.
 export function guardRadios(){
   const handsets=new Map(),calls=new Map(),point=new Vector3();
-  function sample(root,channel,time,scheduled){
+  function sample(root,channel,time,scheduled,shared){
     if(!handsets.has(root))handsets.set(root,{channel,radio:root.getObjectByName('Guard radio')});
+    if(shared?.roster&&shared.radio){
+      const call=shared.radio(channel);
+      if(!call)return scheduled;
+      if(call.age<3)return exchange(call.age,(root.userData.patrol??root.userData.handset)!==call.id);
+      if(scheduled.lift&&call.age<6)return silent;
+      return scheduled;
+    }
     const call=calls.get(channel);
     if(!call)return scheduled;
     const age=time-call.start;
@@ -33,7 +39,7 @@ export function guardRadios(){
     if(!scheduled.lift)calls.delete(channel);
     return silent;
   }
-  function tap(ray,time,limit=12){
+  function tap(ray,time,limit=12,shared){
     let target=null;
     for(const [root,{radio,channel}] of handsets){
       if(!radio||!root.visible||!root.parent?.visible)continue;
@@ -44,7 +50,10 @@ export function guardRadios(){
     }
     if(!target)return false;
     const {root,channel}=target;
-    if(!root.userData.radioLift)calls.set(channel,{start:time,caller:root});
+    if(!root.userData.radioLift){
+      if(shared?.roster)shared.call(root.userData.patrol??root.userData.handset);
+      else calls.set(channel,{start:time,caller:root});
+    }
     return true;
   }
   return {sample,tap};

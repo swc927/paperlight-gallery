@@ -68,7 +68,7 @@ export function protectPlayer(html){
     // The renderer and touch controls position elements with style attributes.
     "style-src 'unsafe-inline'", "style-src-elem '"+scriptHash(styles[1])+"'",
     "font-src data:", "media-src data: blob:",
-    "img-src 'self' data: blob: https://phantabear.com https://raw2.seadn.io/ethereum/",
+    "img-src 'self' data: blob: https://swc927.github.io/paperlight-gallery/jay-exhibit/ https://phantabear.com https://raw2.seadn.io/ethereum/",
     "connect-src 'self' https://phantabear.com https://0.peerjs.com wss://0.peerjs.com wss://ethereum-rpc.publicnode.com"
   ].join('; ');
   return guarded.replace('<meta charset="utf-8">',()=>

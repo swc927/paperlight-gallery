@@ -73,7 +73,7 @@ export function poolCompany(scene,bears,studio){
   function leave(){
     seats.forEach((_,i)=>release(i));key='';ring.visible=false;
   }
-  function step(t,dt,camera,low,cast,guests,me,group,sharedTime=null,rendered=[]){
+  function step(t,dt,camera,low,cast,guests,me,group,sharedTime=null,rendered=[],shared=null){
     const reserved=guests.length?guests.map(g=>g.bear):cast;
     const next=reserved.join(',');
     if(next!==key){
@@ -82,6 +82,7 @@ export function poolCompany(scene,bears,studio){
       ids=available;key=next;
     }
     clock=sharedTime??clock+dt;
+    if(sharedTime!=null)t=sharedTime;
     const avoid=rendered.length?rendered.slice():[me];
     const eye=camera.position;
     let spawned=0;
@@ -95,13 +96,14 @@ export function poolCompany(scene,bears,studio){
       let speed=0;
       if(i<4){
         const fresh=!root.userData.swim;
-        const path=swimStep(p,i,clock,dt,avoid,fresh);
+        const track=shared?.swimmer(ids[i]);
+        const path=track||swimStep(p,i,clock,dt,avoid,fresh);
         const dx=path.x-p.x,dz=path.z-p.z;
-        speed=fresh||!dt?path.speed:Math.min(3,Math.hypot(dx,dz)/dt);
-        root.rotation.y=fresh||i===3?path.yaw:walkYaw(root.rotation.y,dx,dz,dt,root.rotation.y);
+        speed=track||fresh||!dt?path.speed:Math.min(3,Math.hypot(dx,dz)/dt);
+        root.rotation.y=track||fresh||i===3?path.yaw:walkYaw(root.rotation.y,dx,dz,dt,root.rotation.y);
         p.x=path.x;p.z=path.z;
         avoid.push(p);
-        waterActor(root,speed,t,dt,i===3);
+        waterActor(root,speed,t,dt,i===3,track?.stride);
         if(i===3){
           ring.position.set(p.x,p.y+.674,p.z);
           ring.rotation.set(-PI/2+.039*sin(t*2),.025*cos(t*2.22),.21*sin(t*.53));

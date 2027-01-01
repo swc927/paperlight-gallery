@@ -10,6 +10,14 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## Visit PhantaBear 2.7.0
+
+Reload the gallery on each device before joining a room. From **Friends**, create or join a room. Watch the same bouncer cross Sakura Court, tap a visible handset at the VVIP door, or follow a visitor's trick from different sides. The host shares the cast's paths, poses and action times. Your own movement responds immediately, so another player's steps can arrive a little later.
+
+Choose **Menu → Jay Collection → See the theatre display**. Tap a sleeve or concert photograph above the lightboxes, or browse the archive for all 16 studio albums, 16 other releases and six photographs. The illustrated sleeves are original fan art. [Sources and credits](JAY-COLLECTION.md) include links to the official releases.
+
+**好友同游** · 请大家刷新页面后再进入房间。在樱花庭院跟着保安散步，或点按贵宾厅门口的对讲机，看看两位保安怎样回应。打开「菜单 → 周杰伦典藏 → 前往剧院看展」，点按封套或演唱会照片就能查看详情。
+
 ## Visit PhantaBear 2.6.5
 
 Tap beyond two friends standing together to walk around them. If a bear is already sitting where you tapped, yours stops beside it. When an aisle is completely blocked, use the joystick or tap a new spot to continue. Watch the bouncers let visitors cross before they resume their rounds.

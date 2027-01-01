@@ -270,7 +270,8 @@ function animate({root,body,head,arms,chin,ears,paws,legs,shoes},spec,u,attire){
     step+=(half-step)*blend;pace+=(target-pace)*blend;
     const heading=root.rotation.y-lastYaw;lastYaw=root.rotation.y;
     turn+=(max(-1,min(1,Math.atan2(sin(heading),cos(heading))*8))-turn)*blend;
-    phase=(phase+min(4.1,speed)*dt*tau/(4*step))%tau;
+    const stride=root.userData.roomStride;
+    phase=stride==null?(phase+min(4.1,speed)*dt*tau/(4*step))%tau:stride*tau/.82%tau;
     interest+=(Number(!!acting.listening)-interest)*blend;
     surprise+=(Number(acting.mood==='surprise')-surprise)*blend;
     speech+=(Number(!!speaking)-speech)*blend;

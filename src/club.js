@@ -41,7 +41,7 @@ export function clubMenu(close,light,quality,online,theatre,visitors='',sky='',p
   return card(close,'Your visit',
     '<div class="clubFeature">'+tool('roof',glyph('roof')+'Infinity pool&nbsp; ↗','bayButton')+
     tool('lift','Glass lift')+'</div>'+
-    row(['passport','Passport · '+progress('room')+'/'+salons.length],['play','Play together'],['walk','Curator tour'],['treasure','Golden bears · '+progress('gold')+'/9'],['favs','Favourites'],['new','New arrivals'],['theatre','Theatre'],['balcony','Box seats'],['vvip','VVIP salon'],['catalogue','All prints'],['runway','Fashion runway'],['action','Bear actions'])+
+    row(['jay','Jay Collection'],['passport','Passport · '+progress('room')+'/'+salons.length],['play','Play together'],['walk','Curator tour'],['treasure','Golden bears · '+progress('gold')+'/9'],['favs','Favourites'],['new','New arrivals'],['theatre','Theatre'],['balcony','Box seats'],['vvip','VVIP salon'],['catalogue','All prints'],['runway','Fashion runway'],['action','Bear actions'])+
     sky+'<h3>Salon light</h3><div class="skyOptions">'+phases.map((x,i)=>tool('light'+i,x,light===i?'lit':'')).join('')+'</div>'+
     '<h3>Graphics</h3><div class="skyOptions">'+effects.map((x,i)=>tool('quality'+i,x,quality===i?'lit':'')).join('')+'</div>'+
     visitors+'<h3>More controls</h3>'+row(['music','Music'],['show','Light show'],['concert',theatre?'Curtain call':'Concert mode'],['shine','Glass finish'],['fit','Fit view'],['extras','Full controls'],['portrait','Portrait studio'],['help','How to play'])+

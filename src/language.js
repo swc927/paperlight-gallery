@@ -27,6 +27,7 @@ Golden bears|金熊寻宝|金熊尋寶
 Favourites|我的收藏
 New arrivals|新到作品
 Theatre|剧院|劇院
+Jay Collection|周杰伦典藏|周杰倫典藏
 Box seats|包厢|包廂
 VVIP salon|VVIP 会所|VVIP 會所
 All prints|全部作品

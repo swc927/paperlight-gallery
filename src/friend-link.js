@@ -64,7 +64,7 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
     for(const [id,g] of guests)if(g.ready)send(g.conn,{type:'state',id,list,chat:true});
     dirty=false;lastSend=Date.now();
   }
-  let leader,lastStage=0;
+  let leader,lastStage=0,echo=0,latency=0;
   function signal(data){
     if(!connected||closed||!stage)return false;
     if(!hosting)return send(upstream,{type:'request',data});
@@ -74,13 +74,17 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
   function sendStage(now){
     // Only send the occupied salon, even when the gallery grows. The
     // ordinary state heartbeat is independent of this disposable stream.
-    if(!stage||now-lastStage<145)return;
+    const crowded=guests.size>4;
+    if(!stage||now-lastStage<(crowded?115:45))return;
     const rows=room.list().filter(r=>!reserved.has(r.id));
     leader??=stage.create();
-    leader.advance(rows,lastStage?Math.min(.33,(now-lastStage)/1000):.16);
+    const span=lastStage?Math.min(.33,(now-lastStage)/1000):.067;
+    const steps=Math.ceil(span/.035);
+    for(let i=0;i<steps;i++)leader.advance(rows,span/steps);
     lastStage=now;
     for(const row of rows){
       const data=leader.packet(row);
+      data.buffer=crowded?175:105;
       if(row.id==='host')stage.receive(data,row);
       else send(guests.get(row.id)?.conn,{type:'stage',data});
     }
@@ -98,6 +102,9 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
       sendStage(now);
     }else{
       if(now-lastHeard>15000)return recover();
+      if(stage&&now-echo>3500){
+        echo=now;send(upstream,{type:'ping',stamp:echo});
+      }
       if(poseNow&&(dirty||now-lastSend>delay)&&send(upstream,{type:'move',pose:poseNow})){
         dirty=false;lastSend=now;
       }
@@ -181,6 +188,9 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
           if(!room.add(id,msg.bear,{...host,...landing,privateSalon:false,salon:null,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
         }
         pending.delete(g);guests.set(id,g);g.ready=true;g.last=now;publish();return;
+      }
+      if(msg.type==='ping'&&Number.isSafeInteger(msg.stamp)&&now-(g.echo||0)>1000){
+        g.echo=now;send(conn,{type:'pong',stamp:msg.stamp});return;
       }
       if(msg.type==='request'){
         // Show-offs have a per-bear cooldown. Answers require a matching
@@ -287,8 +297,13 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
         if(payload)receive?.({sender:msg.sender,bear:msg.bear,...payload});
         return;
       }
+      if(msg.type==='pong'&&msg.stamp===echo&&connected){
+        const rtt=Date.now()-echo;
+        if(rtt>0&&rtt<600)latency=latency ? .8*latency+.2*rtt/2000 : rtt/2000;
+        return;
+      }
       if(msg.type==='stage'&&connected&&stage){
-        stage.receive(msg.data,roster.find(r=>r.id===self));return;
+        stage.receive(msg.data,roster.find(r=>r.id===self),latency);return;
       }
       if(msg.type!=='state')return;
       chatEnabled=msg.chat===true;

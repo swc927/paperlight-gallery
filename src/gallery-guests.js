@@ -109,12 +109,13 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
     const g=guests[i],fresh=!g.rig?.root.visible,a=g.rig??=spawn(roster[i]);
     // nearGuide positions its presenter after step. During the point keep
     // that transform for the arm solver instead of targeting from the route.
-    const pointing=!fresh&&g.pointTime!=null&&time-g.pointTime<1.92;
+    const pointing=g.stride==null&&!fresh&&g.pointTime!=null&&time-g.pointTime<1.92;
     a.root.visible=a.shadow.visible=true;
     if(!pointing){
       a.root.position.copy(g.seated?seat:g.root.position);
       a.root.rotation.y=g.seated?Math.PI:g.root.rotation.y;
     }
+    a.root.userData.roomStride=g.stride;
     a.root.userData.pose=g.seated?'sitCoffee':g.encounter?.pose||'';
     if(!g.seated&&!g.encounter&&large&&visitor&&i%3===1){
       const here=a.root.position,dx=visitor.x-here.x,dz=visitor.z-here.z;
@@ -148,7 +149,8 @@ export function galleryGuests(scene,studio,bears,shadow,size,audience,large){
       const dx=camera.x-p.x,dz=camera.z-p.z,d2=dx*dx+dz*dz;
       const far=large&&d2>27*27;
       const home=!large||!far&&here===bayFor(p);
-      if(!show||far||d2<.79*.79||(!g.encounter&&(obscuresPlayer(p,camera,focus)||obscuresEntrance(p,camera,door)))||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
+      // A nearby trick keeps running, but cannot cover the entrance handsets.
+      if(!show||g.offstage||far||d2<.79*.79||obscuresEntrance(p,camera,door)||(!g.encounter&&obscuresPlayer(p,camera,focus))||playing&&!g.encounter&&d2<2.85**2||(!home&&!arcadeSight(camera,p))){
         if(g.rig){
           g.rig.root.visible=g.rig.shadow.visible=false;
           if(far&&(!low||releases++<2))release(g);

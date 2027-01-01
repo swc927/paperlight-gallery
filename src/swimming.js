@@ -23,7 +23,7 @@ export function poolTarget(p,out){
 
 // All peers derive the water level from the same bounded XZ samples.
 // Neither elevation nor splash strength comes from the network.
-export function waterActor(root,speed,t,dt,floating=false){
+export function waterActor(root,speed,t,dt,floating=false,phase){
   const d=root.userData,p=root.position,depth=waterDepth(p);
   if(!depth){
     if(d.swim){p.y=0;d.swim=null;d.swimming=false}
@@ -32,7 +32,7 @@ export function waterActor(root,speed,t,dt,floating=false){
   const s=d.swim??={phase:(Number(d.bearNumber)||0)%17,pace:0,depth:0,impact:0};
   const rate=Math.min(1,Math.max(0,speed)/1.54);
   s.pace+=(rate-s.pace)*(1-Math.exp(-8*dt));
-  s.phase+=dt*(2.36+3.35*s.pace+.55*Math.max(0,speed-1.54));
+  s.phase=phase??s.phase+dt*(2.36+3.35*s.pace+.55*Math.max(0,speed-1.54));
   s.impact=+(depth>=.47&&s.depth<.47&&speed>.22);
   if(s.splash){
     s.splash=false;s.impact=1;s.splashTime=t;

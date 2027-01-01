@@ -1,0 +1,59 @@
+#overlay.jay{background:#100d17ad;backdrop-filter:blur(9px);padding:clamp(8px,2vw,26px)}
+#jayArchive{color:#ffeedb;position:relative;width:min(1080px,100%);height:min(920px,100%);border-radius:20px;overflow:hidden;background:#21171d;border:1px solid #bc915f90;box-shadow:0 30px 120px #0d0514aa;--pad:clamp(16px,3vw,42px)}
+#jayArchive .x{z-index:4;background:#17101ad9;border:1px solid #fff2de6b;color:#fff6e2}
+#jayArchive a{color:#f4c98e;text-decoration:underline;text-underline-offset:3px}
+#jayArchive :where(button:not(.x)){cursor:pointer;color:inherit;font:inherit;text-align:left;border:0;background:none;box-shadow:none;padding:0;border-radius:0}
+#jayArchive :focus-visible{outline:2px solid #ffd89d;outline-offset:2px}
+#jayScroll{height:100%;overflow:auto;scrollbar-width:thin;scrollbar-color:#886752 #1a121b;overscroll-behavior:contain;touch-action:pan-y}
+.jayHero{position:relative;height:clamp(192px,25vw,308px);isolation:isolate;overflow:hidden;background:radial-gradient(circle at 86% 65%,#2b3b69,#1c131b 65%)}
+.jayHero>img{position:absolute;z-index:-2;width:72%;right:0;top:0;height:100%;object-fit:cover;object-position:50% 32%}
+.jayHero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(92deg,#160f17 28%,#23101ccb 38%,transparent 68%),linear-gradient(transparent 62%,#110d16ba)}
+.jayHero>div{padding:var(--pad);position:absolute;bottom:4%;left:0}
+.jayHero h2,.jayLabel h2{font:400 clamp(38px,6vw,80px)/1.08 Display,Georgia,serif;letter-spacing:-.035em;margin:.23em 0;color:#fff1db;text-shadow:0 3px 18px #16121a80}
+.jayHero small,.jayLabel small,.jayHero b,.jayLabel b{font:800 clamp(10px,1.15vw,14px)/1.4 Nunito,sans-serif;letter-spacing:.16em;color:#f3c78c}
+#jayArchive .jayHero button{position:absolute;bottom:10px;right:20px;font-size:11px;color:#efe2da}
+#jayScroll .jayTabs{display:flex;gap:clamp(14px,3.4vw,44px);padding:0 var(--pad);background:#24191fff;border-bottom:1px solid #fcdda532;position:sticky;top:0;z-index:2}
+#jayArchive .jayTabs button{min-height:56px;font-weight:800;color:#cbbcb4;border-bottom:3px solid transparent;white-space:nowrap}
+#jayArchive .jayTabs button[aria-pressed=true]{border-color:#f5bd79;color:#ffe4b7}
+.jayGrid,.jayPhotos,.jayExtras{display:grid;gap:clamp(16px,2.6vw,32px);padding:var(--pad);grid-template-columns:repeat(4,minmax(0,1fr))}
+.jayGrid button{display:grid;align-content:start;gap:10px}
+.jayGrid canvas,.jayArt canvas{width:100%;height:auto;display:block;box-shadow:0 6px 16px #06010961;outline:1px solid #fcdbb34f}
+.jayGrid button:hover canvas,.jayPhotos button:hover img{outline:2px solid #ffd49c;outline-offset:3px}
+.jayGrid time,.jayExtras time{color:#e8ae71;font-variant-numeric:tabular-nums;margin-right:10px}
+.jayGrid span{font-size:clamp(12px,1.35vw,16px);line-height:1.25}
+.jayPhotos{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jayPhotos figure{margin:0}
+.jayPhotos button{display:block;width:100%}
+.jayPhotos img{width:100%;aspect-ratio:4/5;height:auto;object-fit:cover;display:block}
+.jayPhotos figcaption,.jayCredit,#jayScroll footer{color:#d6c4bc;font-size:13px;line-height:1.65}
+.jayCredit{overflow-wrap:anywhere}
+#jayScroll footer{text-align:center;padding:16px var(--pad) 24px;border-top:1px solid #fcdda532}
+.jayExtras{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jayExtras h3{margin:0 0 8px;font:400 26px Display,serif}
+#jayArchive .jayExtras a{display:flex;align-items:center;border-bottom:1px solid #fcdda52b;gap:10px;min-height:60px;text-decoration:none}
+.jayExtras span{flex:1;color:#ffeedb}.jayExtras small{display:block;color:#baa7a4}
+#jayDetail{background:radial-gradient(ellipse at 10% 40%,#653542,transparent 80%);min-height:100%;padding:var(--pad)}
+#jayArchive [data-jback]{min-height:40px;color:#f7d7ac}
+.jaySpread{display:grid;grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:var(--pad);align-items:center;padding:var(--pad) 0}
+.jayArt img{width:100%;height:auto;max-height:68dvh;object-fit:contain;display:block}
+.jayLabel h2{font-size:clamp(29px,4.8vw,60px);overflow-wrap:anywhere}
+.jayLabel p{margin:10px 0;font-size:18px}
+.jayArrows{display:flex;gap:12px;margin-top:20px}
+#jayArchive .jayArrows button{border-radius:100%;border:1px solid #edc29b91;width:46px;height:46px;font-size:24px;text-align:center}
+#jayArchive .jayArrows button:hover{background:#a06448}
+@media(max-width:700px){
+ .jayGrid,.jayPhotos{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}
+ .jayGrid time{display:block}
+ .jayExtras,.jaySpread{grid-template-columns:minmax(0,1fr)}
+ .jayHero>img{width:100%;object-position:70% 32%}
+ .jayHero:after{background:linear-gradient(90deg,#160f17a8,transparent 80%),linear-gradient(transparent 16%,#18111be8)}
+ .jayHero h2{font-size:clamp(29px,8.6vw,43px)}
+ .jayHero>div{bottom:12%}
+ #jayArchive .jayHero button{font-size:9px;bottom:6px}
+ #jayArchive .jayTabs button{font-size:clamp(11px,3.2vw,14px);min-height:46px}
+ #jayScroll .jayTabs{gap:3vw;padding:0 12px}
+ .jayArt canvas,.jayArt img{width:min(100%,45dvh);margin:auto;max-height:50dvh}
+ .jayPhotos figcaption,.jayCredit,#jayScroll footer{font-size:11px}
+ .jaySpread{gap:22px}
+}
+#jayArchive .jayHall{color:#ffe7b9;border:1px solid #f4c98e75;border-radius:26px;padding:12px 22px;margin:0 0 12px;font-size:15px}

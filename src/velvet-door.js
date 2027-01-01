@@ -122,7 +122,7 @@ export function velvetDoor(scene,radios){
     block(light,s*1.91,2.885,.385,.112,.694,.105);
     for(const y of [2.514,3.25])block(gold,s*1.91,y,.385,.158,.125,.16,PI/4);
     const guard=makeDoorman(s);
-    guard.root.position.set(s*post,0,depth);guard.root.rotation.y=-s*.145;root.add(guard.root);guards.push(guard);
+    guard.root.position.set(s*post,0,depth);guard.root.rotation.y=-s*.145;root.add(guard.root);guard.root.userData.handset=-1-guards.length;guards.push(guard);
   }
   for(const y of [3.58,3.688,4.756])block(gold,0,y,.272,4.74,.061,.214);
   for(let i=-9;i<=9;i++){
@@ -136,15 +136,21 @@ export function velvetDoor(scene,radios){
   }
   const smooth=T.MathUtils.smoothstep,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let open=0;
-  return {step(time,dt,camera,player,clock=time){
+  return {step(time,dt,camera,player,clock=time,shared){
     root.visible=Math.hypot(camera.x-threshold.x,camera.z)<25;
     if(!root.visible)return;
-    const target=1-smooth(Math.hypot(player.x-threshold.x,player.z),1.76,4.25);
+    let distance=Math.hypot(player.x-threshold.x,player.z);
+    if(shared?.roster){
+      distance=Infinity;
+      for(const r of shared.roster)if(r.wing===7&&!r.privateSalon&&!(r.y>1.5))
+        distance=Math.min(distance,Math.hypot(r.x-threshold.x,r.z));
+    }
+    const target=1-smooth(distance,1.76,4.25);
     open=reduced?target:T.MathUtils.damp(open,target,6,dt);
     for(let i=0;i<2;i++){
       leaves[i].position.x=sides[i]*(.708+open*.92);
-      const radio=radios.sample(guards[i].root,'entrance',time,entranceRadio(clock,i));
-      guards[i].step(time,open,null,radio);
+      const radio=radios.sample(guards[i].root,'entrance',time,entranceRadio(clock,i),shared);
+      guards[i].step(clock,open,null,radio);
     }
   }};
 }

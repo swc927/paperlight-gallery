@@ -49,6 +49,8 @@ import {glassFinish} from './print-glass.js';
 import {galleryMusic} from './gallery-music.js';
 import {printVoice} from './print-voice.js';
 import {openShow} from './show-controls.js';
+import {jayBalcony} from './jay-balcony.js';
+import {jayArchive} from './jay-archive.js';
 import {makeSalon} from './salon.js';
 import {furnishSalons} from './arcade-lounge.js';
 import {isSeated,freeSeat,furnitureHit} from './lounge-life.js';
@@ -388,9 +390,10 @@ function visitUpdate({first:arrived,switched,me}){
 function arrivalSpot(row,rows,seat=rows.length-1){
   // Try both sides of the host and avoid piling up at doors or paintings.
   const others=rows.filter(g=>g.wing===row.wing&&!g.privateSalon&&(row.wing!==ARCADE||(g.y>1.5)===upper));
+  if(visit?.active&&!upper&&wing===row.wing)others.push(...shared.obstacles(row,areaNow(),6));
   const p=new V();
   let best=-1;
-  const spots=[[-1.4,-.45],[1.4,-.45],[0,-1.7],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[-1.3,1.4],[1.3,1.4],
+  const spots=[[-1.4,-.45],[-1.3,1.4],[1.4,-.45],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[0,-1.7],[1.3,1.4],
     [-2.88,.76],[2.88,.76],[0,3.18],[-2.6,-2.94],[2.6,-2.94],[-3,-1.1],[3,-1.1]];
 
   for(let k=0;k<spots.length;k++){
@@ -426,7 +429,9 @@ async function meetFriend(id,arrival=false){
   if(wing===ARCADE){upper=row.y>3;actors[player].root.position.y=upper?3.3:0}
   const actor=actors[player],p=actor.root.position;
   const slot=arrival?Math.max(0,visit.rows.findIndex(r=>r.id===visit.mine().id)-1):0;
-  p.copy(arrivalSpot(row,visit.others(),slot));
+  const mine=visit.mine();
+  if(arrival&&mine.wing===row.wing)p.set(mine.x,mine.y||0,mine.z);
+  else p.copy(arrivalSpot(row,visit.others(),slot));
   actor.root.rotation.y=Math.atan2(row.x-p.x,row.z-p.z);
   actor.speed=0;studyView=null;autowalk=null;first=false;
   // Frame the pair from an open side. Keep the camera steady when a friend
@@ -464,7 +469,7 @@ function soloAgain(){
   pauseVisitors();
   propSwitch=false;props?.clear();
   shared?.reset();
-  for(const g of patrons?.guests??[])if(g.encounter?.shared)delete g.encounter;
+  for(const g of patrons?.guests??[]){g.offstage=false;g.stride=null;if(g.encounter?.shared)delete g.encounter}
   deckCrowd?.dispose();deckCrowd=null;
   remote.clear();meetView=null;games.end();
   if(pose?.preview)previewStatus();
@@ -509,6 +514,8 @@ function atEntrance(){
   exit();
   const distance=clamp(3.5/camera.aspect,6.72,7.36);
   standAt(threshold.x,-distance,pi,-Math.atan(.98/distance));
+  const pos=actors[player].root.position;
+  if(visit?.active)yaw=pi+Math.atan2(threshold.x-pos.x,-pos.z);
   updateBay();flash=.15;
 }
 // Entering the salon is always free. Only the separate exhibit form
@@ -617,12 +624,26 @@ function standAt(x,z,heading,tilt,eyes=true){
   const root=actors[player].root;
   drift.set(0,0,0);
   root.position.set(x,0,z);constrain(root.position);root.rotation.y=heading+pi;
+  if(visit?.active&&[SALON,ROOF,ARCADE].includes(wing)){
+    const me=visit.mine(),slot=Math.max(0,visit.rows.indexOf(me));
+    const peers=visit.others().filter(p=>p.wing===wing&&!p.privateSalon&&!(p.y>1.5));
+    // Reserve different landing positions even during simultaneous map jumps.
+    if(slot){
+      const lateral=[0,-1,1,-2,2][slot%5];
+      root.position.x+=1.43*lateral;
+      root.position.z+=(z>3?-1:1)*1.43*Math.floor(slot/5);
+    }
+    clearSpace(root.position,peers,1.22,groundLimit);
+  }
   meetView=null;yaw=heading;pitch=tilt;first=eyes;range=targetDistance=3.75;updateView();
   autowalk=null;keys.clear();stick.set(0,0);nearest=null;
   studyView=null;$('interact').hidden=true;
 }
 function recitalSpot(view){
-  if(view==='wall'){
+  if(view==='records'){
+    standAt(1.05,3.6,pi/2-.08,-.35);
+    studyView='records';
+  }else if(view==='wall'){
     const fov=clamp(58+Math.max(0,1.45-camera.aspect)*18,54,79);
     const distance=clamp(6.2/(camera.aspect*Math.tan(fov*pi/360)),8.6,17.58);
     standAt(0,9.78-distance,pi,-Math.atan(1.91/distance));
@@ -651,8 +672,8 @@ async function buildArcade(){
   treasures=miniTreasures(hall);
   arcade={scene:hall,room:{...space,radios,seats:lounge.seats,service:lounge.service,frames:pictures.frames,step(time,dt){
     const focus=actors[player].root.position;
-    door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time);
-    if(patrols&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
+    door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time,shared);
+    if(patrols&&(!visit?.active||shared.controls(bayFor(focus)))&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
       patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView(),visit?.active?remote.ground:[]);
     }else patrols?.hide();
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
@@ -688,6 +709,7 @@ async function enterSalon(view='entry'){
     if(!salon){
       const hall=new T.Scene(),space=makeSalon(hall);
       await fillSalon(hall,space);
+      if(__PAGES__)space.records=jayBalcony(hall);
       salon={scene:hall,room:space};
     }
     exit();moveTo(salon,SALON);recitalSpot(view==='show'?'entry':view);schedule(true);flash=.28;
@@ -741,7 +763,7 @@ function salonMap(){
   const newWorks=ids.length?`<button class="seeArrival" data-cmd="collect-${printCount}">View ${start?'arrivals':'new arrivals'} · #${ids[0]}${ids.length>1?' + '+(ids.length-1):''}</button>`:'';
   openPanel('salonMap','<section class="panel roomPlan">'+closeButton+
     '<div class="caps">'+hangingCount+' lightboxes · '+bays+' rooms</div><h2>Choose a salon</h2>'+
-    '<div class="skyLinks">'+tool('roof','Infinity pool')+tool('lift','Glass lift')+tool('theatre','Theatre')+'</div>'+volumes+newWorks+entrance+'<div class="salonGrid">'+tiles+'</div></section>');
+    '<div class="skyLinks">'+tool('roof','Infinity pool')+tool('lift','Glass lift')+tool('theatre','Theatre')+tool('jay','Jay Collection')+'</div>'+volumes+newWorks+entrance+'<div class="salonGrid">'+tiles+'</div></section>');
 }
 function trip(cmd){
   if(mode||emerge)return;
@@ -1204,6 +1226,7 @@ function movePlayer(dt) {
     // the other player's position.
     const peers=visit.others().filter(g=>!g.privateSalon&&g.wing===wing&&
       (wing!==ARCADE||(g.y>1.5)===upper)&&Math.abs(g.x-p.x)<3&&Math.abs(g.z-p.z)<3);
+    if(!upper)peers.push(...shared.obstacles(p,areaNow()));
     if(peers.length)traffic=traffic?peers.concat(traffic):peers;
   }
   if(autowalk){
@@ -1276,9 +1299,9 @@ function stepFriends(dt) {
   }
   if(inTribute()){
     const key=areaNow(),controlled=visit?.active&&shared.controls(key);
-    if(controlled&&key===-1)return;
+    if(controlled)return;
     const nearby=visit?.active?visit.others().filter(g=>g.wing===wing&&!g.privateSalon&&g.y<1.5):[];
-    return visitors.step(dt,galleryCast(),gallerySeat(),nearby,controlled?key:-1);
+    return visitors.step(dt,galleryCast(),gallerySeat(),nearby,-1);
   }
   social+=dt;
   if(social>=36){round++;schedule()}
@@ -1417,6 +1440,7 @@ function look(dt=0){
       constrain(camera.position,.1);
       if(wing===ARCADE&&companionFrame>.01)clearGuards(camera.position,.62);
     }
+    if(studyView==='records')camera.position.y=4.14;
     if(studyView==='wall')camera.position.y=2.61;
     if(studyView==='side')camera.position.y=1.5;
     if(studyView==='piano')camera.position.y=2.35;
@@ -1523,7 +1547,7 @@ function pick(x,y,hover=false){
   }
   if(!hover&&shared&&bearMode&&inTribute()&&!games.state(visit)){
     const hit=pickShowOff(ray,scene,actors[player].root,22);
-    if(__PAGES__&&wing===ARCADE&&!upper&&!hunting&&room.radios.tap(ray.ray,elapsed,Math.min(12,hit?.distance??Infinity))){
+    if(__PAGES__&&wing===ARCADE&&!upper&&!hunting&&room.radios.tap(ray.ray,elapsed,Math.min(12,hit?.distance??Infinity),shared)){
       notify(words('“Radio check.”  ·  “Loud and clear.”','“信号测试。”  ·  “收到，声音清晰。”','「訊號測試。」  ·  「收到，聲音清晰。」'));
       return true;
     }
@@ -1558,6 +1582,11 @@ function pick(x,y,hover=false){
     return true;
   }
   if(wing===SALON){
+    const record=room.records?.(ray);
+    if(record){
+      if(!hover)jayArchive({openPanel,closeButton,overlay},record.tab,record.index);
+      return true;
+    }
     const rear=ray.intersectObject(room.wall,false)[0];
     if(rear){
       if(!hover)inspect(Math.floor(rear.faceIndex/2),true);
@@ -1790,12 +1819,12 @@ async function enterRoof(){
           deckCrowd??=galleryGuests(scene,studio,bears,actors[player].shadow,3,
             ()=>deckPlayers(bears.length,visit.rows),false);
           deckCrowd.reserve(members,visit.rows);
-          shared.animate(deckCrowd.guests,dt,-2,remote.ground,groundLimit);
-          deckCrowd.step(t,true,!pose&&!walkShow&&
+          shared.animate(deckCrowd.guests,dt,-2);
+          deckCrowd.step(shared.time??t,true,!pose&&!walkShow&&
             deckCrowd.guests[0].root.position.z>2.9,camera.position,low);
         }
         swimClub.step(t,dt,camera,low,members,online?visit.rows:[],actors[player].root.position,
-          !!(studioSession?.group&&!online)||!!walkShow||!!pose,online?shared.time:null,online?remote.ground:[]);
+          !!(studioSession?.group&&!online)||!!walkShow||!!pose,online?shared.time:null,online?remote.ground:[],online?shared:null);
         deck.step(t,dt,camera,low);
       }};
     exit();
@@ -2017,6 +2046,8 @@ async function command(cmd,button){
   if(cmd==='descend')return upright('stairs',false);
   if(cmd==='pond')return upright('lift',false);
   if(cmd==='library')return enterArcade(3);
+  if(cmd==='jayHall')return enterSalon('records');
+  if(cmd==='jay')return jayArchive({openPanel,closeButton,overlay});
   if(cmd==='theatre')return enterSalon();
   if(cmd==='vvip')return enterGuest();
   if(cmd==='catalogue')return openCollection();
@@ -2109,6 +2140,11 @@ function nearGuide(){
   if(!curator)return;
   const f=room.frames[salons[guide].first],p2=curator.rig.root.position;
   const moving=!!autowalk;
+  if(visit?.active){
+    // A tour is a camera choice. Do not drag a shared visitor to this camera.
+    if(!moving)yaw=Math.atan2(f.normal.x,f.normal.z);
+    return;
+  }
   if(moving){
     const view=autowalk.clone().sub(p);yaw=turn(yaw,Math.atan2(-view.x,-view.z),.05);
     p2.copy(p).addScaledVector(view.normalize(),1.76);constrain(p2);
@@ -2260,6 +2296,7 @@ function tick(stamp){
   if(lastTime&&fullHouse&&!mode&&!document.hidden)budget(stamp-lastTime);
   const dt=lastTime?Math.min((stamp-lastTime)/1000,.075):0;
   lastTime=stamp;
+  if(visit?.active)shared.frame();
   if(guestSalon){
     guestSalon.step(stamp/1000,dt);
     if(visit?.active)visit.move(walkState());
@@ -2267,7 +2304,7 @@ function tick(stamp){
   }
   // The drawing has its own clock. Keep the defocused WebGL view still
   // behind the paper and release the GPU while the visitor studies a step.
-  const desk=['art','zoom','printView','printZoom','catalogue','bears','salonMap','club'].includes(mode);
+  const desk=['jay','art','zoom','printView','printZoom','catalogue','bears','salonMap','club'].includes(mode);
   if(desk&&still&&flash===0){
     if(visit?.active){clubTick(0);visit.move(walkState())}
     requestAnimationFrame(tick);return
@@ -2292,11 +2329,11 @@ function tick(stamp){
   if(!pose)look(dt);
   if(visit?.active){
     syncWalk(dt);
-    if(patrons&&!mode&&!emerge)shared.animate(patrons.guests,dt,areaNow(),remote.ground,groundLimit);
+    if(patrons&&!emerge)shared.animate(patrons.guests,dt,areaNow());
   }
   const playerFocus=__PAGES__&&wing===ARCADE&&!upper&&!mode&&actors[player].root.visible&&
     !document.body.classList.contains('classic')&&(sharedSeat()?.eye||actors[player].root.position);
-  patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView());
+  patrons?.step(visit?.active?shared.time??elapsed:elapsed,!mode,(!visit?.active||shared.controls(areaNow()))&&showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView());
   if(!mode&&wing===ARCADE&&guide>=0)nearGuide();
   chatBubbles();proximity();
   const seated=studyView?.relax&&mode!=='photo'&&sharedSeat(),rig=actors[player].root;
@@ -2394,7 +2431,7 @@ async function init(){
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
-    visit=makeVisit({openPanel,exit,notify,bears,stage:{arrival:arrivalSpot,admits:i=>!!wealthTrait(bears[i]),create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>{if(guestSalon)exit();inspect(i,true,false)},canOpen:()=>!emerge&&!guestSalon?.busy,face:id=>album.take(id),current:walkState,
+    visit=makeVisit({openPanel,exit,notify,bears,stage:{arrival:arrivalSpot,admits:i=>!!wealthTrait(bears[i]),create:()=>shared.create(),receive:(data,me,delay)=>shared.receive(data,me,delay)},print:currentPrint,viewPrint:i=>{if(guestSalon)exit();inspect(i,true,false)},canOpen:()=>!emerge&&!guestSalon?.busy,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){

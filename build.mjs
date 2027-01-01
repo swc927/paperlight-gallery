@@ -1,7 +1,7 @@
 import {readFileSync as read, writeFileSync as write, mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {collectorInput,packPrints} from './collector-input.mjs';
-import {build} from 'esbuild';
+import {build,transform} from 'esbuild';
 import {localSoundtrack} from './local-soundtrack.mjs';
 import {expected,pagesCollection,pagesTemplate,protectPlayer} from './pages-edition.mjs';
 const text = path=>read(path,'utf8');
@@ -17,9 +17,11 @@ const fonts=['@fontsource-variable/nunito','@fontsource/dm-serif-display'];
 const licenses = ['three',...fonts,...(pages?['@noble/hashes']:[])].map(p=>p+'\n'+text('node_modules/'+p+'/LICENSE')).join('\n');
 const result=await build({entryPoints:[pages?'src/public-entry.js':'src/main.js'],bundle:true,
   define:{__PAGES__:String(pages),__PRINT_REVISION__:JSON.stringify(expected.slice(0,16))},minify:true,write:false,format:'iife',target:'es2021',loader:{'.webp':'dataurl'}});
-const css=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/booking.css')+'\n'+text('src/salon-party.css')+'\n'+text('src/boot.css'):'')+'\n'+text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css'):''))
+const stylesheet=(text('src/style.css')+'\n'+text('src/drawing.css')+'\n'+text('src/salon.css')+'\n'+text('src/bears.css')+(pages?'\n'+text('src/friends.css')+'\n'+text('src/friend-actors.css')+'\n'+text('src/guest.css')+'\n'+text('src/booking.css')+'\n'+text('src/salon-party.css')+'\n'+text('src/boot.css'):'')+'\n'+text('src/mobile.css')+(pages?'\n'+text('src/club.css')+'\n'+text('src/social.css')+'\n'+text('src/language.css')+'\n'+text('src/visitor-invites.css')+'\n'+text('src/jay.css'):''))
 .replace('NUNITO',url('node_modules/'+fonts[0]+'/files/nunito-latin-wght-normal.woff2','font/woff2'))
 .replace('DMFONT',url('node_modules/'+fonts[1]+'/files/dm-serif-display-latin-400-normal.woff2','font/woff2'));
+// Keep the fallback link in the early part of the mobile download.
+const css=fast?(await transform(stylesheet,{loader:'css',minify:true,target:['safari14','chrome91']})).code:stylesheet;
 // Only the reviewed, regenerable public media belongs here. The print manifest
 // remains embedded, with its exact fingerprint, for the server and collection sync.
 const media=new Map();
@@ -52,6 +54,11 @@ if(pages){
   if(fast){
     mkdirSync('dist/pages/gallery-media',{recursive:true});
     for(const [name,bytes] of media)write('dist/pages/'+name,bytes);
+  }
+  mkdirSync('dist/pages/jay-exhibit',{recursive:true});
+  for(const photo of JSON.parse(text('src/jay-catalog.json')).photos){
+    if(!/^stage-[1-6]\.webp$/.test(photo.file))throw Error('Invalid concert photograph');
+    write('dist/pages/jay-exhibit/'+photo.file,read('art/jay/'+photo.file));
   }
   write('dist/pages/.nojekyll','');
   write('dist/pages/index.html',doc);

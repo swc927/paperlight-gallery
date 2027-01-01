@@ -1,6 +1,7 @@
 // The VVIP salon uses an independent renderer. Its only external resources
 // are confirmed exhibition images. House portraits use the local collection.
 import {clearSpace} from './crowd.js';
+import {salonFurniture,salonConstrain as collide,salonRadius as R} from './salon-tracks.js';
 import {playerStep} from './walk-traffic.js';
 import {salonParty} from './salon-party.js';
 import {pickShowOff} from './show-off.js';
@@ -12,7 +13,7 @@ import {glassFinish,glazingFrag} from './print-glass.js';
 import {salonFrames} from './salon-frames.js';
 import {moonStudy,nameplate,lettering,panel,glow,marble,windowView,backlight} from './guest-room-art.js';
 
-const R=6.4, HEIGHT=6.3, STEP=Math.PI/4, WIDTH=2*R*Math.tan(STEP/2);
+const HEIGHT=6.3, STEP=Math.PI/4, WIDTH=2*R*Math.tan(STEP/2);
 const walls=[0,1,2,4,6,7],gold=0xfac678,bronze=0x945632,ivory=0xfff2cb,onyx=0x271c2a;
 const basis=a=>new T.Matrix4().makeRotationY(a).setPosition(-R*Math.sin(a),0,-R*Math.cos(a));
 
@@ -127,7 +128,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
   const lamp=new T.PointLight(0xffd29c,39,10,1.75);lamp.position.set(0,4.8,-1.3);scene.add(lamp);
   const key=new T.DirectionalLight(0xffffed,1.4);key.position.set(2,4,3);scene.add(key);
 
-  const slots=[],hits=[],obstacles=[],spark=[],frames=salonFrames();
+  const slots=[],hits=[],spark=[],frames=salonFrames();
   const aura=basic(backlight(),true);aura.blending=T.AdditiveBlending;aura.opacity=.62;
   const rope=new T.TubeGeometry(new T.CatmullRomCurve3([
     new T.Vector3(-1.6,.65,.93),new T.Vector3(0,.29,.93),new T.Vector3(1.6,.65,.93)
@@ -281,10 +282,8 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
     .map(([r,y])=>new T.Vector2(r,y)),14);
   const glass=new T.MeshPhongMaterial({shininess:80,specular:0xfffcf2,transparent:true,opacity:.44,depthWrite:false});
   const bead=new T.TorusGeometry(1,.082,5,18);
-  function servingCart(side){
+  function servingCart(side,{x,z}){
     // Keep the central aisle clear and stay outside the visitors' walk.
-    const x=2.18*side,z=1.67;
-    obstacles.push({x,z,w:.49,d:.78});
     shadow(x,z,1.47,2.22);
     const stand=(c,dx,y,dz,r,h)=>part(drum,metal,c,x+dx,y,z+dz,r,h,r);
     for(const y of [.184,.789]){
@@ -353,9 +352,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
       part(cushion,velvet,j===2?0xb48967:0x65192e,x,.255+.078*j,z-.236,.407,.088,.366);
     }
   }
-  function seating(side){
-    const x=side*3.25,z=2.11;
-    obstacles.push({x,z,w:.82,d:1.46});
+  function seating({side,seat:{x,z},cart,plant}){
     shadow(x,z,2.49,4.78);
     for(const dx of [-.39,.39])for(const dz of [-1,1])part(drum,metal,gold,x+dx,.119,z+dz,.055,.22,.055);
     box(metal,gold,x,.24,z,1.035,.088,2.42);
@@ -376,9 +373,8 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
       part(globe,metal,gold,x-.086*side,.808,z+s*.726,.021,.034,.034);
       spark.push(x-.536*side,.813,z+s*1.12);
     }
-    servingCart(side);
-    const px=4.76*side,pz=-1.61;
-    obstacles.push({x:px,z:pz,w:.57,d:.57});
+    servingCart(side,cart);
+    const {x:px,z:pz}=plant;
     shadow(px,pz,1.57,1.57);
     part(drum,satin,0x164340,px,.36,pz,.341,.72,.341);
     for(const y of [.048,.126,.66,.72])part(drum,metal,gold,px,y,pz,.355,.04,.355);
@@ -387,7 +383,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
       part(globe,satin,[0x356853,0x3b9270,0x214849][j%3],px+d*Math.sin(a),.663+h*Math.cos(tilt),pz+d*Math.cos(a),.138,h,.049,tilt,a,0);
     }
   }
-  seating(-1);seating(1);
+  salonFurniture.forEach(seating);
   for(const {geo,mat,parts} of batches.values()){
     const mesh=new T.InstancedMesh(geo,mat,parts.length);
     parts.forEach(({model,color},i)=>{
@@ -556,20 +552,6 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
   });
   listen(window,'keyup',e=>keys.delete(e.code));
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
-  function collide(p){
-    for(const b of obstacles){
-      const dx=p.x-b.x,dz=p.z-b.z;
-      const x=b.w-Math.abs(dx),z=b.d-Math.abs(dz);
-      if(x>0&&z>0){
-        if(x<z)p.x+=x*(Math.sign(dx)||1);else p.z+=z*(Math.sign(dz)||1);
-      }
-    }
-    for(let i=0;i<8;i++){
-      const x=Math.sin(STEP*i),z=Math.cos(STEP*i);
-      const d=p.x*x+p.z*z-(R-1.32);
-      if(d>0){p.x-=d*x;p.z-=d*z}
-    }
-  }
   function step(time,dt){
     if(disposed)return;
     dt=Math.min(.065,Math.max(0,dt));

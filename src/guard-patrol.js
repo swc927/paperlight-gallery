@@ -172,7 +172,29 @@ function crossing(unit,traffic,dx,dz,d){
 
 // The circuit describes the destination and the stationary lookout angle.
 // Follow the actual displacement around readers, even during a lookout stop.
-function approach(unit,p,lane,clock,dt,traffic){
+// A packet can put two players on opposite sides of an officer in the
+// same tick. The nearest clear spot may be across the entire group. Take
+// one reachable step with the best clearance instead of snapping there.
+function yieldStep(unit,p,traffic,step){
+  if(gap2(unit,p)<=step*step)return;
+  const aim=atan2(p.z-unit.z,p.x-unit.x);
+  let best=-Infinity,x=unit.x,z=unit.z;
+  const q={};
+  for(let i=0;i<16;i++){
+    const turn=(i%2?-1:1)*Math.ceil(i/2)*PI/8;
+    q.x=unit.x+step*cos(aim+turn);q.z=unit.z+step*sin(aim+turn);
+    unit.limit(q);
+    if(gap2(unit,q)>step*step+1e-7)continue;
+    let room=clearance**2;
+    for(const other of traffic)if(other.space!==0)room=Math.min(room,gap2(q,other));
+    const score=room+.025*cos(turn);
+    if(score>best){best=score;x=q.x;z=q.z}
+    if(room===clearance**2)break;
+  }
+  p.x=x;p.z=z;
+}
+
+function approach(unit,p,lane,clock,dt,traffic,network=false){
   // The first room sample replaces local time. Keep the walking phase
   // through nearby corrections, including when both clocks are at rest.
   const fresh=unit.last==null||(Math.abs(clock-unit.last)>.3&&
@@ -205,6 +227,7 @@ function approach(unit,p,lane,clock,dt,traffic){
     const k=moved/(d||1);
     p.x=unit.x+dx*k;p.z=unit.z+dz*k;
     clearSpace(p,traffic,clearance,unit.limit);
+    if(network)yieldStep(unit,p,traffic,dt*3.8);
     const actual=Math.hypot(p.x-unit.x,p.z-unit.z);
     p.speed=dt>0?actual/dt:0;
     // Each boot sweeps an arc 18 cm from the centre during a pivot.
@@ -220,6 +243,71 @@ function approach(unit,p,lane,clock,dt,traffic){
 export function patrolRadio(unit,clock){
   const t=clock+unit.offset,cycle=Math.floor(t/(3*leg));
   return exchange(t-cycle*3*leg-.05,Boolean((cycle+unit.room.i)%2));
+}
+
+// The room leader owns these tracks. No meshes or camera information enter
+// its solver, even when the leader is on the roof and friends are downstairs.
+export function patrolTracks(){
+  const units=assignments(salons);
+  const tracks=new Map();
+  function step(key,clock,dt,peers,people){
+    const traffic=[],players=[];
+    function add(id,point,player){
+      let q=tracks.get(id);
+      if(!q)tracks.set(id,q={vx:0,vz:0});
+      const d=clock-q.time;
+      if(d>0&&d<.36){
+        const f=Math.min(1/d,4/(Math.sqrt(gap2(point,q))||1e-8));
+        q.vx=damp(q.vx,(point.x-q.x)*f,7,d);
+        q.vz=damp(q.vz,(point.z-q.z)*f,7,d);
+      }else q.vx=q.vz=0;
+      q.x=point.x;q.z=point.z;q.time=clock;q.player=player;
+      traffic.push(q);
+      if(player)players.push(q);
+    }
+    for(const r of peers)if(!(r.y>1.5))add(r.bear,r,true);
+    for(const g of people)if(!g.seated)add(g.id,g.root.position,false);
+    const list=[];
+    for(const u of units)if(u.room.i===key){
+      const p=circuit(u,clock);
+      const lane=passingLane(p,traffic,null,circuit(u,clock+horizon),u);
+      const x=u.x,z=u.z;
+      approach(u,p,lane,clock,dt,traffic,true);
+      // At contact, the free step can point away from the planned shoulder.
+      // Face actual sustained travel, without feeding a visual turn back into
+      // the next lane decision or turning on centimetre-scale corrections.
+      const hx=p.x-x,hz=p.z-z;
+      if(u.facing==null||!dt||hx*hx+hz*hz>1)u.facing=p.yaw;
+      if(hx*hx+hz*hz>(dt*.34)**2){
+        u.heading=atan2(hx,hz);u.hold=clock+.12;
+      }
+      const target=clock<u.hold?u.heading:p.yaw;
+      const error=target-u.facing,rate=clock<u.hold?9:4.8;
+      u.facing+=clamp(atan2(sin(error),cos(error)),-dt*rate,dt*rate);
+      p.yaw=u.facing;
+      const {gaze,attention}=watch(p,players);
+      u.gaze=damp(u.gaze??gaze,gaze,7,dt);
+      const n=Math.round;
+      list.push([u.id,n(p.x*100),n(p.z*100),n(100*atan2(sin(p.yaw),cos(p.yaw))),
+        n(Math.min(4,p.speed)*100),n(u.stride*100),n((p.pivot||0)*100),n(u.gaze*100),n(attention*100)]);
+      traffic.push({x:p.x,z:p.z,vx:0,vz:0});
+    }
+    return list;
+  }
+  return {step};
+}
+
+function watch(p,players){
+  let gaze=p.look,attention=0;
+  for(const q of players){
+    const d=gap2(q,p);
+    if(d>=25)continue;
+    const a=atan2(q.x-p.x,q.z-p.z)-p.yaw,angle=atan2(sin(a),cos(a));
+    const interest=(1-smoothstep(d,4,25))*(1-smoothstep(Math.abs(angle),1,2.1));
+    if(interest<=attention)continue;
+    attention=interest;gaze=p.look+(clamp(angle,-.95,.95)-p.look)*interest;
+  }
+  return {gaze,attention};
 }
 
 export function createPatrols(scene,wing,radios=guardRadios()){
@@ -257,25 +345,31 @@ export function createPatrols(scene,wing,radios=guardRadios()){
       if(!last)memory.set(key,q);
       bodies.push(q);
     }
-    if(ground)body(player,player);
-    for(const q of friends)if(q!==player&&(q.y??0)<=1.5)body(q,q);
-    if(!friends.length)for(const q of players)if(q!==player)body(q,q,false);
-    for(const g of guests??[]){
-      const root=g.rig?.root;
-      // Reserve space before mobile finishes building the new visitor.
-      if(g.seated||(!root?.visible&&g.bear==null&&!online))continue;
-      const p=root?.visible&&root.position||g.root.position;
-      if(gap2(p,camera)<30**2)body(g,p,true,false);
+    if(!online||!shared.patrol){
+      if(ground)body(player,player);
+      for(const q of friends)if(q!==player&&(q.y??0)<=1.5)body(q,q);
+      if(!friends.length)for(const q of players)if(q!==player)body(q,q,false);
+      for(const g of guests??[]){
+        const root=g.rig?.root;
+        // Reserve space before mobile finishes building the new visitor.
+        if(g.seated||(!root?.visible&&g.bear==null&&!online))continue;
+        const p=root?.visible&&root.position||g.root.position;
+        if(gap2(p,camera)<30**2)body(g,p,true,false);
+      }
     }
     const here=bayFor(player),near=[];
     for(const unit of team){
       const home=unit.room.i===here;
       if(!home&&gap2(unit.room,camera)>26**2)continue;
-      const p=circuit(unit,clock);
+      const track=online&&shared.patrol?.(unit.id);
+      if(!track&&online&&shared.patrol)continue;
+      const p=track||circuit(unit,clock);
       if(!home&&(gap2(p,camera)>18**2||!arcadeSight(camera,p)))continue;
-      const traffic=bodies.filter(q=>gap2(q,p)<36||gap2(q,unit)<16);
-      const lane=passingLane(p,traffic,null,circuit(unit,clock+horizon),unit);
-      approach(unit,p,lane,clock,dt,traffic);
+      if(!track){
+        const traffic=bodies.filter(q=>gap2(q,p)<36||gap2(q,unit)<16);
+        const lane=passingLane(p,traffic,null,circuit(unit,clock+horizon),unit);
+        approach(unit,p,lane,clock,dt,traffic);
+      }
       if(obscuresEntrance(p,camera,door)||gap2(camera,p)<.86**2||ground&&(obscuresPlayer(p,camera,player)||gap2(player,p)<.66**2))continue;
       near.push({unit,p,rank:gap2(camera,p)+(home?0:1000)});
     }
@@ -288,20 +382,13 @@ export function createPatrols(scene,wing,radios=guardRadios()){
         unit.guard.root.userData.patrol=unit.id;
         scene.add(unit.guard.root);built=true;
       }
-      let gaze=p.look,attention=0;
-      for(const q of players){
-        const d=gap2(q,p);
-        if(d>=25)continue;
-        const a=atan2(q.x-p.x,q.z-p.z)-p.yaw,angle=atan2(sin(a),cos(a));
-        const interest=(1-smoothstep(d,4,25))*(1-smoothstep(Math.abs(angle),1,2.1));
-        if(interest<=attention)continue;
-        attention=interest;gaze=p.look+(clamp(angle,-.95,.95)-p.look)*interest;
-      }
-      unit.gaze=damp(unit.gaze??gaze,gaze,7,dt);
+      const {gaze,attention}=p.shared?p:watch(p,players);
+      unit.gaze=p.shared?gaze:damp(unit.gaze??gaze,gaze,7,dt);
       const {root,step}=unit.guard;
       root.visible=true;root.position.set(p.x,0,p.z);root.rotation.y=p.yaw;
-      const radio=radios.sample(root,unit.room.i,time,patrolRadio(unit,clock));
-      step(clock,0,{speed:p.speed,pivot:p.pivot,distance:unit.stride,look:unit.gaze,attention},radio);
+      const now=p.shared?target??clock:clock;
+      const radio=radios.sample(root,unit.room.i,time,patrolRadio(unit,now),shared);
+      step(now,0,{speed:p.speed,pivot:p.pivot,distance:p.stride??unit.stride,look:unit.gaze,attention},radio);
     }
   }
   return {step,hide};
