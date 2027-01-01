@@ -10,6 +10,14 @@ Previous source `26a4369` and player `32d38ff`. Use the fast public build and re
 4. Run `npm test`. Serve the fast build on localhost, set PLAYER_URL and run `node test/crowd.mjs --extended` and `node test/crowd.mjs --extended --webkit`. The long replays check both viewports and then the local two-player crossing. Watch for repeated turns over 0.48 radians and significant walking inside a 0.12 m radius. Also check the old spacing, reverse travel and abrupt step limits. Use `--room` for quick multiplayer repeats.
 5. Recheck the guard radio and footwork, 12-player room and host handoff, shared visitors, VVIP, swimming, props and furniture. Compare simulated mobile startup and frame intervals separately from physical phone tests. Use solo opening and entrance checks on the live site. Keep multiplayer test rooms and simulated payments local.
 
+### Live checks on 1 January 2027
+
+Source `c222872`, Pages `c9183e2`. The tested 8,397,454-byte player matched the main domain, www and GitHub Pages byte for byte. Both Hostinger addresses passed the response header and read-only VVIP feed checks. No payment was made.
+
+- All 235 automated tests passed. With the previous build in Chromium, #4261 alternated directions for 7.57 seconds on desktop and #6044 for 2.27 seconds on an emulated phone. The same 87-second replay on the live gallery showed zero rapid reversals, stalls or sustained backward walking on either screen.
+- Live portrait frame intervals (median / 95th percentile) were 16.6 / 17.8 ms in Chromium over 87 seconds and 17.0 / 19.0 ms in WebKit over 67 seconds. Both engines passed live patrol, radio and entrance checks, plus local landscape checks. Phone dimensions and touch were simulated on a desktop. These timings do not measure physical phone hardware.
+- Local two-player crossings passed with no shaking. The 12-player capacity and host departure checks also passed. Each browser runs its own guard patrol. In one crossing the guard took different detours up to 2.88 m apart on the two screens and realigned within 0.01 m by the end. Test on separate phones over a real network before drawing conclusions about latency.
+
 ## 2.6.4 · Passing other bears
 
 Previous source `d30118f` and player `941e98a`. Follow the 2.6.0 fast public build procedure. Restore the previous reviewed index in a new commit for rollback. The 65 external assets, 93-print collection, room protocol and server endpoints stay the same.
