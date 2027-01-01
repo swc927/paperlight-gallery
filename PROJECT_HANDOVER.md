@@ -10,6 +10,12 @@ Previous source `d30118f` and player `941e98a`. Follow the 2.6.0 fast public bui
 4. Run `npm test` and serve the public build over localhost with PLAYER_URL set. Run `node test/crowd.mjs` and repeat with `--webkit`. Use `--room` to isolate the local two-screen crossing. Look for steps over 0.45 m, sustained backward movement and centre gaps below 1.02 m. Compare the actual positions on both screens after the players stop. The paired test supplies a local transport. Run `node test/room-capacity.mjs`, `node test/room-salon.mjs` and `node test/room-swim.mjs` separately for room networking and handoff.
 5. Repeat the guard patrol, radio, walk direction, seating and mobile entry checks. The browser measurements cover simulated phone screens. Long props can reach beyond the body clearance, and network delay can briefly change the exact path seen by another player.
 
+### Live movement checks on 1 January 2027
+
+Source `57760f0` reproduced the 8,393,811-byte player in `32d38ff`. Both Hostinger addresses and the Pages mirror matched the tested file byte for byte. Chromium and WebKit each passed the live desktop and touch opening, paired radio and VVIP entrance checks. The minimum centre distance between a guard and a visitor rose from 0.27 m on desktop and 0.12 m on touch in the earlier Chromium replay to 1.21 m on both live browsers. Live portrait emulation recorded median frame intervals of 16.6 ms in Chromium and 17.0 ms in WebKit. No physical phone was measured.
+
+All 223 unit tests passed. Across six local two-player replays, the closest pair stayed 1.16 m apart and the two players stayed at least 1.19 m apart. Their positions agreed after stopping. One short WebKit run showed a 2.59 m difference between the two views of a moving guard. Three longer repeats finished within 0.01 m. Recheck the guard under network delay when changing patrol steering. Separate room checks covered 12 players, host handoff, shared visitors, props, seating, swimming and the VVIP room. Live checks read the six frame prices without starting a payment.
+
 ## 2.6.3 · Bouncer walkie-talkies
 
 Previous source `dc6edfc` and player `bd1e9f6`. Follow the 2.6.0 fast public build and release procedure. Use the existing media. To roll back, restore that earlier reviewed index in a new release commit. No server or checkout changes.
