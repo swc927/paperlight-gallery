@@ -14,6 +14,8 @@ Source `97611c5` and first player `44a7551` passed the 260 unit tests, local two
 
 The live recording revealed a crowded portrait angle that could place the player's bear outside the shot. The follow-up camera change prefers either shoulder for a detail and limits the horizontal offset according to the available camera distance. Repeat all four gestures with a visitor crossing the camera path. No server, wallet or asset changes are needed.
 
+Camera fix `dd2ca91` was published on `gh-pages` as `fee9ec1`. The 8,471,077-byte build matched phantabear.com, www and the Pages mirror exactly. The live mobile controls passed in Chromium and WebKit. In both rooms the head, body and pointing paw stayed inside the viewport across four portrait and landscape sizes. The final build also passed the local multiplayer star, floor and crossing tests. Mobile tests used browser emulation. Physical phone performance remains unmeasured. No live payment was submitted.
+
 ## 2.7.2 · Swipe navigation, VVIP refreshments and concert photographs
 
 Previous source `d1bdc68`, previous Pages release `a5a4e8b`. The 2.6.0 fast build procedure still applies. Reuse the last approved public player, the 65 media files and all six credited photographs. Restore only the previous index for a rollback. The fast build puts the second stylesheet after the photo fallback link and includes both exact hashes in the page policy.
