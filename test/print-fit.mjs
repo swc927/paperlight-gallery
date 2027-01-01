@@ -90,6 +90,11 @@ async function tour(locale,touch){
         }
         const img=document.querySelector(image),art=img.getBoundingClientRect();
         const details=dialog.querySelector('dl'),actions=dialog.querySelector('.printActions');
+        const cue=dialog.querySelector('#printCue'),offer=cue.querySelector('.offerLink');
+        const play=cue.querySelector('[data-cmd=printPlay]').getBoundingClientRect();
+        const box=offer.getBoundingClientRect();
+        if(box.top>=play.bottom||box.bottom<=play.top)errors.push('offer wrapped below voice');
+        if(details&&box.bottom>details.getBoundingClientRect().top+1)errors.push('offer covers traits');
         if(details&&actions&&details.getBoundingClientRect().bottom>actions.getBoundingClientRect().top+1)
           errors.push('overlapping traits');
         if(Math.min(art.width,art.height)<90||!img.naturalWidth)errors.push('art too small');

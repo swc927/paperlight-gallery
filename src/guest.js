@@ -5,7 +5,7 @@ import {engagement,shareLink,certificate} from './collectors.js';
 import {WebGLRenderer} from 'three';
 import {createGuestRoom} from './guest-room.js';
 import {api,checkout,dateLabel,endpoint} from './guest-checkout.js';
-import {openSeaItem} from './opensea.js';
+import {openSeaItem,offerLink} from './opensea.js';
 import {printControls} from './print-voice.js';
 import {recordPlay} from './player-stats.js';
 
@@ -86,7 +86,6 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
     artId=entry.id;
     const rank=entry.rarity||rankOf(entry.number);
     const title=entry.house?w('Curator’s selection','馆藏精选','館藏精選'):w('Guest exhibition','嘉宾展览','嘉賓展覽');
-    const link='<a class="gGold" target="_blank" rel="noopener noreferrer" href="'+openSeaItem('PhantaBear',entry.number)+'">View on OpenSea ↗</a>';
     show('<img alt="PhantaBear #'+entry.number+'"><div class="gStory">'+
       '<div class="gHeading"><small data-no-translate>VVIP · '+title+' / '+slotName(entry.slot)+'</small>'+
       '<div class="gTitle"><button data-gdir="-1" aria-label="Previous print">'+arrow+'</button>'+
@@ -94,7 +93,7 @@ export function openGuest({openPanel,exit,bears=[],exclude=[],shared,visit,me,fa
       '<button data-gdir="1" aria-label="Next print">'+arrow+'</button></div></div>'+
       (rank?'<p class="gRank" data-no-translate>'+w('OpenSea rarity','OpenSea 稀有度')+' <b>#'+rank+' / 10,000</b> · Top '+(rank/100).toFixed(2)+'%</p>':'')+
       (entry.house?'':'<div class="gDates"><p>On view until '+dateLabel(entry.expires)+'</p><p id="gRemaining"></p></div>')+
-      printControls(link)+
+      printControls(offerLink('PhantaBear',entry.number))+
       '<section id="gAvailability">'+slotSummary(quotes,entry.slot)+'</section>'+
       '<button id="gBook" data-no-translate>'+w('Exhibit here','在此展出')+' · '+slotPrice(entry.slot)+' / '+w('month','月')+'</button>'+
       '<div class="gShareRow"><button id="gShare">Share exhibition</button>'+

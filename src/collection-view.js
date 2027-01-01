@@ -7,7 +7,7 @@ import {batch,printPage,matches} from './print-plan.js';
 import {makeWall} from './print-wall.js';
 import {hangArcade} from './arcade-prints.js';
 import {printControls} from './print-voice.js';
-import {openSeaItem} from './opensea.js';
+import {offerLink} from './opensea.js';
 
 const payload=__PAGES__?JSON.parse(document.getElementById('prints').textContent):localPrints;
 export const personal=!!payload;
@@ -27,13 +27,7 @@ const {label,series,items}=collection;
 const displayed=items.concat(volume.ids.map(number=>({
   number,title:'PhantaBear #'+number,image:arrivalPlate(number),photo:findPhoto(number).href,traits:{Type:'Arrival'}
 })));
-function marketplace(item){
-  const href=openSeaItem(series,item.number);
-  if(!href)return '';
-  return `<a class="openSeaLink" href="${href}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
-    aria-label="View on OpenSea, PhantaBear #${item.number} (opens in a new tab)" title="Check availability on OpenSea in a new tab">
-    View on OpenSea<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M7 6h11v11"/></svg></a>`;
-}
+const marketplace=item=>offerLink(series,item.number);
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const name=escape(series),owner=escape(__PAGES__?'PhantaBear':label);
 export const printCount=items.length;

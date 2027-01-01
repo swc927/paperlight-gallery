@@ -347,8 +347,8 @@ Collection|馆藏|館藏
 Play companion|选用小熊|選用小熊
 See in room|展厅查看|展廳查看
 Enlarge|放大
-View on OpenSea|在 OpenSea 查看
-Check availability on OpenSea in a new tab|在新标签页查看 OpenSea 在售状态|在新分頁查看 OpenSea 在售狀態
+Make an offer on OpenSea|在 OpenSea 出价|在 OpenSea 出價
+Open the item in a new tab and choose Make offer on OpenSea|在新标签页打开此作品，在 OpenSea 选择「出价」|在新分頁開啟此作品，在 OpenSea 選擇「出價」
 See OpenSea for current availability|请前往 OpenSea 查看最新在售状态|請前往 OpenSea 查看最新在售狀態
 No active listing found|暂无有效挂单|暫無有效掛單
 Refresh on OpenSea for the latest price|在 OpenSea 刷新查看最新价格|在 OpenSea 重新整理查看最新價格
@@ -447,7 +447,6 @@ Drag to walk|拖动行走|拖動行走
 Close panel|关闭面板|關閉面板
 Share exhibition|分享展览|分享展覽
 Exhibition certificate|参展证书|參展證書
-View on OpenSea ↗|在 OpenSea 查看 ↗
 Guest list unavailable|暂时无法获取嘉宾名单|暫時無法獲取嘉賓名單
 Reconnecting…|正在重连…|正在重新連線…
 Tap a frame|点画框查看|點畫框查看
@@ -769,7 +768,7 @@ function phrase(s,lang){
   if((m=s.match(/^Share #(\d+) in chat$/)))return '在聊天中分享'+' #'+m[1];
   if((m=s.match(/^View #(\d+) in the photo gallery ↗$/)))return zh('在图片画廊查看','在圖片畫廊查看')+' #'+m[1]+' ↗';
   if((m=s.match(/^View (?:arrival )?(#.+|PhantaBear .+)$/)))return get('View')+' '+m[1];
-  if((m=s.match(/^View on OpenSea, (.+) \(opens in a new tab\)$/)))return get('View on OpenSea')+' '+m[1]+zh('（新标签页）','（新分頁）');
+  if((m=s.match(/^Make an offer on OpenSea, (PhantaBear #\d+) \(opens in a new tab\)$/)))return '在 OpenSea '+zh('为 ','為 ')+m[1]+zh(' 出价（新标签页）',' 出價（新分頁）');
   if((m=s.match(/^([♡✓]) (Saved|Save)(.*)$/)))return m[1]+' '+get(m[2]==='Save'?'Favourite':'Saved')+m[3];
   if((m=s.match(/^(\d+) (salons|lightboxes|rooms|prints|new|on view)$/i)))return m[1]+' '+({
     salons:zh('间展厅','間展廳'),rooms:zh('间展厅','間展廳'),lightboxes:zh('个灯箱','個燈箱'),

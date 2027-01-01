@@ -15,6 +15,9 @@ test('Chinese defaults follow the visitor locale. A saved choice overrides the d
 test('Bear menus, multiplayer notices and VVIP use the chosen script',()=>{
   for(const [source,hans,hant] of [
     ['Golden bears · 1/9','金熊寻宝 · 1/9','金熊尋寶 · 1/9'],
+    ['Make an offer on OpenSea','在 OpenSea 出价','在 OpenSea 出價'],
+    ['Make an offer on OpenSea, PhantaBear #8734 (opens in a new tab)',
+      '在 OpenSea 为 PhantaBear #8734 出价（新标签页）','在 OpenSea 為 PhantaBear #8734 出價（新分頁）'],
     ['Bear actions','小熊动作','小熊動作'],
     ['A friend is already playing as that bear.','这只熊已被好友选用。','這隻熊已被好友選用。'],
     ['This bear already has a place in the salon.','这只熊已有展位。','這隻熊已有展位。']

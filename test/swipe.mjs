@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
+import {openSeaItem} from '../src/opensea.js';
 import {slotValue} from '../src/booking.js';
 import {localMedia} from './fixture-media.mjs';
 
@@ -79,6 +80,9 @@ try{
     await at(selector).evaluate(img=>img.decode());
     assert.equal(await at(selector).getAttribute('alt'),title,selector+' expected '+title);
     assert.ok(await at(selector).isVisible());
+    const offer=at('.offerLink');
+    assert.equal(await offer.getAttribute('href'),openSeaItem('PhantaBear',title.split('#')[1]));
+    assert.equal(await offer.getAttribute('aria-label'),'Make an offer on OpenSea, '+title+' (opens in a new tab)');
   }
   await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:90000});
   await at('body[data-ready=yes]').waitFor({state:'attached',timeout:90000});

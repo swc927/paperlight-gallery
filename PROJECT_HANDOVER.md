@@ -1,5 +1,13 @@
 # PhantaBear handover
 
+## 2.7.4 · OpenSea offers
+
+Start from source `4141247` and approved Pages player `fee9ec1` for the 2.6.0 fast build procedure. Publish the index only. Restore the previous index for rollback. The 93 works, media files, booking service, payment settings and wallet operations are unchanged.
+
+1. `src/opensea.js` builds an isolated new-tab link only for PhantaBear item numbers accepted by the existing Ethereum collection validator. The gallery, zoom view, arrival plates and both kinds of VVIP frame use this shared link. It opens the item page. OpenSea controls offer availability, terms and signatures. Keep offers separate from VVIP rentals and photo lookup.
+2. `src/language.js` supplies English and both Chinese scripts. The link has a title and an accessible name with the token number. `src/salon.css` uses a compact two-line default since short landscape layouts have no label container.
+3. Run `npm test`, serve the fast build locally and set PLAYER_URL. Run `node test/swipe.mjs`, `node test/print-fit.mjs` and both with `--webkit`. Check number, artwork, link, voice, traits and slot together after swiping. Test mobile fit at 568 × 320, plus the regular mobile and guest fixtures. Intercept outbound taps in a clean test browser. Never submit a real offer or payment in tests.
+
 ## 2.7.3 · Bear reactions to artwork
 
 Previous source `b6490cc`, previous Pages release `8032880`. Use the 2.6.0 fast build steps with the last approved player. Roll back the index alone if needed. The 93 works, media directories, photos, audio, services and payment settings are unchanged.

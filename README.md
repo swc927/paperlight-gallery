@@ -10,6 +10,12 @@ Looking up a photo leaves the 3D exhibition unchanged. Adding a new character to
 
 The solo gallery and photos run on the web host. Friends rooms run in the connected browsers. The creator can leave while another participant stays online. On the web, the player opens Sakura Court first. Other gallery paintings, artist audio and piano download as needed. **Browse photos** appears on the loading screen and in **How to play**. After 15 seconds without progress or if 3D fails, **Retry** and a link to the other site appear. Use the photo page on devices without WebGL 2.
 
+## PhantaBear 2.7.4 · Making an offer
+
+Open a PhantaBear in the gallery, enlarged viewer or VVIP and choose **Make an offer on OpenSea**. The teal button opens that bear's item page in a new tab. Choose **Make Offer** there if available, set the amount and duration, then review and sign in your wallet. The gallery cannot submit an offer. **Exhibit here** books a VVIP frame and its monthly fee is separate from any price for the bear.
+
+**在 OpenSea 出价** · 点开作品，选择「在 OpenSea 出价」。在新页面点「Make Offer」，填写金额和期限，核对后再用钱包签名。「在此展出」的月费只用于预订展位。
+
 ## PhantaBear 2.7.3 · React to the art
 
 Stand near a print and choose **Props → Art gestures** in a gallery, the theatre or VVIP. Try **Bravo** for a paw over the heart and two nods. **Look closer** rests a paw under the chin while the bear studies both sides. **Trace a star** draws a short gold line in the air. **Show a detail** turns toward a companion and points out the work. Walk to interrupt a gesture. These are silent gestures and do not submit a vote or a favourite.
