@@ -1,7 +1,8 @@
+import {clearSpace,steer} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
 import {waterDepth,waterActor,dryActor,poolTarget,splash} from './swimming.js';
-import {poolCompany} from './pool-company.js';
+import {poolCompany,deckSeats} from './pool-company.js';
 import {createRooftop} from './rooftop.js';
 import {salonLift} from './salon-design.js';
 import {balconySeat} from './show.js';
@@ -204,6 +205,7 @@ function stageProp(kind,target){
     const az=i*pi/8;
     spots.set(q.x+1.66*Math.sin(az),upper?3.3:0,q.z+1.66*Math.cos(az));
     constrain(spots);
+    if(wing===ARCADE&&!upper)clearGuards(spots,.63);
     if(wing===ROOF&&waterDepth(spots)>.01||wing===ARCADE&&bayFor(spots)!==bayFor(q))continue;
     const gap=separation(spots,q);
     if(gap<1.17||gap>3.4)continue;
@@ -212,7 +214,7 @@ function stageProp(kind,target){
     for(const side of [-1,1]){
       const angle=axis+side*1.32,x=Math.sin(angle),z=Math.cos(angle);
       const view=boom(mid,x,z,4.45);
-      const clearance=visit.others().some(g=>g.wing===wing&&separation(g,spots)<1.05)?3:0;
+      const clearance=visit.others().some(g=>g.wing===wing&&!g.privateSalon&&separation(g,spots)<1.16)?10:0;
       const score=view-Math.abs(gap-1.66)-clearance+.14*z;
       if(score<=best)continue;
       best=score;p.copy(spots);yaw=angle;
@@ -380,6 +382,28 @@ function visitUpdate({first:arrived,switched,me}){
   if(mode==='bears')album.refresh();
   if(pose?.preview)previewStatus();
 }
+// Reserve the same landing on the host before the very first snapshot.
+// A joining client can use it immediately, even before its first move.
+function arrivalSpot(row,rows,seat=rows.length-1){
+  // Try both sides of the host and avoid piling up at doors or paintings.
+  const others=rows.filter(g=>g.wing===row.wing&&!g.privateSalon&&(row.wing!==ARCADE||(g.y>1.5)===upper));
+  const p=new V();
+  let best=-1;
+  const spots=[[-1.4,-.45],[1.4,-.45],[0,-1.7],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[-1.3,1.4],[1.3,1.4],
+    [-2.88,.76],[2.88,.76],[0,3.18],[-2.6,-2.94],[2.6,-2.94],[-3,-1.1],[3,-1.1]];
+
+  for(let k=0;k<spots.length;k++){
+    const [dx,dz]=spots[(k+seat)%spots.length];
+    const q=new V(row.x+dx,upper?3.3:0,row.z+dz);constrain(q);
+    if(wing===ARCADE&&!upper)clearGuards(q,.63);
+    if(wing===ARCADE&&(bayFor(row)!==bayFor(q)||!arcadeSight(row,q)))continue;
+    const gap=Math.min(...others.map(o=>separation(q,o)));
+    if(gap>best){best=gap;p.copy(q)}
+    if(gap>1.16)break;
+  }
+  clearSpace(p,others,1.16,upper?bridgeLimit:groundLimit);
+  return p;
+}
 async function meetFriend(id,arrival=false){
   if(!visit?.active)return;
   if(id===visit.mine().id)return bearBook();
@@ -399,21 +423,9 @@ async function meetFriend(id,arrival=false){
   const row=visit.rows.find(r=>r.id===id);
   if(!row||row.wing!==wing)return;
   if(wing===ARCADE){upper=row.y>3;actors[player].root.position.y=upper?3.3:0}
-  // Try both sides of the host and avoid piling up at doors or paintings.
-  const others=visit.others().filter(g=>g.wing===wing);
   const actor=actors[player],p=actor.root.position;
-  let best=-1;
-  const spots=[[-1.4,-.45],[1.4,-.45],[0,-1.7],[-1.5,-1.95],[1.5,-1.95],[0,1.65],[-1.3,1.4],[1.3,1.4],
-    [-2.88,.76],[2.88,.76],[0,3.18],[-2.6,-2.94],[2.6,-2.94],[-3,-1.1],[3,-1.1]];
-  const seat=arrival?Math.max(0,visit.rows.findIndex(r=>r.id===visit.mine().id)-1):0;
-  for(let k=0;k<spots.length;k++){
-    const [dx,dz]=spots[(k+seat)%spots.length];
-    const q=new V(row.x+dx,upper?3.3:0,row.z+dz);constrain(q);
-    if(wing===ARCADE&&(bayFor(row)!==bayFor(q)||!arcadeSight(row,q)))continue;
-    const gap=Math.min(...others.map(o=>separation(q,o)));
-    if(gap>best){best=gap;p.copy(q)}
-    if(gap>1.14)break;
-  }
+  const slot=arrival?Math.max(0,visit.rows.findIndex(r=>r.id===visit.mine().id)-1):0;
+  p.copy(arrivalSpot(row,visit.others(),slot));
   actor.root.rotation.y=Math.atan2(row.x-p.x,row.z-p.z);
   actor.speed=0;studyView=null;autowalk=null;first=false;
   // Frame the pair from an open side. Keep the camera steady when a friend
@@ -432,12 +444,20 @@ async function meetFriend(id,arrival=false){
   if(wing===ARCADE)schedule(true);
   visit.move(walkState());
 }
+// Each peer owns its walking input. Protect both the requested walk
+// and the spaces between received samples, keeping floor levels separate.
+function groundLimit(p){
+  if(wing===ARCADE)return clearGuards(arcadeConstrain(p),.63);
+  if(wing===ROOF)return clearSpace(p,deckSeats,1.14,deck.constrain);
+  return constrain(p);
+}
 function syncWalk(dt){
   visit.move(walkState());
   const privateView=pose||observer||cinema||mode==='photo'||mode==='duet';
   if(!privateView)actors.forEach((a,i)=>{if(i!==player)a.root.visible=false});
   remote.step({frames:room.frames,guests:visit.others().filter(r=>!r.privateSalon),scene,wing,camera,dt,elapsed,show:!privateView&&showVisitors(),
-    shadow:actors[player].shadow,host:'host'});
+    shadow:actors[player].shadow,host:'host',groundLimit,bridgeLimit,
+    local:sharedSeat()?.eye||actors[player].root.position});
 }
 function soloAgain(){
   pauseVisitors();
@@ -632,7 +652,7 @@ async function buildArcade(){
     const focus=actors[player].root.position;
     door?.step(time,dt,camera.position,focus,shared?.roster?shared.time??time:time);
     if(patrols&&document.body.dataset.ready==='yes'&&showVisitors()&&!cinema&&!observer&&!pose&&!walkShow&&mode!=='photo'&&mode!=='duet'){
-      patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView());
+      patrols.step(time,dt,camera.position,focus,patrons?.guests,shared,mobile||low,entranceView(),visit?.active?remote.ground:[]);
     }else patrols?.hide();
     lounge.step(time,camera);space.step(time,dt,camera,light,low,pictures.frames);pictures.step(time,camera);
     treasures.step(time,actors[player].root.position,hunting&&!upper);
@@ -1202,9 +1222,21 @@ function movePlayer(dt) {
     p.addScaledVector(v,dt*stride);
     drift.copy(v).multiplyScalar(stride);
   }
-  constrain(p);
+  let traffic=wing===ROOF?deckSeats:null;
+  if(__PAGES__&&bearMode&&visit?.active&&!sharedSeat()&&(p.x!==ox||p.z!==oz)){
+    // Use current network coordinates for steering. Other clients retain
+    // authority over their avatars, even during a head-on encounter.
+    const peers=visit.others().filter(g=>!g.privateSalon&&g.wing===wing&&
+      (wing!==ARCADE||(g.y>1.5)===upper)&&Math.abs(g.x-ox)<3&&Math.abs(g.z-oz)<3);
+    if(peers.length){
+      traffic=traffic?peers.concat(traffic):peers;
+      if(autowalk&&peers.some(g=>separation(g,autowalk)<1.18&&separation(g,p)<1.21))autowalk=null;
+    }
+  }
+  if(traffic)steer(p,{x:ox,z:oz},traffic,1.18,dt,constrain);
+  else constrain(p);
   if(__PAGES__&&wing===ARCADE&&!upper){
-    clearGuards(p);
+    clearGuards(p,.63);
     if(p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
   }
   a.speed=dt?Math.hypot(p.x-ox,p.z-oz)/dt:0;
@@ -1216,6 +1248,7 @@ function movePlayer(dt) {
 }
 function stepFriends(dt) {
   if(wing===ROOF){
+    const occupied=[actors[player].root.position,...deckSeats];
     const at=[[-4.55,5.3],[5,4.1],[-9.3,11.38],[8.85,7.2],[-11,-4]];
     actors.filter((_,i)=>i!==player).forEach((a,k)=>{
       const [x,z]=at[k],t=elapsed*.38+k*2;
@@ -1228,17 +1261,21 @@ function stepFriends(dt) {
       const d=Math.hypot(dx,dz),r=a.root.rotation,placed=a.deckHome===k;
       const pivot=placed?turnForVisit(a,dx,dz,dt):null;
       const step=!placed?1:pivot!=null?0:Math.min(1,dt*1.92/(d||1));
-      p.set(p.x+step*dx,0,p.z+step*dz);a.speed=placed&&dt?step*d/dt:0;
+      const next={x:p.x+dx*step,z:p.z+dz*step};
+      steer(next,p,occupied,1.16,placed?dt:0,deck.constrain);
+      const ux=next.x-p.x,uz=next.z-p.z;
+      p.set(next.x,0,next.z);occupied.push(p);
+      a.speed=placed&&dt?Math.min(3,Math.hypot(ux,uz)/dt):0;
       const facing=dest?.look?Math.atan2(dest.look.x-p.x,dest.look.z-p.z):-Math.sign(x)*.82+Math.sin(t)*.28;
       const idle=pivot??turn(r.y,facing,Math.min(1,dt*6));
-      r.y=placed?walkYaw(r.y,dx*step,dz*step,dt,idle):facing;
+      r.y=placed?walkYaw(r.y,ux,uz,dt,idle):facing;
       a.deckHome=k;
     });return;
   }
   if(inTribute()){
     const key=areaNow(),controlled=visit?.active&&shared.controls(key);
     if(controlled&&key===-1)return;
-    const nearby=visit?.active?visit.others().filter(g=>g.wing===wing&&!g.privateSalon):[];
+    const nearby=visit?.active?visit.others().filter(g=>g.wing===wing&&!g.privateSalon&&g.y<1.5):[];
     return visitors.step(dt,galleryCast(),gallerySeat(),nearby,controlled?key:-1);
   }
   social+=dt;
@@ -1751,12 +1788,12 @@ async function enterRoof(){
           deckCrowd??=galleryGuests(scene,studio,bears,actors[player].shadow,3,
             ()=>deckPlayers(bears.length,visit.rows),false);
           deckCrowd.reserve(members,visit.rows);
-          shared.animate(deckCrowd.guests,dt,-2);
+          shared.animate(deckCrowd.guests,dt,-2,remote.ground,groundLimit);
           deckCrowd.step(t,true,!pose&&!walkShow&&
             deckCrowd.guests[0].root.position.z>2.9,camera.position,low);
         }
         swimClub.step(t,dt,camera,low,members,online?visit.rows:[],actors[player].root.position,
-          !!(studioSession?.group&&!online)||!!walkShow||!!pose,online?shared.time:null);
+          !!(studioSession?.group&&!online)||!!walkShow||!!pose,online?shared.time:null,online?remote.ground:[]);
         deck.step(t,dt,camera,low);
       }};
     exit();
@@ -2080,6 +2117,9 @@ function nearGuide(){
     curator.rig.root.rotation.y=Math.atan2(f.point.x-p2.x,f.point.z-p2.z);
     if(!curator.pointTime||elapsed-curator.pointTime>3){curator.rig.point?.(elapsed,f.point);curator.pointTime=elapsed}
   }
+  const people=cast.filter(g=>g!==curator&&g.rig?.root.visible).map(g=>g.rig.root.position);
+  people.push(...(visit?.active?remote.ground:[p]));
+  clearSpace(p2,people,1.15,groundLimit);
   curator.rig.root.visible=true;curator.rig.shadow.position.set(p2.x,.008,p2.z);
 }
 function updateSwimmers(dt){
@@ -2240,10 +2280,7 @@ function tick(stamp){
       if(bay!==wing){wing=bay;locationLabel()}
     }
     stepVisitors(dt);
-    if(!emerge&&(!visit?.active||patrons)){
-      stepFriends(dt);
-      if(visit?.active&&patrons)shared.animate(patrons.guests,dt,areaNow());
-    }
+    if(!emerge&&(!visit?.active||patrons))stepFriends(dt);
   }
   range+=(targetDistance-range)*(1-Math.exp(-dt*9));
   if(mode==='duet'&&sound.over&&!document.hidden){
@@ -2251,7 +2288,10 @@ function tick(stamp){
   }
   if(fullHouse){updateSwimmers(dt);clubTick(dt)}
   if(!pose)look(dt);
-  if(visit?.active)syncWalk(dt);
+  if(visit?.active){
+    syncWalk(dt);
+    if(patrons&&!mode&&!emerge)shared.animate(patrons.guests,dt,areaNow(),remote.ground,groundLimit);
+  }
   const playerFocus=__PAGES__&&wing===ARCADE&&!upper&&!mode&&actors[player].root.visible&&
     !document.body.classList.contains('classic')&&(sharedSeat()?.eye||actors[player].root.position);
   patrons?.step(elapsed,!mode,showVisitors()&&!cinema&&!observer&&!pose&&mode!=='duet'&&mode!=='photo',camera.position,low,visit?.active?undefined:actors[player].root.position,!!life?.actions.length||!!life?.companion||!!shared?.companion||!!document.body.dataset.visitorPair,playerFocus,entranceView());
@@ -2352,7 +2392,7 @@ async function init(){
   }
   if(__PAGES__&&fullHouse){
     remote=friendActors(bears,studio);
-    visit=makeVisit({openPanel,exit,notify,bears,stage:{admits:i=>!!wealthTrait(bears[i]),create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>{if(guestSalon)exit();inspect(i,true,false)},canOpen:()=>!emerge&&!guestSalon?.busy,face:id=>album.take(id),current:walkState,
+    visit=makeVisit({openPanel,exit,notify,bears,stage:{arrival:arrivalSpot,admits:i=>!!wealthTrait(bears[i]),create:()=>shared.create(),receive:(data,me)=>shared.receive(data,me)},print:currentPrint,viewPrint:i=>{if(guestSalon)exit();inspect(i,true,false)},canOpen:()=>!emerge&&!guestSalon?.busy,face:id=>album.take(id),current:walkState,
       update:visitUpdate,finish:soloAgain,meet:meetFriend,album:bearBook});
   }
   if(__PAGES__){

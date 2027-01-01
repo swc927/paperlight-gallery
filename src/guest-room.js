@@ -1,5 +1,6 @@
 // The VVIP salon uses an independent renderer. Its only external resources
 // are confirmed exhibition images. House portraits use the local collection.
+import {clearSpace,steer} from './crowd.js';
 import {salonParty} from './salon-party.js';
 import {pickShowOff} from './show-off.js';
 import {createGuestVisitors} from './guest-visitors.js';
@@ -420,9 +421,13 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
   const keys=new Set(),stick=new T.Vector2(),ray=new T.Raycaster(),pointer=new T.Vector2();
   const home={x:0,z:4.91,yaw:0,pitch:.127};
   const eye={...home};
-  const crew=club&&salonParty({...club,scene,camera,bears,canvas,eye,walk(){index=-1;target=null}});
+  function walk(){
+    if(index>=0&&crew){eye.x=crew.motion.x;eye.z=crew.motion.z}
+    index=-1;target=null;
+  }
+  const crew=club&&salonParty({...club,scene,camera,bears,canvas,eye,walk,constrain:collide});
   if(crew)Object.assign(home,crew.first);
-  let patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
+  let patrons=createGuestVisitors({scene,camera,bears,exclude,shared,constrain:collide});
   const loader=new T.TextureLoader();
   function setEntries(entries){
     if(disposed)return;
@@ -474,10 +479,14 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
   }
   function focus(i){
     if(i>=slots.length||i< -1||!Number.isInteger(i))return;
+    if(i<0)walk();
     index=i;
     const goal=destination(i);
     const diff=goal.yaw-eye.yaw;
     target={...goal,yaw:eye.yaw+Math.atan2(Math.sin(diff),Math.cos(diff))};
+    // Pick a free spot at the entrance once, so we never orbit a friend
+    // who took the original spot while we were looking at a print.
+    if(i<0&&crew)clearSpace(target,crew.positions.slice(1),1.1,collide);
   }
   function next(delta){focus((index<0?(delta<0?slots.length-1:0):index+slots.length+delta)%slots.length)}
   function resize(){
@@ -518,7 +527,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
     if(drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!drag.moved&&Math.hypot(dx,dy)<5)return;
-    target=null;index=-1;drag.moved=true;
+    walk();drag.moved=true;
     const speed=2.8/Math.max(420,Math.min(canvas.clientWidth,canvas.clientHeight));
     eye.yaw-=dx*speed;
     eye.pitch=T.MathUtils.clamp(eye.pitch-dy*speed,-.90,1.06);
@@ -546,18 +555,18 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
   });
   listen(window,'keyup',e=>keys.delete(e.code));
   const held=(a,b)=>Number(keys.has(a)||keys.has(b));
-  function collide(){
+  function collide(p){
     for(const b of obstacles){
-      const dx=eye.x-b.x,dz=eye.z-b.z;
+      const dx=p.x-b.x,dz=p.z-b.z;
       const x=b.w-Math.abs(dx),z=b.d-Math.abs(dz);
       if(x>0&&z>0){
-        if(x<z)eye.x+=x*(Math.sign(dx)||1);else eye.z+=z*(Math.sign(dz)||1);
+        if(x<z)p.x+=x*(Math.sign(dx)||1);else p.z+=z*(Math.sign(dz)||1);
       }
     }
     for(let i=0;i<8;i++){
       const x=Math.sin(STEP*i),z=Math.cos(STEP*i);
-      const d=eye.x*x+eye.z*z-(R-1.32);
-      if(d>0){eye.x-=d*x;eye.z-=d*z}
+      const d=p.x*x+p.z*z-(R-1.32);
+      if(d>0){p.x-=d*x;p.z-=d*z}
     }
   }
   function step(time,dt){
@@ -570,14 +579,17 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
       const y=stick.y+held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
       if(x||y){
         walking=true;
-        target=null;index=-1;
+        walk();
         const d=2.88*dt/Math.max(1,Math.hypot(x,y));
         const c=Math.cos(eye.yaw),s=Math.sin(eye.yaw);
+        const from={x:eye.x,z:eye.z};
         eye.x+=d*(x*c-y*s);eye.z-=d*(x*s+y*c);
-        collide();
+        const others=crew?crew.positions.slice(1).concat(patrons.positions):patrons.positions;
+        steer(eye,from,others,1.06,dt,collide);
       }else if(target){
         const k=reduced?1:1-Math.exp(-6.5*dt);
         for(const p in target)eye[p]+=(target[p]-eye[p])*k;
+        if(index<0&&crew)clearSpace(eye,crew.positions.slice(1),1.06,collide);
       }
     }
     camera.position.set(eye.x,1.62,eye.z);
@@ -593,7 +605,7 @@ export function createGuestRoom({renderer,canvas,onInspect,onApply,frameBottom,b
       // Recast just the audience when a friend claims or releases a bear.
       exclude=party.map(row=>row.bear);
       patrons.dispose();
-      patrons=createGuestVisitors({scene,camera,bears,exclude,shared});
+      patrons=createGuestVisitors({scene,camera,bears,exclude,shared,constrain:collide});
     }
     const ambient=patrons.step(time,dt,index,crew);
     crew?.apply(dt,time,ambient);

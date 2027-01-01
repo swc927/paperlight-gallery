@@ -1,3 +1,4 @@
+import {clearSpace} from './crowd.js';
 import {walkYaw} from './walk-direction.js';
 import {CircleGeometry,Mesh,MeshBasicMaterial,Vector3} from 'three';
 import {makeBear} from './bear-rig.js';
@@ -10,17 +11,23 @@ const turn=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 // Reordering the room or promoting a new host must never move a walking bear.
 export function arrival(rows,id){
   const here=rows.filter(r=>r.id!==id&&r.privateSalon&&r.salon);
-  const points=[[-.72,2.62],[.92,1.9],[.67,3.65],[-1.8,1.8],[-2.35,3],[2.36,2.62],
-    [-.48,1.02],[1.97,.74],[0,4.62],[-2.73,.58],[3.14,1.28],[-1.86,4.14]];
-  const [x,z]=points.find(([x,z])=>here.every(r=>Math.hypot(x-r.salon.x,z-r.salon.z)>1.09))||points[0];
+  // Reserve the rear aisle, clear of the side tables, couches and readers.
+  // Simultaneous arrivals can see an empty room. Start the search at their
+  // roster seat so neither has to wait for a packet to avoid the same spot.
+  const points=[[-.72,2.62],[.92,1.9],[.67,3.65],[-1.48,1.56],[-1.99,3.03],[1.81,2.86],
+    [-.29,1.41],[-.65,3.82],[0,4.85],[2.13,4.08],[-2.02,4.24],[1.20,4.74]];
+  const seat=Math.max(0,rows.findIndex(r=>r.id===id))%points.length;
+  const options=points.slice(seat).concat(points.slice(0,seat));
+  const [x,z]=options.find(([x,z])=>here.every(r=>Math.hypot(x-r.salon.x,z-r.salon.z)>1.09))||options[0];
   return {x,z,yaw:0,pitch:-.12};
 }
-export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,openTools,closeTools,walk}){
+export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,openTools,closeTools,walk,constrain}){
   const hud=canvas.closest('.gSalon'),layer=hud.querySelector('#gLabels'),mobile=matchMedia('(pointer:coarse)').matches;
   const shape=new CircleGeometry(.56,22),material=new MeshBasicMaterial({color:0x100617,transparent:true,opacity:.38,depthWrite:false});
   const peers=new Map(),anchor=new Vector3(),first=visit.active?arrival(visit.rows,visit.mine().id):{x:0,z:2.65,yaw:0,pitch:-.1};
   Object.assign(eye,first);
   const motion={x:eye.x,z:eye.z,yaw:Math.PI,speed:0};
+  const positions=[motion];
   let frame=0,forced=0,bubble;
   function spawn(i,id){
     const actor=makeBear(bears[i]),shadow=new Mesh(shape,material);
@@ -77,7 +84,9 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     if(motion.speed>.04){
       forced=0;motion.yaw=Math.atan2(eye.x-motion.x,eye.z-motion.z);
     }else if(performance.now()>forced)motion.yaw=eye.yaw+Math.PI;
-    motion.x=eye.x;motion.z=eye.z;
+    // A frame close-up only moves the camera. Keep one physical position
+    // for the other visitors and the pose broadcast to the room.
+    if(index<0){motion.x=eye.x;motion.z=eye.z}
     const s=Math.sin(eye.yaw),c=Math.cos(eye.yaw);
     let d=third&&index<0?3.16:0;
     for(let j=0;j<8&&d>0;j++){
@@ -94,6 +103,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     for(const [id,g] of peers)if(!others.some(r=>r.id===id&&r.bear===g.i&&r.privateSalon&&r.salon)){
       release(g);peers.delete(id);
     }
+    positions.length=1;
     let builds=mobile?1:3;
     for(const r of others){
       if(!r.privateSalon||!r.salon||!wealthTrait(bears[r.bear])||r.bear===me)continue;
@@ -103,6 +113,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
         peers.set(r.id,g=spawn(r.bear,r.id));
       }
       draw(g,r.salon,dt,index,true);
+      positions.push(g.actor.root.position);
     }
     const count=String(peers.size+1);
     if(hud.dataset.players!==count)hud.dataset.players=count;
@@ -111,10 +122,14 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     const {actor,tag,shadow}=g,body=actor.root,q=body.position;
     const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz),snap=!g.placed||d>2.1;
     const k=snap||!tag?1:1-Math.exp(-dt*13);
+    const oldX=q.x,oldZ=q.z;
     q.x+=dx*k;q.z+=dz*k;
+    // Interpolating two otherwise valid samples can cut through the inside
+    // of a corner or another player. Correct the displayed rig only.
+    if(tag)clearSpace(q,positions,1.04,constrain);
     const idle=turn(body.rotation.y,p.yaw,snap?1:Math.min(1,dt*12));
-    const speed=tag?(snap||!dt?0:Math.min(3,d*k/dt)):p.speed;
-    body.rotation.y=speed>.035?walkYaw(body.rotation.y,dx*k,dz*k,dt,idle):idle;
+    const speed=tag?(snap||!dt?0:Math.min(3,Math.hypot(q.x-oldX,q.z-oldZ)/dt)):p.speed;
+    body.rotation.y=speed>.035?walkYaw(body.rotation.y,q.x-oldX,q.z-oldZ,dt,idle):idle;
     g.placed=true;
     const distance=q.distanceToSquared(camera.position);
     anchor.set(q.x,1.87,q.z).project(camera);
@@ -132,7 +147,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     if(!mobile||!tag||inFrame&&distance<29||(frame+g.i)%(inFrame?2:4)===0)
       actor.update(performance.now()/1000,speed/.86);
   }
-  return {root,motion,first,position,reset:()=>{motion.speed=0},get action(){return props.packet(me,9)},
+  return {root,motion,first,position,positions,reset:()=>{motion.speed=0},get action(){return props.packet(me,9)},
     apply:(dt,time,actions)=>props.step(dt,time,actions),
     dispose(){
       clearTimeout(bubble);props.clear();release(self);peers.forEach(release);

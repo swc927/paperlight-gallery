@@ -1,10 +1,11 @@
+import {steer} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {isSeated} from './lounge-life.js';
 // One lightweight simulation per occupied floor runs in the hosting browser.
 // It uses the same walking and wardrobe rules as solo, with no WebGL objects.
 import {visitorPlay} from './visitor-play.js';
 import {makeAudience} from './gallery-guests.js';
-import {poolRoster} from './pool-company.js';
+import {poolRoster,deckSeats} from './pool-company.js';
 import {makeVisitorRoutes} from './visitor-route.js';
 import {makeArcadeRoutes} from './arcade-routes.js';
 import {salons,bayFor,placements,salonReadersFor} from './arcade-plan.js';
@@ -41,6 +42,7 @@ function onDeck(ids,bears){
   const home=[[-4.55,5.3],[4.8,4.1],[2.8,7.32]];
   const people=ids.map((i,k)=>proxy(i,bears,...home[k]));
   return {people,step(dt,rows){
+    const occupied=[...rows,...deckSeats];
     for(const [j,g] of people.entries()){
       const [x,z]=home[j],goal=g.encounter,p=g.root.position;
       const dx=(goal?.x??x)-p.x,dz=(goal?.x!=null?goal.z:z)-p.z;
@@ -48,11 +50,8 @@ function onDeck(ids,bears){
       const pivot=turnForVisit(g,dx,dz,dt);
       const t=pivot!=null?0:Math.min(1,dt*1.92/(d||1));
       p.x+=dx*t;p.z+=dz*t;
-      for(const other of [...rows,...people.slice(0,j).map(b=>b.root.position)]){
-        const u=p.x-other.x,v=p.z-other.z,r=Math.hypot(u,v);
-        if(r<1.16){p.x+=(r?u/r:1)*(1.16-r);p.z+=(r?v/r:0)*(1.16-r)}
-      }
-      p.z=Math.max(3.25,Math.min(8.5,p.z));
+      steer(p,{x:ox,z:oz},occupied,1.16,dt,q=>{q.z=Math.max(3.25,Math.min(8.5,q.z))});
+      occupied.push(p);
       const target=goal?.look;
       const yaw=target?Math.atan2(target.x-p.x,target.z-p.z):
         d>.1?Math.atan2(dx,dz):-Math.sign(x)*.8;

@@ -1,3 +1,4 @@
+import {clearSpace} from './crowd.js';
 import {walkYaw} from './walk-direction.js';
 import {isSeated} from './lounge-life.js';
 import {Vector3} from 'three';
@@ -54,12 +55,14 @@ export function pointedFrame({x,z,yaw},frames=[]){
   return target??{x:x+4*dx,y:2.25,z:z+4*dz};
 }
 
-function animate(friend,guest,dt,elapsed,frames){
+function animate(friend,guest,dt,elapsed,frames,occupied,limit){
   const {actor,contact}=friend,root=actor.root,p=root.position;
   const dx=guest.x-p.x,dz=guest.z-p.z,gap=Math.hypot(dx,dz);
+  const ox=p.x,oz=p.z,seated=isSeated(guest.pose);
   let speed=0;
   if(friend.snap||gap>1.8){
     p.set(guest.x,0,guest.z);
+    if(!seated)clearSpace(p,occupied,1.14,limit);
     root.rotation.y=guest.yaw;
     friend.snap=false;
   }else{
@@ -67,10 +70,13 @@ function animate(friend,guest,dt,elapsed,frames){
     // follow distance actually covered and settle if the stream pauses.
     const blend=1-Math.exp(-dt*(10+clamp(guest.speed,0,4)));
     p.x+=dx*blend;p.z+=dz*blend;
+    // Packets are already steered by the sender. Interpolating a corner
+    // can still cut across another player, so protect the rendered step.
+    if(!seated)clearSpace(p,occupied,1.14,limit);
     const angle=guest.yaw-root.rotation.y;
     const idle=root.rotation.y+Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16));
-    root.rotation.y=isSeated(guest.pose)?idle:walkYaw(root.rotation.y,dx*blend,dz*blend,dt,idle);
-    if(dt>0)speed=Math.min(4.1,gap*blend/dt);
+    root.rotation.y=seated?idle:walkYaw(root.rotation.y,p.x-ox,p.z-oz,dt,idle);
+    if(dt>0)speed=Math.min(4.1,Math.hypot(p.x-ox,p.z-oz)/dt);
   }
   p.y=guest.y||0;
   root.userData.pose=guest.pose==='runway'?'glasses':guest.pose||'';
@@ -94,13 +100,15 @@ function animate(friend,guest,dt,elapsed,frames){
 
 export function friendActors(bears,studio){
   const friends=new Map(),anchor=new Vector3(),labels=[];
+  const ground=[],bridge=[];
   let frame=0;
   function clear(){
     for(const friend of friends.values())dispose(friend);
-    friends.clear();labels.length=0;
+    friends.clear();labels.length=ground.length=bridge.length=0;
   }
-  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host,frames}){
-    frame++;labels.length=0;
+  function step({guests,scene,wing,camera,dt,elapsed,show,shadow,host,frames,local,groundLimit,bridgeLimit}){
+    frame++;labels.length=ground.length=bridge.length=0;
+    if(local)(wing===7&&local.y>1.5?bridge:ground).push(local);
     for(const g of guests){
       if(typeof g?.id!=='string'||!Number.isInteger(g.bear)||!bears[g.bear]||
          !Number.isInteger(g.wing)||!sameRoom(g.wing,wing)||
@@ -123,7 +131,9 @@ export function friendActors(bears,studio){
         tag.hidden=f.snap=true;
         continue;
       }
-      animate(f,g,dt,elapsed,frames);
+      const upstairs=wing===7&&g.y>1.5,occupied=upstairs?bridge:ground;
+      animate(f,g,dt,elapsed,frames,occupied,upstairs?bridgeLimit:groundLimit);
+      occupied.push(root.position);
       const p=root.position,eye=camera.position,dx=p.x-eye.x,dz=p.z-eye.z;
       const distance=Math.hypot(dx,dz);
       root.visible=distance>.44;contact.visible=root.visible&&!root.userData.swimming&&!isSeated(g.pose);
@@ -161,5 +171,5 @@ export function friendActors(bears,studio){
       f.tag.style.transform=`translate3d(${Math.round(f.x)}px,${Math.round(f.y)}px,0) translate(-50%,-100%)`;
     }
   }
-  return {step,clear};
+  return {step,clear,ground,bridge};
 }

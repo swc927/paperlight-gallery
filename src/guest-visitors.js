@@ -1,3 +1,4 @@
+import {steer} from './crowd.js';
 import {walkYaw} from './walk-direction.js';
 import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three';
 import {makeBear} from './bear-rig.js';
@@ -93,7 +94,7 @@ function encounter(people,camera,first,turn){
   }
 }
 
-export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mode=visitorMode()}){
+export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,constrain,mode=visitorMode()}){
   const map=shadeMap(),ground=new PlaneGeometry(1.33,.96);
   const shade=new MeshBasicMaterial({map,transparent:true,depthWrite:false});
   const people=salonReaders(bears,exclude).map((spec,i)=>{
@@ -109,6 +110,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
     scene.add(actor.root,shadow);
     return {actor,shadow,spec,clock:0,rate:1};
   });
+  const positions=people.map(p=>p.actor.root.position);
   let elapsed=0,play,fx,ready=1.8,first=1,turn=0;
   let eyeX,eyeZ,yaw,pitch,aspect;
   function mingle(dt,index,roomTime){
@@ -154,9 +156,34 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
         const lap=Math.floor(roomTime/42)+Math.max(0,roomTime%42-7)/35;
         person.clock=routes[i].period*(lap+.5-routes[i].offset);
       }else person.clock=roomTime*.64;
-      const {x,z,yaw,attention,target}=salonPose(i,person.clock);
-      const dx=x-camera.position.x,dz=z-camera.position.z;
+      const goal=salonPose(i,person.clock);
       const p=actor.root.position;
+      const others=positions.filter(q=>q!==p);
+      // Start bending the route before meeting a stationary guest. Aim at
+      // the open aisle between the inner and outer lanes in a head-on tie.
+      const {side,inner}=routes[i];
+      let closest=Infinity,bend=0;
+      for(const q of crew?.positions??[]){
+        others.push(q);
+        const dx=side*(goal.x-q.x),dz=Math.abs(goal.z-q.z);
+        if(Math.abs(dx)>=1.13||dz>=1.85||q.z>(inner?1.34:.83))continue;
+        const distance=dx*dx+dz*dz;
+        if(distance>=closest)continue;
+        closest=distance;
+        const t=clamp((1.85-dz)/1.45);
+        const pass=side*q.x<(inner?1.69:3.43)?1:-1;
+        bend=side*(pass*1.13-dx)*t*t*(3-2*t);
+      }
+      goal.x+=bend;
+      // Keep the original route clock, including the shared performance
+      // timing. Limit how fast a displaced visitor returns to the route.
+      if(person.placed||roomTime==null){
+        const dx=goal.x-p.x,dz=goal.z-p.z,d=hypot(dx,dz),limit=1.23*dt;
+        if(d>limit){goal.x=p.x+dx*limit/d;goal.z=p.z+dz*limit/d}
+      }
+      const {x,z,yaw,attention,target}=steer(goal,p,others,1.1,dt,constrain);
+      person.placed=true;
+      const dx=x-camera.position.x,dz=z-camera.position.z;
       const stepX=x-p.x,stepZ=z-p.z;
       const speed=dt>0?hypot(stepX,stepZ)/dt:0;
       p.set(x,0,z);
@@ -192,5 +219,5 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
     for(const {actor,shadow} of people){actor.dispose();shadow.removeFromParent()}
     people.length=0;ground.dispose();shade.dispose();map.dispose();
   }
-  return {step,dispose};
+  return {step,dispose,positions};
 }

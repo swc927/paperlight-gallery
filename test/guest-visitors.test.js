@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Scene,PerspectiveCamera} from 'three';
+import {arrival} from '../src/salon-party.js';
 import {companions} from '../src/companions.js';
 import {createGuestVisitors,salonPose,salonReaders} from '../src/guest-visitors.js';
 
@@ -35,7 +36,7 @@ test('All four salon visitors walk, pause at two frames and stay clear of one an
   for(const views of stops)assert.equal(views.size,2);
 });
 
-function salon(mode='watch',count=4,aspect=1.6){
+function salon(mode='watch',count=4,aspect=1.6,shared){
   const slots=[32,41,23,11].slice(0,count);
   const traits=['MICROPHONE','JOKER CARD','HAMBURGER','PLAYING CARDS'].map(Accessories=>({
     Skin:'MAGENTA',Head:'BROWN BEANIE',Clothes:'SPLICE ZEBRA PATTERN HOODIE',Bag:'GIG BAG',
@@ -45,11 +46,11 @@ function salon(mode='watch',count=4,aspect=1.6){
   const scene=new Scene(),camera=new PerspectiveCamera(aspect<1?71:60,aspect,.045,35);
   camera.position.set(0,1.62,4.91);
   camera.rotation.x=.127;
-  const visitors=createGuestVisitors({scene,camera,bears,mode});
+  const visitors=createGuestVisitors({scene,camera,bears,mode,shared});
   const people=scene.children.filter(o=>o.userData.spectator);
   let t=0;
-  function advance(seconds,index=-1){
-    for(let i=0;i<seconds*20;i++)visitors.step(t+=.05,.05,index);
+  function advance(seconds,index=-1,crew){
+    for(let i=0;i<seconds*20;i++)visitors.step(t+=.05,.05,index,crew);
   }
   const effects=()=>scene.children.filter(m=>m.isInstancedMesh&&m.visible&&m.count).map(m=>m.name);
   return {people,scene,camera,advance,effects,dispose:visitors.dispose};
@@ -121,4 +122,54 @@ test('Salon games wait until bears return to view, allowing for a camera easing 
   }
   assert.ok(played);
   dispose();assert.equal(scene.children.length,0);
+});
+
+test('Simultaneous VVIP arrivals use separate positions clear of the carts and couches',()=>{
+  const rows=Array.from({length:12},(_,id)=>({id}));
+  const entrants=rows.map(r=>arrival(rows,r.id));
+  for(const [i,{x,z}] of entrants.entries()){
+    for(const q of entrants.slice(0,i))assert.ok(Math.hypot(q.x-x,q.z-z)>1.09);
+    assert.ok(Math.abs(Math.abs(x)-2.18)>.49||Math.abs(z-1.67)>.78);
+    assert.ok(Math.abs(Math.abs(x)-3.25)>.82||Math.abs(z-2.11)>1.46);
+    assert.ok(Math.abs(x)+z<5.08*Math.SQRT2&&z<5.08);
+  }
+});
+
+test('Salon visitors pass a pair of stationary friends, then resume their gallery route',()=>{
+  const {people,advance,dispose}=salon('quiet');
+  const positions=[Object.freeze({x:-1.24,z:-1.65}),Object.freeze({x:1.24,z:-1.65})];
+  const crew={positions};
+  const previous=people.map(o=>o.position.clone()),passed=new Set(),home=new Set();
+  for(let frame=0;frame<760;frame++){
+    advance(.05,-1,crew);
+    for(const [i,body] of people.entries()){
+      const p=body.position;
+      for(const q of positions)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.09);
+      for(const other of people.slice(0,i))assert.ok(p.distanceTo(other.position)>1.09);
+      assert.ok(p.distanceTo(previous[i])<.065,'A detour must not jump straight back to its route');
+      previous[i].copy(p);
+      if(i<2&&p.z< -3.65)passed.add(i);
+      if(passed.has(i)&&p.z>0)home.add(i);
+    }
+  }
+  assert.equal(home.size,2);
+  dispose();
+});
+
+test('Shared VVIP visitors follow the same detours on both screens and late arrivals start on the current lap',()=>{
+  const clock={time:23,layers(){}};
+  const desktop=salon('quiet',4,1.6,clock),phone=salon('quiet',4,.46,clock);
+  const a={x:-1.24,z:-1.65},b={x:1.24,z:-1.65};
+  for(let frame=0;frame<400;frame++){
+    clock.time=23+frame/20;
+    desktop.advance(.05,-1,{positions:[a,b]});
+    phone.advance(.05,-1,{positions:[b,a]});
+    for(const [i,o] of desktop.people.entries()){
+      const p=o.position;
+      assert.ok(p.distanceTo(phone.people[i].position)<.001);
+      for(const q of [a,b])assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>1.09);
+      if(frame===0&&i<2)assert.ok(p.z< -2.6);
+    }
+  }
+  desktop.dispose();phone.dispose();
 });

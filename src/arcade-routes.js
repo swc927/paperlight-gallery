@@ -1,3 +1,4 @@
+import {bendStep} from './crowd.js';
 import {turnForVisit,walkYaw} from './walk-direction.js';
 import {salons,placements,readersFor,salonReadersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
@@ -34,7 +35,7 @@ function tour(room,frames,perRoom,count){
     return {route,seed,offset:phase*route.length+room.i*.763+.11*Math.sin(seed*2.16),
       before:{},goal:{},visit:{}};
   });
-  return {room,people,nearby:[],period:18.5+.48*(room.i*4%7)};
+  return {room,people,nearby:[],walkers:[],period:18.5+.48*(room.i*4%7)};
 }
 
 // Smooth acceleration and braking, with a steady pace in the middle.
@@ -106,7 +107,10 @@ function separate(a,b,room,both=false){
 }
 
 function move(group,actors,time,dt,initial){
-  const {room,people,nearby}=group;
+  const {room,people,nearby,walkers}=group;
+  // Only the occupied salon needs to steer around unscheduled crossings.
+  // One short list per room, shared with the headless host simulation.
+  if(nearby.length)for(let i=0;i<people.length;i++)walkers[i]=actors[people[i].id].root.position;
   for(const s of people){
     const p=s.p=actors[s.id].root.position,{goal,before}=s;
     before.x=p.x;before.z=p.z;
@@ -117,6 +121,10 @@ function move(group,actors,time,dt,initial){
     s.pivot=initial?null:turnForVisit(actors[s.id],goal.x-p.x,goal.z-p.z,dt);
     const k=initial?1:s.pivot!=null?0:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
+    if(nearby.length&&!initial&&k){
+      bendStep(p,before,walkers,1.37,dt);
+      if(dest) bendStep(p,before,nearby,1.18,dt);
+    }
     limit(p,room);
   }
   // Up to twelve readers per room. Check at most 66 pairs locally, never every spectator
@@ -158,8 +166,8 @@ export function makeArcadeRoutes(frames=placements,cast=frames.length){
   function update(dt,actors,player,initial,friends=[],controlled=-1){
     const user=actors[player].root.position;
     for(const g of groups)g.nearby.length=0;
-    groups[bayFor(user)].nearby.push(user);
-    for(const f of friends)groups[bayFor(f)].nearby.push(f);
+    if(!(user.y>1.5))groups[bayFor(user)].nearby.push(user);
+    for(const f of friends)if(!(f.y>1.5))groups[bayFor(f)].nearby.push(f);
     // Leave the current room to the host while it is streaming positions.
     for(const g of groups)if(g!==groups[controlled])move(g,actors,time,dt,initial);
   }

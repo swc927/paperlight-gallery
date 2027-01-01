@@ -177,7 +177,8 @@ export function linkRoom({joinCode,preferred,start,changed,stopped,denied,receiv
             send(conn,{type:'full'});
             pending.delete(g);setTimeout(()=>conn.close(),400);return;
           }
-          if(!room.add(id,msg.bear,{...host,privateSalon:false,salon:null,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
+          const landing=stage?.arrival?.(host,list);
+          if(!room.add(id,msg.bear,{...host,...landing,privateSalon:false,salon:null,speed:0,pose:'',round:null,action:null,points:0}))return g.drop();
         }
         pending.delete(g);guests.set(id,g);g.ready=true;g.last=now;publish();return;
       }

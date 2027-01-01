@@ -56,8 +56,8 @@ test('full arrival loop with moving readers, mobile limit, map travel and photo 
     const guards=visible(scene);
     assert.equal(guards.length,i===0?1:2);
     for(const guard of guards){
-      assert.ok(gap(guard.position,focus)>1.08);
-      for(const g of readers)assert.ok(gap(guard.position,g.root.position)>.91);
+      assert.ok(gap(guard.position,focus)>1.15);
+      for(const g of readers)assert.ok(gap(guard.position,g.root.position)>1.15);
       assert.ok(!guard.userData.collection&&!guard.userData.spectator);
     }
   }
@@ -71,6 +71,98 @@ test('full arrival loop with moving readers, mobile limit, map travel and photo 
   assert.equal(built.size,10);
   team.hide();
   assert.equal(visible(scene).length,0);
+});
+
+test('the patrol sees the rendered card player approaching its post, including while the route proxy stays at a print',()=>{
+  const camera={...eye,y:4};
+  for(const dt of [.05,1/60]){
+    const scene=new Scene(),team=createPatrols(scene,7);
+    const position=new Vector3(),visitor={root:{position:{x:-28,z:-14}},
+      rig:{root:{position,visible:true}},encounter:{x:-22,z:-6.45}};
+    let previous,movedEarly=false;
+    for(let i=0;i*dt<8;i++){
+      const time=i*dt,u=Math.max(0,Math.min(1,(time-.6)/1.9));
+      position.set(-24.58+2.58*u,0,-3.85-2.6*u);
+      team.step(time,dt,camera,focus,[visitor],null,true);
+      const g=visible(scene).find(o=>o.userData.patrol===1);
+      assert.ok(g);
+      const p=g.position;
+      assert.ok(gap(p,position)>1.15&&gap(p,focus)>1.15);
+      assert.ok(gap(p,salons[0])>=3.89&&gap(p,salons[0])<=8.33);
+      if(time<1.65&&p.z> -5.7)movedEarly=true;
+      if(previous){
+        const step=p.clone().sub(previous);
+        assert.ok(step.length()<=1.83*dt);
+        if(step.length()>1e-5)assert.ok(step.normalize().dot(g.getWorldDirection(new Vector3()))>.92);
+      }
+      previous=p.clone();
+    }
+    assert.ok(movedEarly,'reacted before contact');
+  }
+});
+
+test('clear the mobile approach and rendered multiplayer positions, ignoring the bridge above',()=>{
+  const camera={...eye,y:4};
+  const post=circuit(assignments(salons)[0],1);
+  const upstairs={...post,y:4,wing:7};
+  const scene=new Scene(),team=createPatrols(scene,7);
+  team.step(1,.05,camera,upstairs,[],null,true,null,[upstairs]);
+  assert.ok(gap(visible(scene)[0].position,post)<1e-6);
+  const visitor={root:{position:{x:-20.44,z:-7.1}},rig:{root:{visible:true}}};
+  const friend=new Vector3(),shared={time:0,roster:[{...focus,wing:7,y:0},upstairs]};
+  for(let i=0;i<480;i++){
+    const time=shared.time=i/60,u=Math.max(0,Math.min(1,(time-3.95)/2.17));
+    friend.set(-15.66-3.74*u,0,-7.01+1.11*u);
+    team.step(time,1/60,camera,focus,[visitor],shared,true,null,[focus,friend]);
+    const guard=visible(scene).find(o=>o.userData.patrol===1);
+    assert.ok(guard);
+    for(const p of [visitor.root.position,friend,focus])assert.ok(gap(guard.position,p)>1.15);
+  }
+});
+
+test('two players approaching the outer wall see the same guard on the inner path',()=>{
+  const camera={...eye,y:4},a=new Vector3(),b=new Vector3();
+  const peers=[[a,b],[b,a]].map(ground=>{
+    const scene=new Scene(),team=createPatrols(scene,7);
+    return time=>{
+      const roster=ground.map(p=>({...p,wing:7}));
+      team.step(time,1/60,camera,ground[0],[],{time,roster},true,null,ground);
+      return visible(scene).find(g=>g.userData.patrol===1).position;
+    };
+  });
+  let prev;
+  for(let i=0;i<270;i++){
+    const t=i/60,u=Math.max(0,Math.min(1,(t-.3)/1.3));
+    a.set(-20.74-1.02*u,0,-5.35+2.58*u);
+    b.set(-22.14-.9*u,0,-5.8+2.68*u);
+    const [host,guest]=peers.map(step=>step(t));
+    assert.ok(gap(host,guest)<.01);
+    assert.ok(gap(host,a)>1.15&&gap(host,b)>1.15);
+    assert.ok(host.z<Math.min(a.z,b.z));
+    if(prev)assert.ok(gap(prev,host)<1.83/60);
+    prev=host.clone();
+  }
+});
+
+test('a sprint through the patrol path leaves room to sidestep in either direction',()=>{
+  for(const direction of [-1,1]){
+    const camera={...eye,y:4},me=new Vector3(-24,0,-3),friend=new Vector3();
+    const scene=new Scene(),team=createPatrols(scene,7);
+    let previous;
+    for(let i=0;i<210;i++){
+      const time=i/60;
+      friend.set(-22,0,-5.97+direction*3.6*(time-1.9));
+      team.step(time,1/60,camera,me,[],null,true,null,[friend]);
+      const guard=visible(scene).find(g=>g.userData.patrol===1);
+      assert.ok(gap(guard.position,friend)>1.15);
+      if(previous){
+        const delta=guard.position.clone().sub(previous);
+        assert.ok(delta.length()<.035);
+        if(delta.length()>.0007)assert.ok(delta.normalize().dot(guard.getWorldDirection(new Vector3()))>.9);
+      }
+      previous=guard.position.clone();
+    }
+  }
 });
 
 test('a guard yielding to a friend pivots first and walks forward on both legs of the detour',()=>{
@@ -126,4 +218,19 @@ test('late joiners use the room clock and ignore friends in another wing or VVIP
   assert.equal(solo.length,2);
   assert.deepEqual(sample(50,[{...nearby,wing:4},{...nearby,privateSalon:true}]),solo);
   assert.notDeepEqual(sample(50,[nearby]),solo);
+});
+
+test('first room clock correction does not jump a nearby guard into a different lane',()=>{
+  const scene=new Scene(),team=createPatrols(scene,7),camera={...eye,y:4};
+  const me=new Vector3(-20.74,0,-5.35),friend=new Vector3(-22.14,0,-5.80);
+  const roster=[me,friend].map(p=>({...p,wing:7}));
+  const step=time=>{
+    team.step(1.71,1/60,camera,me,[],{time,roster},true,null,[me,friend]);
+    return visible(scene).find(g=>g.userData.patrol===1).position.clone();
+  };
+  team.step(1.69,1/60,camera,me,[],null,true);
+  const first=step(null);
+  const next=step(.15);
+  assert.ok(gap(first,next)<1.83/60);
+  assert.ok(gap(next,me)>1.15&&gap(next,friend)>1.15);
 });

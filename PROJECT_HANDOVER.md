@@ -1,5 +1,15 @@
 # PhantaBear handover
 
+## 2.6.4 · Passing other bears
+
+Previous source `d30118f` and player `941e98a`. Follow the 2.6.0 fast public build procedure. Restore the previous reviewed index in a new commit for rollback. The 65 external assets, 93-print collection, room protocol and server endpoints stay the same.
+
+1. `src/crowd.js` bends short steps towards open space and checks again after blending movement or sliding along a wall. Test a head-on pass, a tight corner and the separate bridge floor. Keep the checks local to the occupied room. A seat has its own position even when a camera moves to inspect a painting.
+2. `src/guard-patrol.js` measures nearby movement, chooses a lane around a reader or group and turns the guard before striding. Keep the guard moving smoothly through the first room clock correction. At the VVIP entrance preserve the carpet between the two stationary guards.
+3. `src/friend-link.js` reserves an arrival beside the host before the first snapshot. Each peer steers its own bear. Apply final separation on the displayed players, shared visitors and patrols in that order. A player walking onto the roof has priority over a swimmer. Keep the float inside the water and clear of the other swimmers.
+4. Run `npm test` and serve the public build over localhost with PLAYER_URL set. Run `node test/crowd.mjs` and repeat with `--webkit`. Use `--room` to isolate the local two-screen crossing. Look for steps over 0.45 m, sustained backward movement and centre gaps below 1.02 m. Compare the actual positions on both screens after the players stop. The paired test supplies a local transport. Run `node test/room-capacity.mjs`, `node test/room-salon.mjs` and `node test/room-swim.mjs` separately for room networking and handoff.
+5. Repeat the guard patrol, radio, walk direction, seating and mobile entry checks. The browser measurements cover simulated phone screens. Long props can reach beyond the body clearance, and network delay can briefly change the exact path seen by another player.
+
 ## 2.6.3 · Bouncer walkie-talkies
 
 Previous source `dc6edfc` and player `bd1e9f6`. Follow the 2.6.0 fast public build and release procedure. Use the existing media. To roll back, restore that earlier reviewed index in a new release commit. No server or checkout changes.

@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {makeBear} from './bear-rig.js';
+import {steer} from './crowd.js';
+import {walkYaw} from './walk-direction.js';
 import {waterActor} from './swimming.js';
 
 const {sin,cos,PI}=Math;
@@ -44,6 +46,22 @@ export function poolRoster(count,reserved){
     used.add(n);return n;
   });
 }
+// These seats are fixed even when a distant model has not loaded yet.
+export const deckSeats=[{x:-4.86,z:2.18},{x:12.68,z:-2.39},{x:-12.68,z:-6.17}];
+function insideWater(p){
+  p.x=T.MathUtils.clamp(p.x,-7.87,7.87);p.z=T.MathUtils.clamp(p.z,-8.92,.94);
+}
+export function swimStep(p,i,clock,dt,avoid,fresh){
+  const path=lane(i,clock);
+  if(!fresh){
+    const dx=path.x-p.x,dz=path.z-p.z;
+    const k=Math.min(1-Math.exp(-dt*10),dt*2.7/(Math.hypot(dx,dz)||1));
+    path.x=p.x+dx*k;path.z=p.z+dz*k;
+  }
+  steer(path,p,avoid,i===3?1.62:1.24,fresh?0:dt,insideWater);
+  return path;
+}
+
 export function poolCompany(scene,bears,studio){
   const seats=[],ring=floatRing();
   ring.visible=false;scene.add(ring);
@@ -55,7 +73,7 @@ export function poolCompany(scene,bears,studio){
   function leave(){
     seats.forEach((_,i)=>release(i));key='';ring.visible=false;
   }
-  function step(t,dt,camera,low,cast,guests,me,group,sharedTime=null){
+  function step(t,dt,camera,low,cast,guests,me,group,sharedTime=null,rendered=[]){
     const reserved=guests.length?guests.map(g=>g.bear):cast;
     const next=reserved.join(',');
     if(next!==key){
@@ -64,7 +82,7 @@ export function poolCompany(scene,bears,studio){
       ids=available;key=next;
     }
     clock=sharedTime??clock+dt;
-    const avoid=[me,...guests.map(g=>g)];
+    const avoid=rendered.length?rendered.slice():[me];
     const eye=camera.position;
     let spawned=0;
     for(let i=0;i<ids.length;i++){
@@ -76,31 +94,24 @@ export function poolCompany(scene,bears,studio){
       const rig=seats[i],root=rig.root,p=root.position;
       let speed=0;
       if(i<4){
-        const path=lane(i,clock);
-        let x=path.x,z=path.z;
-        for(const other of avoid){
-          if(!other||other.wing!=null&&other.wing!==8)continue;
-          const dx=x-other.x,dz=z-other.z,dist=Math.hypot(dx,dz),limit=i===3?1.62:1.24;
-          if(dist<limit){
-            const bias=(limit-dist)/Math.max(.001,dist);
-            x+=dx*bias;z+=dz*bias;
-          }
-        }
-        const k=root.userData.swim?1-Math.exp(-dt*10):1;
-        p.x+=(T.MathUtils.clamp(x,-7.87,7.87)-p.x)*k;
-        p.z+=(T.MathUtils.clamp(z,-8.92,.94)-p.z)*k;
-        speed=path.speed;root.rotation.y=path.yaw;
+        const fresh=!root.userData.swim;
+        const path=swimStep(p,i,clock,dt,avoid,fresh);
+        const dx=path.x-p.x,dz=path.z-p.z;
+        speed=fresh||!dt?path.speed:Math.min(3,Math.hypot(dx,dz)/dt);
+        root.rotation.y=fresh||i===3?path.yaw:walkYaw(root.rotation.y,dx,dz,dt,root.rotation.y);
+        p.x=path.x;p.z=path.z;
+        avoid.push(p);
         waterActor(root,speed,t,dt,i===3);
         if(i===3){
           ring.position.set(p.x,p.y+.674,p.z);
           ring.rotation.set(-PI/2+.039*sin(t*2),.025*cos(t*2.22),.21*sin(t*.53));
         }
       }else if(i===4){
-        p.set(-4.86,-.30,2.18);root.rotation.y=PI+.28;
+        p.set(deckSeats[0].x,-.30,deckSeats[0].z);root.rotation.y=PI+.28;
         root.userData.pose='sitCoffee';
       }else{
         const side=i===5?1:-1;
-        p.set(side*12.68,.21,side>0?-2.39:-6.17);root.rotation.y=-side*PI/2;
+        p.set(deckSeats[i-4].x,.21,deckSeats[i-4].z);root.rotation.y=-side*PI/2;
         root.userData.pose=i===5?'sitCoffee':'sit';
       }
       const d=(eye.x-p.x)**2+(eye.z-p.z)**2;
