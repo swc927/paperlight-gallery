@@ -62,7 +62,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
       walk();
       if(point){
         motion.yaw=Math.atan2(point.x-eye.x,point.z-eye.z);
-        const side=choice===3?-Math.PI+.43:choice===2?-.28:-.59;
+        const side=choice===3?-Math.PI+.35:choice===2?-.28:-.59;
         for(const offset of [side,-side,-1.2,1.2,Math.PI]){
           artView=motion.yaw+offset;
           if(eye.x*Math.sin(artView)+eye.z*Math.cos(artView)<3.2)break;
@@ -136,7 +136,10 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
     const pitch=detail?-.03:artView!=null?-.12:service?-.13:d?Math.min(.45,eye.pitch):eye.pitch;
     camera.position.set(eye.x+d*s,detail?1.48:service||artView!=null?1.21:d?Math.max(.8,Math.min(4.8,2.05-d*Math.sin(pitch))):1.62,eye.z+d*c);
     camera.rotation.set(pitch,yaw,0,'YXZ');
-    if(detail&&d)camera.lookAt(eye.x+Math.sin(motion.yaw)*1.24,1.34,eye.z+Math.cos(motion.yaw)*1.24);
+    if(detail&&d){
+      const lead=Math.min(.84,.108*d/Math.max(.1,Math.abs(Math.sin(yaw-motion.yaw))));
+      camera.lookAt(eye.x+Math.sin(motion.yaw)*lead,1.34,eye.z+Math.cos(motion.yaw)*lead);
+    }
     camera.updateMatrixWorld();
     draw(self,motion,dt,index,!!d);
     const others=visit.others();

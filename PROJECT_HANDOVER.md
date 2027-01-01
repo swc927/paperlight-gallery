@@ -8,6 +8,12 @@ Previous source `b6490cc`, previous Pages release `8032880`. Use the 2.6.0 fast 
 2. **Props → Art gestures** in both galleries and the theatre uses the regular social action channel. Only the four variant indices and a local frame index are accepted for the new action, with no partner target. Old builds skip unknown actions. Reload all peers. The stroke effect reuses the existing instanced pool. Gestures are separate from account, favourite and public reaction operations.
 3. Run `npm test`. Serve dist/pages on loopback and set PLAYER_URL. Run `node test/room-sync.mjs --art` with and without `--webkit`. Two local browser contexts use a simulated transport and verify all five strokes appear and clear for each player in both spaces. Run `node test/room-props.mjs` and `node test/room-salon.mjs` for real Friends signalling. Check `node test/mobile.mjs`, `node test/fast-player.mjs` and `node test/swipe.mjs` in Chromium and WebKit. Try all four actions on the live player after comparing the release bytes, including stop and camera return. No wallet is required.
 
+### Reaction checks on 1 January 2027
+
+Source `97611c5` and first player `44a7551` passed the 260 unit tests, local two-browser gesture checks, real Friends prop and VVIP tests and a simulated checkout. Chromium and WebKit covered 11 emulated phone and tablet sizes. Both Hostinger addresses and GitHub Pages matched the 8,470,905-byte build. All four gestures worked in the gallery and VVIP on the public site. The hands-off check detected nods, leaning, tracing and pointing. The 320px reduced motion check suppressed ambient nods and the star trail.
+
+The live recording revealed a crowded portrait angle that could place the player's bear outside the shot. The follow-up camera change prefers either shoulder for a detail and limits the horizontal offset according to the available camera distance. Repeat all four gestures with a visitor crossing the camera path. No server, wallet or asset changes are needed.
+
 ## 2.7.2 · Swipe navigation, VVIP refreshments and concert photographs
 
 Previous source `d1bdc68`, previous Pages release `a5a4e8b`. The 2.6.0 fast build procedure still applies. Reuse the last approved public player, the 65 media files and all six credited photographs. Restore only the previous index for a rollback. The fast build puts the second stylesheet after the photo fallback link and includes both exact hashes in the page policy.

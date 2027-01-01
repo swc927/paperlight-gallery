@@ -196,11 +196,12 @@ function stageProp(kind,target,art,choice){
       a.root.rotation.y=facing;
       // Borrow a close-up, preserving the room camera and the selected print.
       // For a detail, look past the pointing shoulder toward the work itself.
-      const detail=choice===3,side=detail?-pi+.43:choice===2?-.28:-.51;
+      const detail=choice===3,side=choice===2?-.28:-.51;
       const nearby=[...(patrons?.guests??[]),...(visit?.others()??[])];
-      for(const offset of [side,detail?-pi+.55:-side,-1.21,1.21,pi]){
+      const angles=detail?[-pi+.38,pi-.38,-pi+.24,pi-.24,-pi+.65,pi-.65,pi]:[side,-side,-1.21,1.21,pi];
+      for(const offset of angles){
         const az=facing+offset;
-        const d=boom(p,Math.sin(az),Math.cos(az),2.56);
+        const d=boom(p,Math.sin(az),Math.cos(az),detail?3.12:2.56);
         if(d<2.05)continue;
         const eye=new V(p.x+Math.sin(az)*d,detail?1.67:1.24,p.z+Math.cos(az)*d);
         if(offset!==pi&&nearby.some(g=>{
@@ -210,8 +211,11 @@ function stageProp(kind,target,art,choice){
         const focus=p.clone();
         focus.y=detail?1.38:.94;
         if(detail){
-          focus.x+=Math.sin(facing)*1.19;
-          focus.z+=Math.cos(facing)*1.19;
+          // Keep the bear inside the portrait safe area even if a bystander
+          // forces a wider angle or a wall shortens the camera boom.
+          const lead=Math.min(1.18,.105*d/Math.max(.1,Math.abs(Math.sin(offset))));
+          focus.x+=Math.sin(facing)*lead;
+          focus.z+=Math.cos(facing)*lead;
         }
         meetView={art,eye,focus,mid:p.clone(),weight:1,yaw,trick:true};
         break;
