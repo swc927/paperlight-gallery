@@ -140,14 +140,17 @@ export function makeProps({bears,hud,menu,close,exit,face,context,stage,change,n
       const {kind,variant,target:id}=run.data,age=clock-run.start,duration=durations[kind];
       const source=fxByBear.get(run.me),target=fxByBear.get(id);
       if(!source||age>=duration)continue;
-      // A companion pauses to see the trick. Real players always retain control.
+      // Only an idle spectator should turn to watch a trick. Leave both the
+      // walking path and another player's heading under their own control.
       if(target&&target!==c.root&&!others.some(r=>r.bear===id)&&!sitting(target)){
         const p=target.position;
+        if(run.mark&&distance(p,run.mark)<=.035*dt){
+          const weight=Math.min(1,Math.max(0,(duration-age)*2));
+          const delta=Math.atan2(source.position.x-p.x,source.position.z-p.z)-target.rotation.y;
+          target.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,age*3)*weight;
+        }
         run.mark??=p.clone();
-        const weight=Math.min(1,Math.max(0,(duration-age)*2));
-        p.lerp(run.mark,weight);
-        const delta=Math.atan2(source.position.x-p.x,source.position.z-p.z)-target.rotation.y;
-        target.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,age*3)*weight;
+        run.mark.copy(p);
       }
       const near=target&&target!==source&&distance(source.position,target.position)<5&&
         Math.abs(source.position.y-target.position.y)<1;

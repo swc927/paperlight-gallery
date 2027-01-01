@@ -1,3 +1,4 @@
+import {turnForVisit,walkYaw} from './walk-direction.js';
 import {salons,placements,readersFor,salonReadersFor,arcadeConstrain,bayFor} from './arcade-plan.js';
 import {clamp} from './world.js';
 
@@ -113,7 +114,8 @@ function move(group,actors,time,dt,initial){
     const dest=actors[s.id].encounter;
     if(dest?.x!=null){goal.x=dest.x;goal.z=dest.z}
     // Cap the return to a route after stepping around a player.
-    const k=initial?1:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
+    s.pivot=initial?null:turnForVisit(actors[s.id],goal.x-p.x,goal.z-p.z,dt);
+    const k=initial?1:s.pivot!=null?0:Math.min(1,dt*1.95/(distance(p,goal)||1e-9));
     p.x+=(goal.x-p.x)*k;p.y=0;p.z+=(goal.z-p.z)*k;
     limit(p,room);
   }
@@ -134,10 +136,11 @@ function move(group,actors,time,dt,initial){
     actor.speed=dt&&moved>1e-6?Math.min(2.4,moved/dt):0;
     const travel=actor.speed?facing(before,p):s.heading,look=facing(p,stop.point);
     const yaw=actor.encounter?.look?facing(p,actor.encounter.look):look+(1-attention)*delta(look,travel);
-    rotation.y=initial?yaw:rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt);
+    const idle=s.pivot??(rotation.y+clamp(delta(rotation.y,yaw),-5*dt,5*dt));
+    rotation.y=initial?yaw:walkYaw(rotation.y,p.x-before.x,p.z-before.z,dt,idle);
     visit.frame=stop.frame;
     visit.target=stop.point;
-    visit.phase=actor.speed?'walk':attention===1&&Math.abs(delta(rotation.y,look))<.01?'view':'turn';
+    visit.phase=actor.speed?'walk':s.pivot==null&&attention===1&&Math.abs(delta(rotation.y,look))<.01?'view':'turn';
     visit.tilt=attention*Math.atan2(stop.point.y-actor.height+.3,distance(p,stop.point));
     visit.lookX=attention*(.115*Math.sin(.89*time+2.7*seed)+.05*Math.cos(1.4*time+seed));
     visit.lookY=clamp(.78*visit.tilt+.045*attention*Math.sin(1.2*time+seed),-.2,.34);

@@ -1,3 +1,4 @@
+import {walkYaw} from './walk-direction.js';
 import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,PlaneGeometry} from 'three';
 import {makeBear} from './bear-rig.js';
 import {handheld,durations} from './social-actions.js';
@@ -156,11 +157,13 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       const {x,z,yaw,attention,target}=salonPose(i,person.clock);
       const dx=x-camera.position.x,dz=z-camera.position.z;
       const p=actor.root.position;
-      const speed=dt>0?hypot(x-p.x,z-p.z)/dt:0;
+      const stepX=x-p.x,stepZ=z-p.z;
+      const speed=dt>0?hypot(stepX,stepZ)/dt:0;
       p.set(x,0,z);
       const other=partner?.actor.root.position;
       const diff=(other?atan2(other.x-x,other.z-z):yaw)-actor.root.rotation.y;
-      actor.root.rotation.y+=Math.max(-4.6*dt,Math.min(4.6*dt,atan2(sin(diff),cos(diff))));
+      const idle=actor.root.rotation.y+Math.max(-4.6*dt,Math.min(4.6*dt,atan2(sin(diff),cos(diff))));
+      actor.root.rotation.y=speed>3?yaw:walkYaw(actor.root.rotation.y,stepX,stepZ,dt,idle);
       shadow.position.set(x,.009,z);
       // Keep the visitor out of a close-up and clear of the camera near plane.
       const a=camera.rotation.y,forward=-dx*sin(a)-dz*cos(a),across=dx*cos(a)-dz*sin(a);
@@ -168,7 +171,7 @@ export function createGuestVisitors({scene,camera,bears=[],exclude=[],shared,mod
       actor.root.visible=shadow.visible=visible;
       const respond=person===play?.target&&play.action.age>play.action.duration*.64;
       actor.root.userData.pose=respond&&['mic','cards','radio'].includes(play.action.kind)?'cheer':'';
-      actor.update(elapsed,speed/.86,false,false,false,partner?{
+      actor.update(elapsed,speed>3?0:speed/.86,false,false,false,partner?{
         phase:'social',mood:respond?'laugh':'smile',lookX:0,lookY:.03,tilt:.04*sin(elapsed*3+i)
       }:{
         target,phase:attention===1&&speed<.001?'view':'walk',

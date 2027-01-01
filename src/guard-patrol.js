@@ -49,6 +49,40 @@ export function passingLane(p,players,readers){
   return shift;
 }
 
+// The circuit describes the destination and the stationary lookout angle.
+// Follow the actual displacement around readers, even during a lookout stop.
+function approach(unit,p,lane,clock,dt){
+  const fresh=unit.last==null||Math.abs(clock-unit.last)>.3;
+  unit.last=clock;
+  if(fresh){
+    unit.lane=lane;
+    unit.stride=p.distance;
+  }else{
+    unit.lane+=clamp(damp(unit.lane,lane,5,dt)-unit.lane,-1.34*dt,1.34*dt);
+  }
+  p.x+=unit.lane*p.dx;p.z+=unit.lane*p.dz;
+  if(!fresh){
+    const dx=p.x-unit.x,dz=p.z-unit.z,d=Math.hypot(dx,dz);
+    // Ignore the final centimetres of lane settling at a stop so they
+    // don't interrupt the scan. At walking speed use even tiny frame steps.
+    const travel=d>.018||(p.speed>.01&&d>1e-7);
+    const a=(travel?atan2(dx,dz):p.yaw)-unit.yaw;
+    const delta=atan2(sin(a),cos(a)),turn=clamp(delta,-3.9*dt,3.9*dt);
+    p.yaw=unit.yaw+turn;
+    // Turn on the spot first. Release the stride over the last 20 degrees.
+    const aligned=1-smoothstep(Math.abs(delta-turn),.06,.35);
+    const moved=travel?Math.min(d,1.82*dt)*aligned:0;
+    const k=moved/(d||1);
+    p.x=unit.x+dx*k;p.z=unit.z+dz*k;
+    p.speed=dt>0?moved/dt:0;
+    // Each boot sweeps an arc 18 cm from the centre during a pivot.
+    const pivot=.181*Math.abs(turn)*(1-smoothstep(p.speed,0,.44));
+    p.pivot=dt>0?pivot/dt:0;
+    unit.stride+=moved+pivot;
+  }
+  unit.x=p.x;unit.z=p.z;unit.yaw=p.yaw;
+}
+
 export function createPatrols(scene,wing){
   const team=assignments(salons);
   let clock;
@@ -74,17 +108,7 @@ export function createPatrols(scene,wing){
       if(!home&&gap2(unit.room,camera)>26**2)continue;
       const p=circuit(unit,clock);
       if(!home&&(gap2(p,camera)>18**2||!arcadeSight(camera,p)))continue;
-      const lane=passingLane(p,players,readers);
-      const fresh=unit.last==null||Math.abs(clock-unit.last)>.3;
-      const shift=fresh?0:clamp(damp(unit.lane,lane,5,dt)-unit.lane,-1.34*dt,1.34*dt);
-      unit.lane=fresh?lane:unit.lane+shift;
-      unit.last=clock;
-      p.x+=unit.lane*p.dx;p.z+=unit.lane*p.dz;
-      // Side steps count toward the stride even while yielding at a stop.
-      const moved=fresh?0:Math.hypot(p.x-unit.x,p.z-unit.z);
-      unit.stride=fresh?p.distance:unit.stride+moved;
-      unit.x=p.x;unit.z=p.z;
-      if(!fresh&&dt>0)p.speed=moved/dt;
+      approach(unit,p,passingLane(p,players,readers),clock,dt);
       if(gap2(camera,p)<.86**2||obscuresPlayer(p,camera,player)||gap2(player,p)<.66**2)continue;
       near.push({unit,p,rank:gap2(camera,p)+(home?0:1000)});
     }
@@ -109,7 +133,7 @@ export function createPatrols(scene,wing){
       unit.gaze=damp(unit.gaze??gaze,gaze,7,dt);
       const {root,step}=unit.guard;
       root.visible=true;root.position.set(p.x,0,p.z);root.rotation.y=p.yaw;
-      step(clock,0,{speed:p.speed,distance:unit.stride,look:unit.gaze,attention});
+      step(clock,0,{speed:p.speed,pivot:p.pivot,distance:unit.stride,look:unit.gaze,attention});
     }
   }
   return {step,hide};

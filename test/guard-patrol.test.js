@@ -73,6 +73,43 @@ test('full arrival loop with moving readers, mobile limit, map travel and photo 
   assert.equal(visible(scene).length,0);
 });
 
+test('a guard yielding to a friend pivots first and walks forward on both legs of the detour',()=>{
+  const post=circuit(assignments(salons)[0],1);
+  const me={...focus,y:0,wing:7},friend={x:post.x+.6,z:post.z-.2,y:0,wing:7};
+  for(const dt of [.05,1/60]){
+    const scene=new Scene(),patrol=createPatrols(scene,7);
+    const travel=new Vector3(),forward=new Vector3();
+    let previous,yaw,out=false,back=false,pivot=false;
+    for(let i=0;i*dt<5;i++){
+      const time=.8+i*dt,roster=time>1&&time<2.1?[me,friend]:[me];
+      patrol.step(time,dt,eye,focus,[],{time,roster},true);
+      const guard=visible(scene).find(g=>g.userData.patrol===1);
+      assert.ok(guard);
+      const left=guard.getObjectByName('Guard left boot'),right=guard.getObjectByName('Guard right boot');
+      if(previous){
+        travel.subVectors(guard.position,previous);
+        const turn=Math.abs(guard.rotation.y-yaw);
+        assert.ok(turn<=4*dt,'no instant about-face');
+        assert.ok(travel.length()<=1.83*dt,'bounded catch-up speed');
+        if(travel.length()>1e-6){
+          out||=travel.z>.5*dt;
+          back||=travel.z<-.5*dt;
+          travel.normalize();
+          assert.ok(guard.getWorldDirection(forward).dot(travel)>.93,'boots lead the walk');
+          assert.ok(guard.getObjectByName('Guard coat').getWorldDirection(forward).dot(travel)>.74,'coat faces forward');
+          assert.ok(guard.getObjectByName('Guard head').getWorldDirection(forward).dot(travel)>0,'glance stays in front');
+        }else if(turn>2*dt&&Math.max(left.position.y,right.position.y)>.17){
+          pivot=true;
+          assert.equal(Math.abs(left.position.z),0);
+          assert.equal(Math.abs(right.position.z),0);
+        }
+      }
+      previous=guard.position.clone();yaw=guard.rotation.y;
+    }
+    assert.ok(out&&back&&pivot,'stepped out, turned in place and walked back');
+  }
+});
+
 test('late joiners use the room clock and ignore friends in another wing or VVIP',()=>{
   function sample(local,others){
     const scene=new Scene(),patrol=createPatrols(scene,7);

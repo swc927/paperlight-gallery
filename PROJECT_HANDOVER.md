@@ -1,5 +1,14 @@
 # PhantaBear handover
 
+## 2.6.2 · Forward walking
+
+Previous source `ac93bc3` and player `38ed58b`. Use the 2.6.0 public build and deployment procedure with the existing media. Roll back by restoring the previous reviewed index in a new release commit. No server changes.
+
+1. Visitors could face a scheduled print or a conversation partner while travelling elsewhere. Guards also retained their lookout heading during a detour. In `src/walk-direction.js` the body follows the actual horizontal step after collision resolution. A change in destination can trigger a pivot. Stationary bears retain their viewing and social poses. For solo prop demonstrations the recipient pauses on its route, preventing a jump back to a moving route.
+2. `src/guard-patrol.js` steers the bouncer through a turn before advancing. `src/doormen.js` animates a weight shift and boot lift during the pivot. Friends use movement between rendered positions while catching up to shared samples. Keep local +Z as the forward direction.
+3. Run `npm test`, then serve the fast public build and run `node test/walk-direction.mjs` and `node test/walk-direction.mjs --webkit` with a localhost PLAYER_URL. Compare torso orientation with displacement for visitors, guards, keyboard, tap and the Chromium touch stick. The planted foot should sweep toward local -Z. Exclude camera cuts, respawns and submillimetre jitter. Keep checking both physical phones and crowded rooms on slower connections.
+4. The previous build showed a continuous 3.70 m reverse walk by a desktop reader and 0.60 m by a guard. Both browser engines on the corrected build reported zero sustained reverse distance in the opening sequence on desktop and 390 × 844 emulation. The full 205-test suite passed including 60-second shared walking samples in the gallery, theatre and pool deck. These checks measure the tested paths only.
+
 ## 2.6.1 · Gallery patrols
 
 The public player adds ten roaming bouncers while keeping both VVIP doormen at the door. Source is on `feature/portrait-bears`, the static player on `gh-pages`. Previous known good commits are `60e5c6b` and `01c862f`. For rollback restore that index in a new publish commit. Keep the existing 65 media files, server settings, artwork, analytics and payment services.

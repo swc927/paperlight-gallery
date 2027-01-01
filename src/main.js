@@ -1,3 +1,4 @@
+import {turnForVisit,walkYaw} from './walk-direction.js';
 import {startPlayerStats,recordPlay,togglePlayerStats,privacyMenu} from './player-stats.js';
 import {waterDepth,waterActor,dryActor,poolTarget,splash} from './swimming.js';
 import {poolCompany} from './pool-company.js';
@@ -168,7 +169,13 @@ function equipProp(id){
     setTimeout(()=>{propSwitch=false},8000);
   }else{playBear(id);props.open()}
 }
+let propViewer;
+function releaseViewer(){
+  if(propViewer)delete propViewer.encounter;
+  propViewer=null;
+}
 function stageProp(kind,target){
+  releaseViewer();
   const a=actors[player],p=a.root.position;
   emote='';studyView=autowalk=aimDrag=meetView=null;
   first=false;guide=-1;walkShow=null;updateView();
@@ -180,6 +187,13 @@ function stageProp(kind,target){
     pitch=.094;range=targetDistance=3.05;
     meetView={mid:p.clone(),weight:1,yaw,trick:true};
     return;
+  }
+  // Pause a solo recipient in the walking simulation. Pinning only the
+  // rendered model lets its route run ahead and pulls it back at release.
+  if(!visit.active&&inTribute()){
+    pauseVisitors();
+    propViewer=galleryCast().find(g=>!g.seated&&(g.rig?.root??g.root)===target);
+    if(propViewer)propViewer.encounter={x:q.x,z:q.z,look:p};
   }
   // Stage the pair from the side. Sample both standing positions and
   // camera rays so a wall, pool or sofa cannot split the two participants.
@@ -1187,7 +1201,11 @@ function movePlayer(dt) {
     if(p.z> -1.16&&Math.abs(p.x-threshold.x)<.98&&p.z>oz&&oz<=-1.16)return throughDoor();
   }
   a.speed=dt?Math.hypot(p.x-ox,p.z-oz)/dt:0;
-  if(v.lengthSq()>.005)a.root.rotation.y=turn(a.root.rotation.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
+  if(v.lengthSq()>.005){
+    const r=a.root.rotation;
+    const intent=turn(r.y,Math.atan2(v.x,v.z),1-Math.exp(-dt*15));
+    r.y=walkYaw(r.y,p.x-ox,p.z-oz,dt,intent);
+  }
 }
 function stepFriends(dt) {
   if(wing===ROOF){
@@ -1200,11 +1218,13 @@ function stepFriends(dt) {
         a.root.position.set(x,.5,z);a.root.rotation.y=pi+.07*Math.sin(t);a.speed=0;return;
       }
       const p=a.root.position,dx=(dest?.x??x+.46*Math.sin(t))-p.x,dz=(dest?.x!=null?dest.z:z+.25*Math.cos(t))-p.z;
-      const d=Math.hypot(dx,dz),walk=d>.08,step=a.deckHome===k?Math.min(1,dt*1.92/(d||1)):1;
-      p.set(p.x+step*dx,0,p.z+step*dz);a.speed=walk?1.92:0;
-      const facing=dest?.look?Math.atan2(dest.look.x-p.x,dest.look.z-p.z):
-        walk&&step<1?Math.atan2(dx,dz):-Math.sign(x)*.82+Math.sin(t)*.28;
-      a.root.rotation.y=a.deckHome===k?turn(a.root.rotation.y,facing,Math.min(1,dt*6)):facing;
+      const d=Math.hypot(dx,dz),r=a.root.rotation,placed=a.deckHome===k;
+      const pivot=placed?turnForVisit(a,dx,dz,dt):null;
+      const step=!placed?1:pivot!=null?0:Math.min(1,dt*1.92/(d||1));
+      p.set(p.x+step*dx,0,p.z+step*dz);a.speed=placed&&dt?step*d/dt:0;
+      const facing=dest?.look?Math.atan2(dest.look.x-p.x,dest.look.z-p.z):-Math.sign(x)*.82+Math.sin(t)*.28;
+      const idle=pivot??turn(r.y,facing,Math.min(1,dt*6));
+      r.y=placed?walkYaw(r.y,dx*step,dz*step,dt,idle):facing;
       a.deckHome=k;
     });return;
   }
@@ -1242,7 +1262,8 @@ function stepFriends(dt) {
     const walking=gap>.14&&a.speed>.48;
     let direction=walking?Math.atan2(offset.x,offset.z):Math.atan2(b.x-p.x,b.z-p.z);
     if(k!==4&&!walking)direction=turn(direction,0,.17);
-    a.root.rotation.y=turn(a.root.rotation.y,direction,1-Math.exp(-dt*7));
+    const idle=turn(a.root.rotation.y,direction,1-Math.exp(-dt*7));
+    a.root.rotation.y=walkYaw(a.root.rotation.y,p.x-prev.x,p.z-prev.z,dt,idle);
   }
 }
 function look(dt=0){
@@ -2041,7 +2062,7 @@ function nearGuide(){
   if(moving){
     const view=autowalk.clone().sub(p);yaw=turn(yaw,Math.atan2(-view.x,-view.z),.05);
     p2.copy(p).addScaledVector(view.normalize(),1.76);constrain(p2);
-    curator.rig.root.rotation.y=yaw+pi;
+    curator.rig.root.rotation.y=Math.atan2(view.x,view.z);
   }else{
     if(!curator.pointTime)yaw=Math.atan2(f.normal.x,f.normal.z);
     p2.copy(f.point).addScaledVector(f.normal,1.6);p2.y=0;p2.x+=1.3*f.normal.z;p2.z-=1.3*f.normal.x;
@@ -2155,6 +2176,7 @@ function pauseVisitors(){
 function stepVisitors(dt){
   if(!life)return;
   const me=actors[player];
+  if(propViewer&&(visit.active||!props.packet(members[player],wing)))releaseViewer();
   if(visit.active){
     life.clear();
     shared.prompt(visit.mine(),canWelcome()&&me.speed<.1&&!props.packet(members[player],wing));

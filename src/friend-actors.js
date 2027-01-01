@@ -1,3 +1,4 @@
+import {walkYaw} from './walk-direction.js';
 import {isSeated} from './lounge-life.js';
 import {Vector3} from 'three';
 import {waterActor,splash} from './swimming.js';
@@ -67,7 +68,8 @@ function animate(friend,guest,dt,elapsed,frames){
     const blend=1-Math.exp(-dt*(10+clamp(guest.speed,0,4)));
     p.x+=dx*blend;p.z+=dz*blend;
     const angle=guest.yaw-root.rotation.y;
-    root.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16));
+    const idle=root.rotation.y+Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*16));
+    root.rotation.y=isSeated(guest.pose)?idle:walkYaw(root.rotation.y,dx*blend,dz*blend,dt,idle);
     if(dt>0)speed=Math.min(4.1,gap*blend/dt);
   }
   p.y=guest.y||0;

@@ -1,3 +1,4 @@
+import {turnForVisit,walkYaw} from './walk-direction.js';
 import {planWall,salonConstrain} from './print-plan.js';
 import {clamp} from './world.js';
 
@@ -138,12 +139,15 @@ function clearSpace(people,user,friends,dt){
     }
     if(!changed)break;
   }
-  for(const {actor,visit,before} of people){
+  for(const {actor,visit,before,idle} of people){
     // A later neighbour can move this reader on the last solver pass.
     salonConstrain(actor.root.position,.5);
     const d=gap(actor.root.position,before);
     actor.speed=dt&&d>1e-6?Math.min(2.4,d/dt):0;
+    const {position:p,rotation}=actor.root;
+    if(dt)rotation.y=walkYaw(rotation.y,p.x-before.x,p.z-before.z,dt,idle);
     if(actor.speed)visit.phase='walk';
+    else if(visit.phase==='view'&&Math.abs(turn(rotation.y,angle(p,visit.target),1)-rotation.y)>.01)visit.phase='turn';
   }
 }
 
@@ -176,6 +180,8 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
       }
       const dest=actor.encounter;
       if(dest?.x!=null){next.x=dest.x;next.z=dest.z}
+      const preTurn=full&&!initial?turnForVisit(actor,next.x-p.x,next.z-p.z,dt):null;
+      if(preTurn!=null){next.x=p.x;next.z=p.z}
       if(!initial)avoid(next,p,user,dt,people[k]);
       const distance=gap(p,next);
       actor.speed=dt&&distance>1e-8?Math.min(1.82,distance/dt):0;
@@ -183,7 +189,10 @@ export function makeVisitorRoutes(frames,printCount=90,full=false){
       const travel=distance>1e-8&&!initial?angle(p,next):angle(from,to);
       const heading=dest?.look?angle(next,dest.look):turn(angle(next,stop.point),travel,1-attention);
       const delta=turn(rotation.y,heading,1)-rotation.y;
-      rotation.y=initial?heading:rotation.y+clamp(delta,-5*dt,5*dt);
+      const idle=preTurn??(rotation.y+clamp(delta,-5*dt,5*dt));
+      if(initial)rotation.y=heading;
+      else if(full)people[k].idle=idle;
+      else rotation.y=idle;
       p.x=next.x;p.y=0;p.z=next.z;
       visit.phase=actor.speed>0?'walk':attention===1?'view':'turn';
       visit.frame=stop.frame;

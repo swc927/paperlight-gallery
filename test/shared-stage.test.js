@@ -166,3 +166,31 @@ test('The host on a distant poolside cannot block a guest on the main deck',()=>
   assert.ok(until(p=>p.acts.length).acts[0]);
   assert.equal(until(p=>p.offer).offer.to,1);
 });
+
+test('Visitors walk face-first on the approach to a trick and the return to their art',()=>{
+  for(const [wing,x,z] of [[7,-20.74,-5.35],[6,0,4.5],[8,0,7]]){
+    const {rows}=room();
+    rows.forEach((p,i)=>Object.assign(p,{wing,x:x-.73*i,z}));
+    const stage=sharedStage(bears),last=new Map(),engaged=new Set();
+    let distance=0,social=0,returning=0;
+    for(let i=0;i<600;i++){
+      stage.advance(rows,.1);
+      const sample=stage.packet(rows[0]);
+      for(const [id,x,z,heading,,flag] of sample.people){
+        const previous=last.get(id);
+        last.set(id,{x,z});
+        if(!previous||flag===3)continue;
+        const dx=x-previous.x,dz=z-previous.z,length=Math.hypot(dx,dz);
+        // Positions are rounded to centimetres in the room data.
+        if(length<3||length>42)continue;
+        const yaw=heading/100;
+        assert.ok(dx*Math.sin(yaw)+dz*Math.cos(yaw)>0,'Reverse stride in wing '+wing+' at tick '+i);
+        distance+=length;
+        if(flag){social+=length;engaged.add(id)}
+        else if(engaged.delete(id))returning++;
+      }
+    }
+    assert.ok(distance>2000&&social>100,'Visitors must still travel and play');
+    assert.ok(returning>0,'Visitors must resume their routes');
+  }
+});

@@ -1,3 +1,4 @@
+import {turnForVisit,walkYaw} from './walk-direction.js';
 import {isSeated} from './lounge-life.js';
 // One lightweight simulation per occupied floor runs in the hosting browser.
 // It uses the same walking and wardrobe rules as solo, with no WebGL objects.
@@ -43,8 +44,10 @@ function onDeck(ids,bears){
     for(const [j,g] of people.entries()){
       const [x,z]=home[j],goal=g.encounter,p=g.root.position;
       const dx=(goal?.x??x)-p.x,dz=(goal?.x!=null?goal.z:z)-p.z;
-      const d=Math.hypot(dx,dz),t=Math.min(1,dt*1.92/(d||1));
-      p.x+=dx*t;p.z+=dz*t;g.speed=d>.08?1.92:0;
+      const ox=p.x,oz=p.z,d=Math.hypot(dx,dz);
+      const pivot=turnForVisit(g,dx,dz,dt);
+      const t=pivot!=null?0:Math.min(1,dt*1.92/(d||1));
+      p.x+=dx*t;p.z+=dz*t;
       for(const other of [...rows,...people.slice(0,j).map(b=>b.root.position)]){
         const u=p.x-other.x,v=p.z-other.z,r=Math.hypot(u,v);
         if(r<1.16){p.x+=(r?u/r:1)*(1.16-r);p.z+=(r?v/r:0)*(1.16-r)}
@@ -54,7 +57,9 @@ function onDeck(ids,bears){
       const yaw=target?Math.atan2(target.x-p.x,target.z-p.z):
         d>.1?Math.atan2(dx,dz):-Math.sign(x)*.8;
       const delta=yaw-g.root.rotation.y;
-      g.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*5);
+      const idle=pivot??(g.root.rotation.y+Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*5));
+      g.speed=dt?Math.min(2.4,Math.hypot(p.x-ox,p.z-oz)/dt):0;
+      g.root.rotation.y=walkYaw(g.root.rotation.y,p.x-ox,p.z-oz,dt,idle);
     }
   }};
 }

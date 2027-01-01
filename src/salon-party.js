@@ -1,3 +1,4 @@
+import {walkYaw} from './walk-direction.js';
 import {CircleGeometry,Mesh,MeshBasicMaterial,Vector3} from 'three';
 import {makeBear} from './bear-rig.js';
 import {makeProps} from './social-play.js';
@@ -108,9 +109,12 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
   }
   function draw(g,p,dt,index,show){
     const {actor,tag,shadow}=g,body=actor.root,q=body.position;
-    const d=Math.hypot(p.x-q.x,p.z-q.z),k=!g.placed||d>2.1||!tag?1:1-Math.exp(-dt*13);
-    q.x+=(p.x-q.x)*k;q.z+=(p.z-q.z)*k;
-    body.rotation.y=turn(body.rotation.y,p.yaw,g.placed?Math.min(1,dt*12):1);
+    const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz),snap=!g.placed||d>2.1;
+    const k=snap||!tag?1:1-Math.exp(-dt*13);
+    q.x+=dx*k;q.z+=dz*k;
+    const idle=turn(body.rotation.y,p.yaw,snap?1:Math.min(1,dt*12));
+    const speed=tag?(snap||!dt?0:Math.min(3,d*k/dt)):p.speed;
+    body.rotation.y=speed>.035?walkYaw(body.rotation.y,dx*k,dz*k,dt,idle):idle;
     g.placed=true;
     const distance=q.distanceToSquared(camera.position);
     anchor.set(q.x,1.87,q.z).project(camera);
@@ -126,7 +130,7 @@ export function salonParty({scene,camera,bears,canvas,eye,me,visit,face,music,op
         Math.round((1-anchor.y)*canvas.clientHeight/2)+'px) translate(-50%,-100%)';
     }
     if(!mobile||!tag||inFrame&&distance<29||(frame+g.i)%(inFrame?2:4)===0)
-      actor.update(performance.now()/1000,p.speed/.86);
+      actor.update(performance.now()/1000,speed/.86);
   }
   return {root,motion,first,position,reset:()=>{motion.speed=0},get action(){return props.packet(me,9)},
     apply:(dt,time,actions)=>props.step(dt,time,actions),

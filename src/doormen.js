@@ -310,6 +310,7 @@ export function makeDoorman(side,variant=0){
     const t=time+phase,w=T.MathUtils.clamp(welcome,0,1);
     const attention=T.MathUtils.clamp(patrol?.attention||0,0,1);
     const motion=smooth(patrol?.speed||0,0,.44);
+    const weight=motion+(1-motion)*.56*smooth(patrol?.pivot||0,.05,.45);
     const check=t%(12.8+.27*variant)-6.3;
     const listen=(1-w)*(1-attention)*smooth(check,0,.54)*(1-smooth(check,1.59,2.14));
     const breath=sin(2.28*t),pulse=t%5.8;
@@ -319,11 +320,13 @@ export function makeDoorman(side,variant=0){
     // of the gaze. The head settles toward the radio when checking in.
     const scan=.43*Math.tanh(2.2*sin(t*(.67+.019*variant)))+.081*sin(t*1.71);
     const look=patrol?T.MathUtils.clamp(patrol.look||0,-1,1):-side*(.13+.23*w);
-    const yaw=(look+scan*(1-w)*(1-attention)*(1-.57*motion))*(1-.82*listen);
+    const glance=look+scan*(1-w)*(1-attention)*(1-.57*weight);
+    const yaw=T.MathUtils.clamp(glance,-1,1)*(1-.82*listen);
     // One complete stride per 84 cm. A planted sole moves backwards by
     // exactly the progress of the root. The return arc eases past each end.
     const stride=.84,cycle=((patrol?.distance||0)/stride+phase)%1;
-    const sway=sin(cycle*full)*motion,bob=sin(cycle*full)**2*motion;
+    // During a pivot the feet lift and shift weight without a forward swing.
+    const sway=sin(cycle*full)*weight,bob=sin(cycle*full)**2*weight;
     coat.position.set(.028*sway,.024*bob,.006*motion);
     coat.rotation.set(.033*motion,.2*yaw+.085*motion*cos(cycle*full),-.014*sway);
     coat.scale.y=1+.0035*breath;
@@ -331,7 +334,7 @@ export function makeDoorman(side,variant=0){
       yaw-coat.rotation.y*.86,.021*sin(t*1.16)-.092*listen*side);
     for(const {s,upper,fore,shin,boot} of limbs){
       const q=(cycle+(s<0?.5:0))%1;
-      const f=Math.max(0,q*2-1),lift=sin(PI*f)**2*motion;
+      const f=Math.max(0,q*2-1),lift=sin(PI*f)**2*weight;
       const swing=motion*(1-4*q+4*smooth(f,0,1));
       boot.position.set(s*.181+.011*sway,.155+.089*lift,stride*.25*swing);
       boot.rotation.x=.18*sin(full*f)*lift;
