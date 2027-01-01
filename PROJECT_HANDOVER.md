@@ -9,6 +9,10 @@ Previous source `dc6edfc` and player `bd1e9f6`. Follow the 2.6.0 fast public bui
 3. In first person facing the entrance, keep the central carpet visible. Pause spontaneous solo demonstrations and hide foreground extras in that sightline. Leave friends and their actual positions alone. The centre of the door still opens the normal VVIP flow.
 4. Run `npm test`, then serve the fast build on localhost, set PLAYER_URL and run `node test/guard-radio.mjs` and `node test/guard-radio.mjs --webkit`. Check Sakura Court and `#entrance` in both layouts, then run the patrol and walking tests. Keep testing on physical phones.
 
+### Live radio checks on 1 January 2027
+
+Source `d1bdfde` produced the 8,387,851-byte player published at `941e98a`. Both Hostinger addresses and GitHub Pages matched the tested bytes. All 210 unit tests passed. Local Chromium and WebKit passed the patrol and walking tests and the desktop and phone VVIP button checks. On phantabear.com both engines verified the indicator colours, speaking mouth, resumed patrol, tapping a handset and opening the gate from the centre of the door. English desktop and Simplified Chinese phone layouts passed live. The 320 px Traditional Chinese layout passed locally in WebKit. Phones were emulated. All 93 prints and 65 external media files remained unchanged. The live VVIP feed showed the six expected prices. No payment was made.
+
 ## 2.6.2 · Forward walking
 
 Previous source `ac93bc3` and player `38ed58b`. Use the 2.6.0 public build and deployment procedure with the existing media. Roll back by restoring the previous reviewed index in a new release commit. No server changes.
